@@ -78,3 +78,36 @@ def chips_per_wafer(grade: str, archetype: str) -> int:
     if archetype == "module_assembler":
         chips = chips * (100 + MODULE_ASSEMBLER_YIELD_BONUS_PERCENT) // 100
     return chips
+
+
+BASE_PRICES = {
+    WAFER: 20 * CREDIT,
+    chip("commodity"): 2 * CREDIT,
+    chip("server"): 5 * CREDIT,
+    chip("hbm"): 25 * CREDIT,
+}
+
+MAX_OPEN_ORDERS = 20
+ORDER_LIFETIME_DAYS = 3
+MAX_ORDER_PRICE = 1_000_000 * CREDIT
+MAX_ORDER_AMOUNT = 1_000_000
+
+TRADE_FEE_BPS = 200
+BROKER_TRADE_FEE_BPS = 50
+
+WORLD_DAILY_VOLUME = {
+    WAFER: 2_000,
+    chip("commodity"): 20_000,
+    chip("server"): 10_000,
+    chip("hbm"): 2_000,
+}
+WORLD_BUCKET_CAP_DAYS_DIVISOR = 4
+WORLD_SPREAD_BPS = 500
+WORLD_PRICE_IMPACT_BPS = 2_000
+DEMAND_GROWTH_BPS_PER_DAY = 100
+MIN_PRICE = 1
+
+
+def trade_fee(value: int, archetype: str) -> int:
+    bps = BROKER_TRADE_FEE_BPS if archetype == "broker" else TRADE_FEE_BPS
+    return value * bps // 10_000

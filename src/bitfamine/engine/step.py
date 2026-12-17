@@ -7,14 +7,11 @@ the stored actions from a stored state reproduces the game exactly.
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from bitfamine.engine import balance
+from bitfamine.engine import balance, market
 from bitfamine.engine.model import Action, Building, Company, Event, WorldState
+from bitfamine.engine.params import ActionRejected, choice_param, int_param, pay
 
 PRODUCERS = ("fab", "test_lab")
-
-
-class ActionRejected(Exception):
-    pass
 
 
 def step(state: WorldState, actions: Iterable[Action]) -> tuple[WorldState, list[Event]]:
@@ -27,8 +24,10 @@ def step(state: WorldState, actions: Iterable[Action]) -> tuple[WorldState, list
         _apply_action(world, action, events)
     for company in world.companies:
         _produce(world, company, events)
+    market.clear(world, events)
     if world.tick % world.ticks_per_day == 0:
         _payroll(world, events)
+        market.daily(world)
     return world, events
 
 
@@ -72,26 +71,6 @@ def _apply_action(world: WorldState, action: Action, events: list[Event]) -> Non
     events.append(Event(world.tick, f"{action.kind}_done", company.id, payload))
 
 
-def _int_param(params: dict[str, Any], key: str, low: int, high: int) -> int:
-    value = params.get(key)
-    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
-        raise ActionRejected(f"invalid_{key}")
-    return value
-
-
-def _choice_param(params: dict[str, Any], key: str, choices: Iterable[str]) -> str:
-    value = params.get(key)
-    if value not in tuple(choices):
-        raise ActionRejected(f"invalid_{key}")
-    return value
-
-
-def _pay(company: Company, amount: int) -> None:
-    if company.capital < amount:
-        raise ActionRejected("not_enough_capital")
-    company.capital -= amount
-
-
 def _check_construction_slot(world: WorldState, company: Company) -> None:
     busy = sum(1 for b in company.buildings if not b.operational(world.tick))
     if busy >= balance.MAX_CONCURRENT_CONSTRUCTIONS:
@@ -99,14 +78,14 @@ def _check_construction_slot(world: WorldState, company: Company) -> None:
 
 
 def _build(world: WorldState, company: Company, params: dict[str, Any]) -> dict[str, Any]:
-    kind = _choice_param(params, "kind", balance.BUILDINGS)
+    kind = choice_param(params, "kind", balance.BUILDINGS)
     setting = None
     if kind == "test_lab":
-        setting = _choice_param({"grade": "commodity", **params}, "grade", balance.GRADES)
+        setting = choice_param({"grade": "commodity", **params}, "grade", balance.GRADES)
         if balance.MIN_TEST_LAB_LEVEL[setting] > 1:
             raise ActionRejected("level_too_low")
     _check_construction_slot(world, company)
-    _pay(company, balance.level_cost(kind, 1, company.archetype))
+    pay(company, balance.level_cost(kind, 1, company.archetype))
     building = Building(
         id=world.new_id(),
         kind=kind,
@@ -119,7 +98,7 @@ def _build(world: WorldState, company: Company, params: dict[str, Any]) -> dict[
 
 
 def _upgrade(world: WorldState, company: Company, params: dict[str, Any]) -> dict[str, Any]:
-    building = company.building(_int_param(params, "building_id", 1, 2**31))
+    building = company.building(int_param(params, "building_id", 1, 2**31))
     if building is None:
         raise ActionRejected("invalid_building_id")
     if not building.operational(world.tick):
@@ -128,7 +107,7 @@ def _upgrade(world: WorldState, company: Company, params: dict[str, Any]) -> dic
         raise ActionRejected("max_level")
     _check_construction_slot(world, company)
     level = building.level + 1
-    _pay(company, balance.level_cost(building.kind, level, company.archetype))
+    pay(company, balance.level_cost(building.kind, level, company.archetype))
     building.level = level
     building.progress = 0
     building.ready_at = world.tick + balance.level_build_ticks(
@@ -138,16 +117,16 @@ def _upgrade(world: WorldState, company: Company, params: dict[str, Any]) -> dic
 
 
 def _hire(world: WorldState, company: Company, params: dict[str, Any]) -> dict[str, Any]:
-    count = _int_param(params, "count", 1, 100)
+    count = int_param(params, "count", 1, 100)
     if company.engineers + count > company.capacity("office", world.tick):
         raise ActionRejected("no_office_space")
-    _pay(company, count * balance.HIRE_COST)
+    pay(company, count * balance.HIRE_COST)
     company.engineers += count
     return {"count": count, "engineers": company.engineers}
 
 
 def _fire(world: WorldState, company: Company, params: dict[str, Any]) -> dict[str, Any]:
-    count = _int_param(params, "count", 1, max(1, company.engineers))
+    count = int_param(params, "count", 1, max(1, company.engineers))
     if count > company.engineers:
         raise ActionRejected("invalid_count")
     company.engineers -= count
@@ -155,10 +134,10 @@ def _fire(world: WorldState, company: Company, params: dict[str, Any]) -> dict[s
 
 
 def _configure(world: WorldState, company: Company, params: dict[str, Any]) -> dict[str, Any]:
-    building = company.building(_int_param(params, "building_id", 1, 2**31))
+    building = company.building(int_param(params, "building_id", 1, 2**31))
     if building is None or building.kind != "test_lab":
         raise ActionRejected("invalid_building_id")
-    grade = _choice_param(params, "grade", balance.GRADES)
+    grade = choice_param(params, "grade", balance.GRADES)
     if building.level < balance.MIN_TEST_LAB_LEVEL[grade]:
         raise ActionRejected("level_too_low")
     building.setting = grade
@@ -171,6 +150,8 @@ _ACTIONS: dict[str, Callable[[WorldState, Company, dict[str, Any]], dict[str, An
     "hire": _hire,
     "fire": _fire,
     "configure": _configure,
+    "place_order": market.place_order,
+    "cancel_order": market.cancel_order,
 }
 
 
@@ -225,15 +206,11 @@ def _carried_reason(building: Building) -> str | None:
     return None
 
 
-def _free_storage(world: WorldState, company: Company) -> int:
-    return max(0, company.capacity("warehouse", world.tick) - company.stored_units())
-
-
 def _run_fab(world: WorldState, company: Company, building: Building) -> str | None:
     due = _take_daily_quota(world, building)
     if due == 0:
         return _carried_reason(building)
-    made = min(due, _free_storage(world, company))
+    made = min(due, company.free_storage(world.tick))
     if made:
         company.add(balance.WAFER, made)
     return "storage_full" if made < due else None
@@ -247,7 +224,7 @@ def _run_test_lab(world: WorldState, company: Company, building: Building) -> st
         return _carried_reason(building)
     wafers = min(due, company.amount(balance.WAFER))
     reason = "no_wafers" if wafers < due else None
-    room = _free_storage(world, company) // (per_wafer - 1)
+    room = company.free_storage(world.tick) // (per_wafer - 1)
     if wafers > room:
         wafers = room
         reason = "storage_full"

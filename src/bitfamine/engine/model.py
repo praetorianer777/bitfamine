@@ -52,6 +52,9 @@ class Company:
     def stored_units(self) -> int:
         return sum(self.inventory.values())
 
+    def free_storage(self, tick: int) -> int:
+        return max(0, self.capacity("warehouse", tick) - self.stored_units())
+
     def building(self, building_id: int) -> Building | None:
         return next((b for b in self.buildings if b.id == building_id), None)
 
@@ -61,6 +64,31 @@ class Company:
     def capacity(self, kind: str, tick: int) -> int:
         spec = balance.BUILDINGS[kind]
         return sum(spec.capacity * b.level for b in self.operational(kind, tick))
+
+
+@dataclass
+class Order:
+    """An open exchange order. Its goods (sell) or its money (buy) are held in escrow."""
+
+    id: int
+    company_id: int
+    item: str
+    side: str
+    price: int
+    amount: int
+    placed_tick: int
+    expires_at: int
+
+
+@dataclass
+class Market:
+    prices: dict[str, int] = field(default_factory=dict)
+    world_buckets: dict[str, int] = field(default_factory=dict)
+    last_trade: dict[str, int] = field(default_factory=dict)
+    orders: list[Order] = field(default_factory=list)
+
+    def order(self, order_id: int) -> Order | None:
+        return next((o for o in self.orders if o.id == order_id), None)
 
 
 @dataclass
@@ -86,6 +114,7 @@ class WorldState:
     tick: int = 0
     next_id: int = 1
     companies: list[Company] = field(default_factory=list)
+    market: Market = field(default_factory=Market)
 
     def new_id(self) -> int:
         value = self.next_id
@@ -110,11 +139,19 @@ class WorldState:
             )
             for c in data["companies"]
         ]
-        return cls(**{k: v for k, v in data.items() if k != "companies"}, companies=companies)
+        market_data = data["market"]
+        market = Market(
+            **{k: v for k, v in market_data.items() if k != "orders"},
+            orders=[Order(**o) for o in market_data["orders"]],
+        )
+        rest = {k: v for k, v in data.items() if k not in ("companies", "market")}
+        return cls(**rest, companies=companies, market=market)
 
 
 def new_world(round_seed: str, ticks_per_day: int) -> WorldState:
-    return WorldState(round_seed=round_seed, ticks_per_day=ticks_per_day)
+    state = WorldState(round_seed=round_seed, ticks_per_day=ticks_per_day)
+    state.market.prices = dict(balance.BASE_PRICES)
+    return state
 
 
 def found_company(state: WorldState, name: str, archetype: str, *, is_npc: bool = False) -> Company:
