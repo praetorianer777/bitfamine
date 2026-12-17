@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Bit Famine{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/">Bit Famine</a>
+    {% if account %}
+    <nav>
+      <span class="who">{{ account.login }}</span>
+      {% if account.is_admin %}<a href="/admin/invites">Invites</a>{% endif %}
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="link">Log out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

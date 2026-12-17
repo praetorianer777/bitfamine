@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Invites · Bit Famine{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Invites</h1>
+  {% if new_link %}
+  <p class="notice">New invite link (shown only once, valid for 7 days):</p>
+  <p><input class="copy" value="{{ new_link }}" readonly onclick="this.select()"></p>
+  {% endif %}
+  <form method="post" action="/admin/invites" class="row">
+    <input name="note" placeholder="Note, e.g. who it is for" maxlength="100">
+    <button type="submit">Create invite</button>
+  </form>
+  <table>
+    <thead><tr><th>Note</th><th>Created</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for invite in invites %}
+      <tr>
+        <td>{{ invite.note }}</td>
+        <td>{{ invite.created_at | utc }}</td>
+        <td>
+          {% if invite.used_at %}used by {{ invite.used_by_login }}
+          {% else %}open until {{ invite.expires_at | utc }}{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No invites yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

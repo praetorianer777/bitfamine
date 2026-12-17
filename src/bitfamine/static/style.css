@@ -1,0 +1,104 @@
+:root {
+  --paper: #f6f3ec;
+  --ink: #1d1b18;
+  --muted: #6b665d;
+  --rule: #d8d2c4;
+  --accent: #a3341f;
+  --card: #fffdf8;
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171614;
+    --ink: #ece7dc;
+    --muted: #a39d90;
+    --rule: #3a3731;
+    --accent: #e0775f;
+    --card: #201e1b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; line-height: 1.5; }
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 3px double var(--rule);
+}
+
+.brand {
+  font-size: 1.5rem;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+nav { display: flex; align-items: baseline; gap: 1rem; }
+nav .who { color: var(--muted); }
+
+main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.card.narrow { max-width: 26rem; margin-left: auto; margin-right: auto; }
+
+h1 { margin-top: 0; font-size: 1.6rem; }
+
+a { color: var(--accent); }
+
+label { display: block; margin-bottom: 0.75rem; }
+
+input {
+  display: block;
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  color: var(--card);
+  background: var(--ink);
+  border: none;
+  cursor: pointer;
+}
+
+button.link {
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  text-decoration: underline;
+}
+
+form.inline { display: inline; }
+
+form.row { display: flex; gap: 0.5rem; margin: 1rem 0; }
+form.row input { margin-top: 0; }
+
+.error { color: var(--accent); font-weight: bold; }
+.notice { font-weight: bold; }
+.hint { color: var(--muted); font-size: 0.9rem; }
+input.copy { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule); }
+th { color: var(--muted); font-weight: normal; }

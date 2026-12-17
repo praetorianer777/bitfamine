@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Join · Bit Famine{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>You have been invited</h1>
+  <p>The world is running out of memory. Pick a login and grab your share.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/invite/{{ token }}">
+    <label>Login
+      <input name="login" value="{{ login or '' }}" autocomplete="username"
+             pattern="[A-Za-z0-9_.\-]{3,32}" required>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="new-password" minlength="10" required>
+    </label>
+    <label>Repeat password
+      <input name="password_repeat" type="password" autocomplete="new-password" minlength="10" required>
+    </label>
+    <button type="submit">Create account</button>
+  </form>
+</section>
+{% endblock %}
