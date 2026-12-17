@@ -10,11 +10,12 @@ from bitfamine.engine.model import (
     found_company,
     new_world,
 )
-from bitfamine.engine.step import step
+from bitfamine.engine.step import ACTION_KINDS, step
 
 __all__ = [
     "balance",
     "market",
+    "ACTION_KINDS",
     "Action",
     "Building",
     "Company",

@@ -1,6 +1,7 @@
+import asyncio
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -10,7 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from bitfamine import auth, db
+from bitfamine import auth, db, scheduler
 from bitfamine.config import Settings
 
 SESSION_COOKIE = "bf_session"
@@ -94,7 +95,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             auth.purge_expired(conn)
         finally:
             conn.close()
+        ticker = None
+        if settings.scheduler_enabled:
+            ticker = asyncio.create_task(
+                scheduler.run_forever(settings.db_path, settings.scheduler_interval_seconds)
+            )
         yield
+        if ticker is not None:
+            ticker.cancel()
+            with suppress(asyncio.CancelledError):
+                await ticker
 
     app = FastAPI(title="Bit Famine", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings

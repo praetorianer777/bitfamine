@@ -15,6 +15,7 @@ def settings(tmp_path: Path) -> Settings:
         db_path=tmp_path / "test.sqlite3",
         base_url="http://testserver",
         secure_cookies=False,
+        scheduler_enabled=False,
     )
 
 

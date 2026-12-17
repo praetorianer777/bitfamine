@@ -16,6 +16,8 @@ class Settings:
     base_url: str
     secure_cookies: bool
     session_days: int = 30
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: float = 10.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -24,4 +26,6 @@ class Settings:
             base_url=os.environ.get("BITFAMINE_BASE_URL", "http://localhost:8000").rstrip("/"),
             secure_cookies=_env_bool("BITFAMINE_SECURE_COOKIES", True),
             session_days=int(os.environ.get("BITFAMINE_SESSION_DAYS", "30")),
+            scheduler_enabled=_env_bool("BITFAMINE_SCHEDULER", True),
+            scheduler_interval_seconds=float(os.environ.get("BITFAMINE_SCHEDULER_INTERVAL", "10")),
         )

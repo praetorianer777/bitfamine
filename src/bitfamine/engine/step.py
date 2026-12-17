@@ -241,3 +241,6 @@ def _payroll(world: WorldState, events: list[Event]) -> None:
         events.append(Event(world.tick, "payroll", company.id, {"amount": amount}))
         if company.capital < 0:
             events.append(Event(world.tick, "overdrawn", company.id, {"capital": company.capital}))
+
+
+ACTION_KINDS = tuple(_ACTIONS)
