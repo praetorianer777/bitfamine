@@ -18,7 +18,7 @@ import (
 )
 
 // RuleRounds is the last round of a thread in which the rule still counters.
-const RuleRounds = 3
+const RuleRounds = npc.RuleRounds
 
 // Resolver tells whom the company is for the LLM and the envelope it
 // negotiates within against partner; ok is false for companies this package
@@ -32,7 +32,7 @@ func Handler(resolve Resolver) jobs.Handler {
 			if err != nil || t == nil {
 				return err
 			}
-			if t.Limits.Item == "" {
+			if t.Limits.Item == "" || !deal.Signable(t.World, t.Offer.Terms) {
 				return queue(ctx, env.DB(), job, t, deal.Decision{Kind: "reject"})
 			}
 			call, err := env.Chat(ctx, t.Request())
@@ -57,7 +57,7 @@ func Handler(resolve Resolver) jobs.Handler {
 			if t.Limits.Item != "" {
 				env = append(env, t.Limits)
 			}
-			return queue(ctx, conn, job, t, deal.Answer(t.Offer, t.Me.ID, env, RuleRounds))
+			return queue(ctx, conn, job, t, deal.Answer(t.World, t.Offer, t.Me.ID, env, RuleRounds))
 		},
 	}
 }

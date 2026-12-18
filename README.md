@@ -50,7 +50,8 @@ after how many short deliveries it counts as broken, and an exit fee. The engine
 at every midnight and collects payments and penalties by rule (docs/ECONOMY.md §7).
 Offers go back and forth as counter-offers for up to six rounds. Bots answer by rule. AI
 corporations and Qwen players answer through the LLM, within an envelope of terms their
-persona or books allow, and fall back on the rule without it.
+persona or books allow, and fall back on the rule without it. They also open negotiations
+themselves: the corporations at most once a day, Qwen players with one offer per turn.
 
 AI corporations are big players of the world outside the game: Omnivore Compute (a
 hyperscaler that buys HBM and server DRAM), SynthMind Labs (a startup that overpays until

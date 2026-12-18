@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/llm"
@@ -45,6 +46,9 @@ type Turn struct {
 	AllNames []string
 	// LastStatement is what the NPC said last; a new statement must differ.
 	LastStatement string
+	// Proposals are the contract offers the NPC may make this turn; empty
+	// when it made one less than a day ago.
+	Proposals []deal.Proposal
 }
 
 // Choice is what the NPC does: Side "" means wait.
@@ -55,6 +59,17 @@ type Choice struct {
 	Price     int64
 	Statement string
 	Wire      bool
+	// Offer is a contract offer, made instead of an order by the LLM and
+	// besides one by the default policy.
+	Offer        *engine.Terms
+	OfferMessage string
+}
+
+// Propose fills in the contract offers the NPC may make.
+func (t *Turn) Propose() {
+	t.Proposals = deal.Proposals(t.World, t.Company, func(partner *engine.Company) deal.Envelope {
+		return deal.ForNPC(t.World, t.Persona.Deal(), partner)
+	}, false)
 }
 
 // Plan works out what the NPC may do now. memory and names come from its
@@ -153,6 +168,9 @@ func (t *Turn) Actions(choice Choice) []engine.Action {
 			add("place_order", engine.Params{"item": o.Item, "side": o.Side, "price": price, "amount": amount})
 		}
 	}
+	if choice.Offer != nil {
+		actions = append(actions, deal.OfferAction(*choice.Offer, t.Company.ID, choice.OfferMessage))
+	}
 	if t.CanSpeak && choice.Statement != "" {
 		add("announce", engine.Params{"text": choice.Statement, "wire": choice.Wire})
 	}
@@ -192,6 +210,11 @@ func (t *Turn) Default() Choice {
 	if t.CanSpeak && len(p.Wire) > 0 {
 		best.Statement = p.Wire[int(t.World.Tick/max(1, t.World.TicksPerDay/2))%len(p.Wire)]
 		best.Wire = true
+	}
+	if n := len(t.Proposals); n > 0 {
+		pick := t.Proposals[int(t.World.Tick/t.World.TicksPerDay)%n]
+		terms := pick.Draft(t.Company.ID)
+		best.Offer = &terms
 	}
 	return best
 }
@@ -286,6 +309,15 @@ func (t *Turn) Request() llm.Request {
 	}
 	b.WriteString("- wait: place no order this turn\n")
 	b.WriteString("A new order replaces your open order for the same item and side.")
+	if len(t.Proposals) > 0 {
+		b.WriteString("\nInstead of an order you may offer one company a delivery contract (units every midnight for a " +
+			"number of days, a price per unit, a prepayment the buyer pays at signing, a penalty the seller pays per " +
+			"missing unit, how many short deliveries in a row break it, and an exit fee). Offer within these limits " +
+			"and add a short message in character:\n")
+		for _, p := range t.Proposals {
+			fmt.Fprintf(&b, "- %s\n", p.Describe())
+		}
+	}
 	return llm.Request{
 		Messages: []llm.Message{
 			{Role: "system", Content: system},
@@ -307,6 +339,15 @@ func (t *Turn) Schema() json.RawMessage {
 		return map[string]any{"type": "object", "additionalProperties": false, "properties": props, "required": required}
 	}
 	shapes := []any{shape(map[string]any{"action": map[string]any{"const": "wait"}}, "action")}
+	for _, p := range t.Proposals {
+		var extra map[string]any
+		var required []string
+		if t.CanSpeak {
+			extra = map[string]any{"statement": map[string]any{"type": "string", "minLength": 1, "maxLength": MaxStatement}}
+			required = []string{"statement"}
+		}
+		shapes = append(shapes, p.Shape(extra, required...))
+	}
 	for _, o := range t.Options {
 		shapes = append(shapes, shape(map[string]any{
 			"action": map[string]any{"const": o.Side},
@@ -337,7 +378,21 @@ func (t *Turn) Parse(content string) (Choice, error) {
 		return Choice{}, err
 	}
 	choice := Choice{Statement: strings.TrimSpace(reply.Statement)}
-	if reply.Action != "wait" {
+	if reply.Action == "offer" {
+		var offer deal.OfferReply
+		if err := json.Unmarshal([]byte(content), &offer); err != nil {
+			return Choice{}, err
+		}
+		p, ok := deal.Find(t.Proposals, offer.Offer)
+		if !ok {
+			return Choice{}, fmt.Errorf("offer %q is not allowed", offer.Offer)
+		}
+		terms, err := p.Terms(offer, t.Company.ID)
+		if err != nil {
+			return Choice{}, err
+		}
+		choice.Offer, choice.OfferMessage = &terms, offer.Message
+	} else if reply.Action != "wait" {
 		item := itemByKey(reply.Item)
 		o, ok := t.option(reply.Action, item)
 		if !ok {
@@ -352,6 +407,9 @@ func (t *Turn) Parse(content string) (Choice, error) {
 	facts := t.Facts()
 	if choice.Side != "" {
 		facts += fmt.Sprintf(" %d %s", choice.Amount, cr(choice.Price))
+	}
+	if choice.Offer != nil {
+		facts += fmt.Sprintf(" %d %d %s", choice.Offer.UnitsPerDay, choice.Offer.Days, cr(choice.Offer.Price))
 	}
 	if bad := llm.Ungrounded(choice.Statement, facts, SmallNumbers); len(bad) > 0 {
 		choice.Statement = ""
@@ -376,19 +434,49 @@ func normalize(s string) string {
 	}), " ")
 }
 
+// RuleRounds is the last round of a thread in which an NPC answering by rule
+// still counters.
+const RuleRounds = 3
+
 // Decide returns the default policy's actions of every NPC whose turn is due
-// after this tick, without statements. It is for simulations without a
-// database; a server decides through the job queue.
+// after this tick, without statements, and answers the offers to NPCs by
+// rule. It is for simulations without a database; a server decides through
+// the job queue.
 func Decide(w *engine.World) []engine.Action {
 	var actions []engine.Action
 	for i := range w.Companies {
 		c := &w.Companies[i]
 		p, ok := Lookup(c.Persona)
-		if !c.IsNPC || !ok || !game.NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
+		if !c.IsNPC || !ok {
+			continue
+		}
+		for _, o := range w.Offers {
+			if o.To == c.ID {
+				env := deal.ForNPC(w, p.Deal(), w.Company(o.From))
+				actions = append(actions, deal.Actions(o, c.ID, deal.Answer(w, o, c.ID, env, RuleRounds))...)
+			}
+		}
+		if !game.NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
 			continue
 		}
 		t := Plan(p, w, c, false, nil, nil)
+		if offeredToday(w, c.ID) {
+			t.Proposals = nil
+		} else {
+			t.Propose()
+		}
 		actions = append(actions, t.Actions(t.Default())...)
 	}
 	return actions
+}
+
+// offeredToday says whether the company made a contract offer within the last
+// day; without a database the open offers are the only record.
+func offeredToday(w *engine.World, companyID int64) bool {
+	for _, o := range w.Offers {
+		if o.From == companyID && o.Round == 1 && w.Tick-o.MadeTick < w.TicksPerDay {
+			return true
+		}
+	}
+	return false
 }

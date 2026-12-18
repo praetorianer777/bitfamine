@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
@@ -115,13 +116,21 @@ type Turn struct {
 	Company    *engine.Company
 	TotalTicks int64
 	Memory     []string
-	shapes     []any
+	// Proposals are the contract offers the company may open this turn.
+	Proposals []deal.Proposal
+	shapes    []any
 }
 
 // Plan works out the company's options now.
 func Plan(w *engine.World, c *engine.Company, totalTicks int64, memory []string) *Turn {
 	t := &Turn{World: w, Company: c, TotalTicks: totalTicks, Memory: memory}
+	t.Proposals = deal.Proposals(w, c, func(partner *engine.Company) deal.Envelope {
+		return deal.ForCompany(w, c, partner)
+	}, true)
 	t.shapes = t.options()
+	for _, p := range t.Proposals {
+		t.shapes = append(t.shapes, p.Shape(nil))
+	}
 	return t
 }
 
@@ -309,13 +318,35 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 	if err := llm.Decode(content, t.Schema(), &reply); err != nil {
 		return nil, err
 	}
+	var raw struct {
+		Actions []json.RawMessage `json:"actions"`
+	}
+	if err := json.Unmarshal([]byte(content), &raw); err != nil {
+		return nil, err
+	}
+	offered := false
 	id := t.Company.ID
 	var out []engine.Action
 	add := func(kind string, p engine.Params) {
 		out = append(out, engine.Action{CompanyID: id, Kind: kind, Params: p})
 	}
-	for _, a := range reply.Actions {
+	for i, a := range reply.Actions {
 		switch a.Action {
+		case "offer":
+			var r deal.OfferReply
+			if err := json.Unmarshal(raw.Actions[i], &r); err != nil {
+				return nil, err
+			}
+			p, ok := deal.Find(t.Proposals, r.Offer)
+			if !ok || offered {
+				continue
+			}
+			terms, err := p.Terms(r, id)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, deal.OfferAction(terms, id, r.Message))
+			offered = true
 		case "build":
 			p := engine.Params{"kind": a.Kind}
 			if a.Kind == "test_lab" {
@@ -414,6 +445,25 @@ func (t *Turn) Facts() string {
 		}
 		fmt.Fprintf(&b, "- %s: bid %s, ask %s, last trade %s\n", itemNames[item],
 			cr(engine.WorldBid(w, item)), cr(engine.WorldAsk(w, item)), last)
+	}
+	for _, k := range w.Contracts {
+		if k.Status == engine.ContractActive && k.Terms.Party(c.ID) {
+			fmt.Fprintf(&b, "Contract #%d: %s; %d of %d deliveries made, %d short in a row.\n",
+				k.ID, deal.Describe(w, k.Terms), k.Deliveries, k.Terms.Days, k.Shortfalls)
+		}
+	}
+	for _, o := range w.Offers {
+		if o.From == c.ID {
+			fmt.Fprintf(&b, "Your open contract offer to %s: %s.\n", w.Company(o.To).Name, deal.Describe(w, o.Terms))
+		}
+	}
+	if len(t.Proposals) > 0 {
+		b.WriteString("\nYou may also offer one delivery contract this turn (action \"offer\"), within these limits. " +
+			"Contract partners answer, may counter, and deliveries happen every midnight; a seller pays the penalty per " +
+			"missing unit and after enough short deliveries in a row the contract breaks:\n")
+		for _, p := range t.Proposals {
+			fmt.Fprintf(&b, "- %s\n", p.Describe())
+		}
 	}
 	if len(t.Memory) > 0 {
 		b.WriteString("\nWhat happened since your last turns, newest first:\n")

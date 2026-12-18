@@ -90,9 +90,8 @@ func integer(lo, hi int64) map[string]any {
 
 func crs(cents int64) float64 { return float64(cents) / 100 }
 
-// Schema allows only counters within the limits.
-func (t *Talk) Schema() json.RawMessage {
-	l := t.Limits
+// termsProperties are the schema properties of terms within the limits.
+func termsProperties(l Limits) map[string]any {
 	priceLo, priceHi := crs(engine.MinPrice), crs(l.Price)
 	penaltyLo, penaltyHi := crs(l.MinPenaltyPerUnit), crs(engine.MaxPenaltyPriceMultiple*l.Price)
 	prepayLo, prepayHi := int64(0), l.MaxPrepayBPS/100
@@ -101,6 +100,20 @@ func (t *Talk) Schema() json.RawMessage {
 		penaltyLo, penaltyHi = 0, crs(l.MaxPenaltyPerUnit)
 		prepayLo, prepayHi = l.MinPrepayBPS/100, l.MaxPrepayBPS/100
 	}
+	return map[string]any{
+		"units_per_day":    integer(1, l.MaxUnitsPerDay),
+		"days":             integer(1, l.MaxDays),
+		"start_in_days":    integer(0, engine.MaxContractStartInDays),
+		"price":            number(priceLo, priceHi),
+		"prepay_percent":   integer(prepayLo, prepayHi),
+		"penalty_per_unit": number(penaltyLo, penaltyHi),
+		"breach_after":     integer(1, l.MaxDays),
+		"exit_fee":         number(0, crs(engine.MaxOrderPrice)),
+	}
+}
+
+// Schema allows only counters within the limits.
+func (t *Talk) Schema() json.RawMessage {
 	message := map[string]any{"type": "string", "minLength": 1, "maxLength": engine.MaxStatement}
 	simple := func(kind string) map[string]any {
 		return map[string]any{
@@ -108,30 +121,16 @@ func (t *Talk) Schema() json.RawMessage {
 			"properties": map[string]any{"decision": map[string]any{"const": kind}, "message": message},
 		}
 	}
+	terms := map[string]any{
+		"type": "object", "additionalProperties": false, "properties": termsProperties(t.Limits),
+		"required": []string{"units_per_day", "days", "start_in_days", "price", "prepay_percent",
+			"penalty_per_unit", "breach_after", "exit_fee"},
+	}
 	counter := map[string]any{
 		"type": "object", "additionalProperties": false, "required": []string{"decision", "message", "terms"},
-		"properties": map[string]any{
-			"decision": map[string]any{"const": "counter"},
-			"message":  message,
-			"terms": map[string]any{
-				"type": "object", "additionalProperties": false,
-				"required": []string{"units_per_day", "days", "start_in_days", "price", "prepay_percent",
-					"penalty_per_unit", "breach_after", "exit_fee"},
-				"properties": map[string]any{
-					"units_per_day":    integer(1, l.MaxUnitsPerDay),
-					"days":             integer(1, l.MaxDays),
-					"start_in_days":    integer(0, engine.MaxContractStartInDays),
-					"price":            number(priceLo, priceHi),
-					"prepay_percent":   integer(prepayLo, prepayHi),
-					"penalty_per_unit": number(penaltyLo, penaltyHi),
-					"breach_after":     integer(1, l.MaxDays),
-					"exit_fee":         number(0, crs(engine.MaxOrderPrice)),
-				},
-			},
-		},
+		"properties": map[string]any{"decision": map[string]any{"const": "counter"}, "message": message, "terms": terms},
 	}
-	schema := map[string]any{"oneOf": []any{simple("accept"), simple("reject"), counter}}
-	data, err := json.Marshal(schema)
+	data, err := json.Marshal(map[string]any{"oneOf": []any{simple("accept"), simple("reject"), counter}})
 	if err != nil {
 		panic(err)
 	}

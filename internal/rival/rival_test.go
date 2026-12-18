@@ -164,3 +164,53 @@ func TestLLMPlayerIsRanked(t *testing.T) {
 		t.Error("the LLM player is not ranked")
 	}
 }
+
+func TestLLMPlayerOffersContracts(t *testing.T) {
+	w, c := company(t)
+	c.Add(engine.Wafer, 400)
+	buyer, err := engine.FoundCompany(w, "Steves Silizium", "module_assembler", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := Plan(w, c, 3360, nil)
+	var key string
+	for _, p := range turn.Proposals {
+		if p.Partner.ID == buyer.ID && p.Limits.Side == "sell" && p.Limits.Item == engine.Wafer {
+			key = p.Key()
+		}
+	}
+	if key == "" {
+		t.Fatalf("no proposal to sell wafers to the buyer: %+v", turn.Proposals)
+	}
+	if !strings.Contains(turn.Facts(), key) {
+		t.Error("the facts do not list the proposal")
+	}
+	p := turn.Proposals[0]
+	for _, q := range turn.Proposals {
+		if q.Key() == key {
+			p = q
+		}
+	}
+	offer := `{"action":"offer","offer":"` + key + `","message":"Wafers for your labs.","units_per_day":10,"days":4,` +
+		`"start_in_days":1,"price":` + strings.TrimRight(strings.TrimRight(cr(p.Limits.Price+100), "0"), ".") +
+		`,"prepay_percent":20,"penalty_per_unit":2,"breach_after":2,"exit_fee":20}`
+	actions, err := turn.Parse(`{"plan":"Lock in a buyer.","actions":[` + offer + `,` + offer + `]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0].Kind != "offer_contract" {
+		t.Fatalf("actions %+v", actions)
+	}
+	next, events := engine.Step(w, actions)
+	for _, e := range events {
+		if e.Kind == "action_rejected" {
+			t.Fatalf("rejected %v", e.Payload)
+		}
+	}
+	if len(next.Offers) != 1 || next.Offers[0].Terms.Buyer != buyer.ID || next.Offers[0].Terms.Days != 4 {
+		t.Fatalf("offers %+v", next.Offers)
+	}
+	if got := Plan(next, next.Company(c.ID), 3360, nil); strings.Contains(got.Facts(), key+"\"") {
+		t.Error("offers the same partner and item again while the offer is open")
+	}
+}
