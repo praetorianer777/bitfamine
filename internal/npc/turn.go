@@ -313,7 +313,7 @@ func (t *Turn) Request() llm.Request {
 		b.WriteString("\nInstead of an order you may offer one company a delivery contract (units every midnight for a " +
 			"number of days, a price per unit, a prepayment the buyer pays at signing, a penalty the seller pays per " +
 			"missing unit, how many short deliveries in a row break it, and an exit fee). Offer within these limits " +
-			"and add a short message in character:\n")
+			"and add a message in character, " + deal.MessageHint + ":\n")
 		for _, p := range t.Proposals {
 			fmt.Fprintf(&b, "- %s\n", p.Describe())
 		}

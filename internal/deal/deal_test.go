@@ -203,3 +203,18 @@ func TestTalkCounterMustMove(t *testing.T) {
 		t.Errorf("a counter equal to the offer is not an acceptance: %+v %v", d, err)
 	}
 }
+
+func TestTidyDropsTheCutOffSentence(t *testing.T) {
+	if got := Tidy("  Deal.  "); got != "Deal." {
+		t.Errorf("trim: %q", got)
+	}
+	cut := strings.Repeat("We ship on time. ", 15) + "And we never"
+	cut = string([]rune(cut)[:engine.MaxStatement])
+	if got := Tidy(cut); !strings.HasSuffix(got, ".") || len(got) >= len(cut) {
+		t.Errorf("cut message kept its tail: %q", got)
+	}
+	long := strings.Repeat("a", engine.MaxStatement)
+	if got := Tidy(long); !strings.HasSuffix(got, "…") || len([]rune(got)) > engine.MaxStatement {
+		t.Errorf("no sentence end: %q", got)
+	}
+}

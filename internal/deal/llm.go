@@ -76,7 +76,7 @@ func (t *Talk) Request() llm.Request {
 		"a penalty the seller pays per missing unit, after how many short deliveries in a row it counts as " +
 		"broken, and an exit fee the breaking or cancelling party pays. Decide: accept the offer as it is, reject " +
 		"it, or counter with changed terms. Get the best deal for yourself within your limits; a counter that " +
-		"moves toward the partner makes agreement likelier. Write a short message in character, in English, " +
+		"moves toward the partner makes agreement likelier. Write a message in character, in English, " + MessageHint + ", " +
 		"without revealing your limits."
 	if t.Offer.Round >= engine.MaxOfferRounds-1 {
 		system += " This is the last round in which you can counter."
@@ -180,7 +180,7 @@ func (t *Talk) Parse(content string) (Decision, error) {
 	if err := llm.Decode(content, llm.Lenient(t.Schema()), &reply); err != nil {
 		return Decision{}, err
 	}
-	d := Decision{Kind: reply.Decision, Message: strings.TrimSpace(reply.Message)}
+	d := Decision{Kind: reply.Decision, Message: Tidy(reply.Message)}
 	switch d.Kind {
 	case "accept":
 		if why := t.Limits.Fits(t.Offer.Terms); why != "" {
