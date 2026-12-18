@@ -331,3 +331,19 @@ func TestDrainRunsCompaniesInParallelButEachAlone(t *testing.T) {
 		t.Errorf("done %d, at most %d at once", done, most)
 	}
 }
+
+func TestAwaitDeadlinesRunsOnlyWhatTheNextTickNeeds(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	if _, err := h.conn.Exec(`INSERT INTO round (id, name, seed, tick_minutes, total_ticks, status, current_tick, created_at)
+		VALUES (7, 'r', 's', 15, 100, 'running', 10, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	h.enqueue("later", Medium, 7, 15)
+	h.enqueue("now", Low, 7, 11)
+	if err := h.queue.AwaitDeadlines(t.Context(), 7); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.ran) != 1 || h.ran[0] != "run:now" {
+		t.Fatalf("ran %v", h.ran)
+	}
+}

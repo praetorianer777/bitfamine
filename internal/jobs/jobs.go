@@ -121,7 +121,13 @@ func (q *Queue) Recover(ctx context.Context) error {
 // it found one. A job's own failure is not an error here: it is recorded on
 // the job.
 func (q *Queue) RunOne(ctx context.Context) (bool, error) {
-	job, pastDeadline, found, err := q.claim(ctx)
+	return q.run(ctx, "")
+}
+
+// run runs the most urgent due job that also meets the SQL condition only on
+// llm_job j, if one is given.
+func (q *Queue) run(ctx context.Context, only string, args ...any) (bool, error) {
+	job, pastDeadline, found, err := q.claim(ctx, only, args...)
 	if err != nil || !found {
 		return found, err
 	}
@@ -147,6 +153,33 @@ func (q *Queue) RunOne(ctx context.Context) (bool, error) {
 		reason = "past deadline"
 	}
 	return true, q.fallBack(ctx, handler, job, reason)
+}
+
+// AwaitDeadlines returns once no job of the round would be past its deadline
+// at the next tick, running due jobs itself meanwhile. Jobs with more time
+// left stay to the background workers, as when ticks follow the clock.
+func (q *Queue) AwaitDeadlines(ctx context.Context, roundID int64) error {
+	for {
+		var urgent int
+		err := q.DB.QueryRowContext(ctx, `SELECT count(*) FROM llm_job j JOIN round r ON r.id = j.round_id
+			WHERE j.round_id = ? AND j.status IN ('pending', 'running') AND j.deadline_tick <= r.current_tick + 1`,
+			roundID).Scan(&urgent)
+		if err != nil || urgent == 0 {
+			return err
+		}
+		found, err := q.run(ctx, `j.round_id = ? AND j.deadline_tick <=
+			(SELECT current_tick FROM round WHERE id = j.round_id) + 1`, roundID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(20 * time.Millisecond):
+			}
+		}
+	}
 }
 
 func (q *Queue) workers() int {
@@ -213,7 +246,10 @@ func backoff(attempts int) time.Duration {
 	return min(5*time.Second<<max(attempts-1, 0), 5*time.Minute)
 }
 
-func (q *Queue) claim(ctx context.Context) (job Job, pastDeadline, found bool, err error) {
+func (q *Queue) claim(ctx context.Context, only string, args ...any) (job Job, pastDeadline, found bool, err error) {
+	if only == "" {
+		only = "1 = 1"
+	}
 	err = db.Tx(ctx, q.DB, func(tx *sql.Tx) error {
 		var round, subject, deadline sql.NullInt64
 		var payload string
@@ -221,7 +257,8 @@ func (q *Queue) claim(ctx context.Context) (job Job, pastDeadline, found bool, e
 			FROM llm_job j WHERE status = 'pending' AND not_before <= ?
 				AND NOT EXISTS (SELECT 1 FROM llm_job r WHERE r.status = 'running'
 					AND r.round_id IS j.round_id AND r.subject_id IS j.subject_id)
-			ORDER BY priority DESC, id LIMIT 1`, q.now().Unix()).
+				AND `+only+`
+			ORDER BY priority DESC, id LIMIT 1`, append([]any{q.now().Unix()}, args...)...).
 			Scan(&job.ID, &round, &job.Kind, &subject, &job.Priority, &payload, &deadline, &job.Attempts)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil

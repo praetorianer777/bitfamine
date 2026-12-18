@@ -497,8 +497,9 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 	case "advance":
 		var body struct {
 			Count int `json:"count"`
-			// WaitNPCs lets every NPC turn finish before the next tick, so NPCs
-			// keep deciding with the LLM while ticks run ahead of the clock.
+			// WaitNPCs holds each tick until the LLM jobs it would leave past
+			// their deadline are done, so NPCs and Qwen players keep deciding
+			// with the LLM while ticks run ahead of the clock.
 			WaitNPCs bool `json:"wait_npcs"`
 		}
 		if readJSON(r, &body) != nil || body.Count < 1 || body.Count > maxAdvanceTicks {
@@ -507,7 +508,7 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 		}
 		var between func(context.Context) error
 		if body.WaitNPCs && s.Jobs != nil {
-			between = s.Jobs.Drain
+			between = func(ctx context.Context) error { return s.Jobs.AwaitDeadlines(ctx, id) }
 		}
 		_, err = game.AdvanceRoundWith(ctx, s.DB, id, body.Count, now, between)
 	default:
