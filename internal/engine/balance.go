@@ -1,0 +1,134 @@
+package engine
+
+// Tunable numbers of the simulation.
+//
+// Money is counted in cents (1 credit = 100), power in kW. Rates given "per day"
+// are spread over the ticks of a game day by the engine.
+
+const Credit = 100
+
+const Wafer = "wafer"
+
+var Grades = []string{"commodity", "server", "hbm"}
+
+func Chip(grade string) string { return "chip:" + grade }
+
+// Items is ordered; the market clears items in this order every tick.
+var Items = []string{Wafer, Chip("commodity"), Chip("server"), Chip("hbm")}
+
+var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
+
+// NPCArchetype marks NPC corporations; players cannot pick it.
+const NPCArchetype = "corporation"
+
+const (
+	// NPCStorage is the free storage of an NPC corporation: as good as endless.
+	NPCStorage = 1 << 40
+	// MaxStatement is the longest public statement in runes.
+	MaxStatement = 280
+)
+
+const (
+	StartCapital    = 10_000 * Credit
+	StartEngineers  = 5
+	StartReputation = 50
+
+	HireCost                   = 300 * Credit
+	SalaryPerDay               = 50 * Credit
+	MaxConcurrentConstructions = 2
+	MaxBuildingLevel           = 5
+)
+
+var StartBuildings = []string{"office", "warehouse", "grid"}
+
+type BuildingSpec struct {
+	Cost         int64 `json:"cost"`
+	BuildHours   int64 `json:"build_hours"`
+	PowerKW      int64 `json:"power_kw"`
+	Engineers    int64 `json:"engineers"`
+	OutputPerDay int64 `json:"output_per_day"`
+	Capacity     int64 `json:"capacity"`
+}
+
+// BuildingKinds is ordered as players see the build menu.
+var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab"}
+
+var Buildings = map[string]BuildingSpec{
+	"office":    {Cost: 2_000 * Credit, BuildHours: 12, Capacity: 10},
+	"warehouse": {Cost: 1_500 * Credit, BuildHours: 8, Capacity: 10_000},
+	"grid":      {Cost: 2_000 * Credit, BuildHours: 12, Capacity: 2_000},
+	"fab": {Cost: 6_000 * Credit, BuildHours: 24, PowerKW: 1_000, Engineers: 2,
+		OutputPerDay: 100},
+	"test_lab": {Cost: 3_000 * Credit, BuildHours: 12, PowerKW: 500, Engineers: 1,
+		OutputPerDay: 60},
+}
+
+var ChipsPerWafer = map[string]int64{"commodity": 12, "server": 7, "hbm": 2}
+
+var MinTestLabLevel = map[string]int64{"commodity": 1, "server": 1, "hbm": 2}
+
+const (
+	FabStartupFabDiscountPercent     = 25
+	ModuleAssemblerYieldBonusPercent = 15
+)
+
+// LevelCost is the cost of bringing a building of `kind` up to `level`
+// (level 1 is a new building).
+func LevelCost(kind string, level int64, archetype string) int64 {
+	cost := Buildings[kind].Cost << (level - 1)
+	if kind == "fab" && archetype == "fab_startup" {
+		cost = cost * (100 - FabStartupFabDiscountPercent) / 100
+	}
+	return cost
+}
+
+func LevelBuildTicks(kind string, level, ticksPerDay int64) int64 {
+	hours := Buildings[kind].BuildHours * level
+	return max(1, hours*ticksPerDay/24)
+}
+
+func ChipsPerWaferFor(grade, archetype string) int64 {
+	chips := ChipsPerWafer[grade]
+	if archetype == "module_assembler" {
+		chips = chips * (100 + ModuleAssemblerYieldBonusPercent) / 100
+	}
+	return chips
+}
+
+var BasePrices = map[string]int64{
+	Wafer:             20 * Credit,
+	Chip("commodity"): 2 * Credit,
+	Chip("server"):    5 * Credit,
+	Chip("hbm"):       25 * Credit,
+}
+
+const (
+	MaxOpenOrders     = 20
+	OrderLifetimeDays = 3
+	MaxOrderPrice     = 1_000_000 * Credit
+	MaxOrderAmount    = 1_000_000
+
+	TradeFeeBPS       = 200
+	BrokerTradeFeeBPS = 50
+
+	WorldBucketCapDaysDivisor = 4
+	WorldSpreadBPS            = 500
+	WorldPriceImpactBPS       = 2_000
+	DemandGrowthBPSPerDay     = 100
+	MinPrice                  = 1
+)
+
+var WorldDailyVolume = map[string]int64{
+	Wafer:             2_000,
+	Chip("commodity"): 20_000,
+	Chip("server"):    10_000,
+	Chip("hbm"):       2_000,
+}
+
+func TradeFee(value int64, archetype string) int64 {
+	bps := int64(TradeFeeBPS)
+	if archetype == "broker" {
+		bps = BrokerTradeFeeBPS
+	}
+	return value * bps / 10_000
+}

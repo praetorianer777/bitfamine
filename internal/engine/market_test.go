@@ -1,0 +1,275 @@
+package engine
+
+import (
+	"slices"
+	"testing"
+)
+
+var hbm = Chip("hbm")
+
+func newMarketWorld(t *testing.T) *World {
+	t.Helper()
+	w := NewWorld("seed", tpd)
+	for _, c := range []struct{ name, archetype string }{
+		{"Seller", "fab_startup"}, {"Buyer", "data_center"}, {"Broker", "broker"},
+	} {
+		if _, err := FoundCompany(w, c.name, c.archetype, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Company(1).Add(hbm, 1_000)
+	w.Company(3).Add(hbm, 1_000)
+	return w
+}
+
+func order(companyID int64, side string, price, amount int64, item string) Action {
+	return act(companyID, "place_order", Params{"item": item, "side": side, "price": price, "amount": amount})
+}
+
+func totalMoney(w *World) int64 {
+	var sum int64
+	for _, c := range w.Companies {
+		sum += c.Capital
+	}
+	for _, o := range w.Market.Orders {
+		if o.Side == "buy" {
+			sum += o.Price * o.Amount
+		}
+	}
+	return sum
+}
+
+func totalGoods(w *World, item string) int64 {
+	var sum int64
+	for _, c := range w.Companies {
+		sum += c.Amount(item)
+	}
+	for _, o := range w.Market.Orders {
+		if o.Side == "sell" && o.Item == item {
+			sum += o.Amount
+		}
+	}
+	return sum
+}
+
+func TestWorldQuotesBracketTestPrices(t *testing.T) {
+	w := newMarketWorld(t)
+	if !(WorldBid(w, hbm) < 2_450 && WorldAsk(w, hbm) > 2_600) {
+		t.Fatalf("bid %d ask %d", WorldBid(w, hbm), WorldAsk(w, hbm))
+	}
+}
+
+func TestPlayersTradeAtRestingPrice(t *testing.T) {
+	w, _ := Step(newMarketWorld(t), []Action{order(1, "sell", 2_450, 100, hbm)})
+	w, events := Step(w, []Action{order(2, "buy", 2_550, 60, hbm)})
+	seller, buyer := w.Company(1), w.Company(2)
+	if buyer.Amount(hbm) != 60 || buyer.Capital != StartCapital-60*2_450 {
+		t.Fatalf("buyer %d hbm, %d capital", buyer.Amount(hbm), buyer.Capital)
+	}
+	fee := TradeFee(60*2_450, "fab_startup")
+	if seller.Capital != StartCapital+60*2_450-fee {
+		t.Fatalf("seller capital %d", seller.Capital)
+	}
+	if len(w.Market.Orders) != 1 || w.Market.Orders[0].Amount != 40 {
+		t.Fatalf("orders %+v", w.Market.Orders)
+	}
+	if !slices.Contains(kinds(events, anyCompany), "trade") {
+		t.Fatal("no public trade event")
+	}
+}
+
+func TestPlayerTradesDoNotMoveReferencePrice(t *testing.T) {
+	w := newMarketWorld(t)
+	reference := w.Market.Prices[hbm]
+	w, _ = Step(w, []Action{order(1, "sell", 90_000, 10, hbm), order(2, "buy", 90_000, 10, hbm)})
+	if w.Company(2).Amount(hbm) != 10 {
+		t.Fatal("no trade")
+	}
+	if w.Market.Prices[hbm] != reference || w.Market.LastTrade[hbm] != 90_000 {
+		t.Fatalf("price %d last %d", w.Market.Prices[hbm], w.Market.LastTrade[hbm])
+	}
+}
+
+func TestBuyEscrowAndCancelRefund(t *testing.T) {
+	w, _ := Step(newMarketWorld(t), []Action{order(2, "buy", 100, 50, Wafer)})
+	if w.Company(2).Capital != StartCapital-100*50 {
+		t.Fatalf("capital %d", w.Company(2).Capital)
+	}
+	id := w.Market.Orders[0].ID
+	w, events := Step(w, []Action{act(2, "cancel_order", Params{"order_id": id})})
+	if w.Company(2).Capital != StartCapital || len(w.Market.Orders) != 0 {
+		t.Fatalf("capital %d orders %d", w.Company(2).Capital, len(w.Market.Orders))
+	}
+	if !slices.Contains(kinds(events, anyCompany), "cancel_order_done") {
+		t.Fatal("no cancel event")
+	}
+}
+
+func TestCannotCancelForeignOrder(t *testing.T) {
+	w, _ := Step(newMarketWorld(t), []Action{order(1, "sell", 99_999, 5, hbm)})
+	_, events := Step(w, []Action{act(2, "cancel_order", Params{"order_id": w.Market.Orders[0].ID})})
+	if got := reasons(events); !slices.Equal(got, []string{"invalid_order_id"}) {
+		t.Fatalf("reasons %v", got)
+	}
+}
+
+func TestSellEscrowAndExpiry(t *testing.T) {
+	w, _ := Step(newMarketWorld(t), []Action{order(1, "sell", 99_999, 5, hbm)})
+	if w.Company(1).Amount(hbm) != 995 {
+		t.Fatalf("hbm %d", w.Company(1).Amount(hbm))
+	}
+	var events []Event
+	for range OrderLifetimeDays * tpd {
+		w, events = Step(w, nil)
+	}
+	if !slices.Contains(kinds(events, anyCompany), "order_expired") {
+		t.Fatal("order did not expire on time")
+	}
+	if w.Company(1).Amount(hbm) != 1_000 || len(w.Market.Orders) != 0 {
+		t.Fatalf("hbm %d orders %d", w.Company(1).Amount(hbm), len(w.Market.Orders))
+	}
+}
+
+func TestOrderValidation(t *testing.T) {
+	cases := []struct {
+		action Action
+		reason string
+	}{
+		{order(2, "sell", 100, 1, hbm), "not_enough_goods"},
+		{order(2, "buy", 100_000_000, 1_000_000, hbm), "no_storage"},
+		{order(2, "buy", 1_000_000, 9_000, hbm), "not_enough_capital"},
+		{order(2, "buy", 0, 1, hbm), "invalid_price"},
+		{order(2, "buy", 100, 1, "gold"), "invalid_item"},
+		{order(2, "hold", 100, 1, hbm), "invalid_side"},
+	}
+	for _, c := range cases {
+		w, events := Step(newMarketWorld(t), []Action{c.action})
+		if got := reasons(events); !slices.Equal(got, []string{c.reason}) {
+			t.Errorf("%v: reasons %v, want %s", c.action.Params, got, c.reason)
+		}
+		if w.Company(2).Capital != StartCapital {
+			t.Errorf("%v: capital changed", c.action.Params)
+		}
+	}
+}
+
+func TestSelfTradeIsRefused(t *testing.T) {
+	_, events := Step(newMarketWorld(t), []Action{
+		order(1, "sell", 99_999, 5, hbm), order(1, "buy", 99_999, 1, hbm),
+	})
+	if got := reasons(events); !slices.Equal(got, []string{"self_trade"}) {
+		t.Fatalf("reasons %v", got)
+	}
+}
+
+func TestWorldBuysAtItsBidAndPriceFalls(t *testing.T) {
+	w := newMarketWorld(t)
+	reference := w.Market.Prices[hbm]
+	w, events := Step(w, []Action{order(1, "sell", 1, 1_000, hbm)})
+	sold := 1_000 - w.Market.Orders[0].Amount
+	if sold != WorldDailyVolume[hbm]/tpd {
+		t.Fatalf("world bought %d", sold)
+	}
+	for _, e := range events {
+		if e.Kind == "order_filled" {
+			if e.Payload["price"] != reference*(10_000-WorldSpreadBPS)/10_000 || e.Payload["counterparty"] != nil {
+				t.Fatalf("fill %v", e.Payload)
+			}
+			break
+		}
+	}
+	if w.Market.Prices[hbm] >= reference {
+		t.Fatal("price did not fall")
+	}
+}
+
+func TestWorldSellsAtItsAskAndPriceRises(t *testing.T) {
+	w := newMarketWorld(t)
+	reference := w.Market.Prices[hbm]
+	ask := WorldAsk(w, hbm)
+	w, _ = Step(w, []Action{order(2, "buy", 10*reference, 10, hbm)})
+	if w.Company(2).Amount(hbm) != 10 || w.Company(2).Capital != StartCapital-10*ask {
+		t.Fatalf("hbm %d capital %d", w.Company(2).Amount(hbm), w.Company(2).Capital)
+	}
+	if w.Market.Prices[hbm] <= reference {
+		t.Fatal("price did not rise")
+	}
+}
+
+func TestWorldLiquidityRefillsButIsCapped(t *testing.T) {
+	w, _ := run(newMarketWorld(t), tpd, nil)
+	if got := WorldAvailable(w, hbm, "buy"); got != WorldDailyVolume[hbm]/WorldBucketCapDaysDivisor {
+		t.Fatalf("available %d", got)
+	}
+}
+
+func TestBrokerPaysLowerFee(t *testing.T) {
+	w, _ := Step(newMarketWorld(t), []Action{order(1, "sell", 2_450, 10, hbm), order(3, "sell", 2_450, 10, hbm)})
+	_, events := Step(w, []Action{order(2, "buy", 2_450, 20, hbm)})
+	fees := map[int64]int64{}
+	for _, e := range events {
+		if fee, ok := e.Payload["fee"].(int64); ok && e.Kind == "order_filled" {
+			fees[e.CompanyID] = fee
+		}
+	}
+	if !(fees[3] < fees[1]) {
+		t.Fatalf("fees %v", fees)
+	}
+}
+
+func TestDailyDemandGrowth(t *testing.T) {
+	w := newMarketWorld(t)
+	reference := w.Market.Prices[Wafer]
+	w, _ = run(w, tpd, nil)
+	if got := w.Market.Prices[Wafer]; got != reference*(10_000+DemandGrowthBPSPerDay)/10_000 {
+		t.Fatalf("price %d", got)
+	}
+}
+
+func TestMoneyAndGoodsAreConservedBetweenPlayers(t *testing.T) {
+	w := newMarketWorld(t)
+	money, goods := totalMoney(w), totalGoods(w, hbm)
+	actionsAt := map[int64][]Action{
+		1: {order(1, "sell", 2_500, 200, hbm), order(3, "sell", 2_450, 100, hbm)},
+		2: {order(2, "buy", 2_600, 150, hbm)},
+		3: {order(2, "buy", 2_550, 50, hbm)},
+	}
+	for tick := int64(1); tick <= 5; tick++ {
+		var events []Event
+		w, events = Step(w, actionsAt[tick])
+		for _, e := range events {
+			if e.Kind != "order_filled" {
+				continue
+			}
+			if e.Payload["counterparty"] == nil {
+				t.Fatalf("tick %d: unexpected world fill %v", tick, e.Payload)
+			}
+			if fee, ok := e.Payload["fee"].(int64); ok {
+				money -= fee
+			}
+		}
+		if totalMoney(w) != money || totalGoods(w, hbm) != goods {
+			t.Fatalf("tick %d: money %d/%d goods %d/%d", tick, totalMoney(w), money, totalGoods(w, hbm), goods)
+		}
+	}
+	if w.Company(2).Amount(hbm) != 200 {
+		t.Fatalf("buyer got %d", w.Company(2).Amount(hbm))
+	}
+}
+
+func TestStatsCountSalesAndFees(t *testing.T) {
+	w := newMarketWorld(t)
+	w, _ = Step(w, []Action{order(1, "sell", 1, 10, hbm)})
+	before := mustJSON(t, w)
+	next, _ := Step(w, []Action{order(1, "sell", 1, 5, hbm), order(2, "buy", MaxOrderPrice/1_000, 3, hbm)})
+	if mustJSON(t, w) != before {
+		t.Fatal("Step changed the stats of its input")
+	}
+	seller, buyer := next.Company(1).Stats, next.Company(2).Stats
+	if seller.Sold[hbm] != 15 || seller.Trades < 2 || buyer.Trades != 1 || buyer.Sold != nil {
+		t.Fatalf("seller %+v buyer %+v", seller, buyer)
+	}
+	if seller.Fees == 0 || seller.Revenue != next.Company(1).Capital-StartCapital {
+		t.Fatalf("revenue %d fees %d capital %d", seller.Revenue, seller.Fees, next.Company(1).Capital)
+	}
+}

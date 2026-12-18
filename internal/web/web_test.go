@@ -18,16 +18,20 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db/dbtest"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
 
 const password = "correct horse battery"
 
 type client struct {
-	t    *testing.T
-	base string
-	http *http.Client
-	conn *sql.DB
+	t      *testing.T
+	base   string
+	http   *http.Client
+	conn   *sql.DB
+	server *web.Server
 }
 
 func newClient(t *testing.T) *client {
@@ -40,12 +44,13 @@ func newClient(t *testing.T) *client {
 			"index.html":      {Data: []byte("<!doctype html><div id=root></div>")},
 			"assets/app-1.js": {Data: []byte("console.log(1)")},
 		},
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Jobs: &jobs.Queue{DB: conn, Handlers: map[string]jobs.Handler{game.NPCTurnJob: npc.Handler()}},
 	}
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
-	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar}, conn: conn}
+	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar}, conn: conn, server: server}
 }
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {

@@ -46,6 +46,8 @@ type Error struct{ Code string }
 
 func (e *Error) Error() string { return e.Code }
 
+func (e *Error) RefusalCode() string { return e.Code }
+
 func refuse(code string) error { return &Error{Code: code} }
 
 type Account struct {

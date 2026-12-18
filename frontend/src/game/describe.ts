@@ -1,0 +1,161 @@
+import { useI18n } from "../i18n";
+import type { Building, GameEvent, Params } from "./types";
+
+/**
+ * Turns engine codes (items, reasons, events, queued actions) into player text.
+ * Given the company's buildings, it names them "Fab 2" instead of by their id.
+ */
+export function useDescribe(buildings: Building[] = []) {
+  const { t, label, credits, number } = useI18n();
+
+  const item = (key: unknown) => label(`game.items.${key}`, String(key));
+  const building = (key: unknown) => label(`game.buildings.${key}`, String(key));
+  const grade = (key: unknown) => label(`game.grades.${key}`, String(key));
+  const side = (key: unknown) => label(`game.sides.${key}`, String(key));
+  const idle = (key: unknown) => label(`game.idle.${key}`, String(key));
+  const archetype = (key: unknown) => label(`game.archetypes.${key}`, String(key));
+
+  const reason = (code: string) => {
+    if (code.startsWith("invalid_")) {
+      return t("game.reasons.invalid", { field: code.slice("invalid_".length).replace("_", " ") });
+    }
+    return label(`game.reasons.${code}`, code.replaceAll("_", " "));
+  };
+
+  const ordinals = new Map<number, number>();
+  const seen = new Map<string, number>();
+  for (const b of [...buildings].sort((a, z) => a.id - z.id)) {
+    const n = (seen.get(b.kind) ?? 0) + 1;
+    seen.set(b.kind, n);
+    ordinals.set(b.id, n);
+  }
+  const buildingName = (id: unknown, kind?: unknown) => {
+    const b = buildings.find((x) => x.id === Number(id));
+    const n = ordinals.get(Number(id));
+    const name = building(b?.kind ?? kind ?? "building");
+    return n === undefined ? name : `${name} ${n}`;
+  };
+
+  const num = (value: unknown) => (typeof value === "number" ? number(value) : String(value ?? ""));
+  const money = (value: unknown) => (typeof value === "number" ? credits(value) : "–");
+
+  function action(kind: string, p: Params): string {
+    switch (kind) {
+      case "build":
+        return p.kind === "test_lab" && p.grade
+          ? t("game.actions.buildLab", { kind: building(p.kind), grade: grade(p.grade) })
+          : t("game.actions.build", { kind: building(p.kind) });
+      case "upgrade":
+        return t("game.actions.upgrade", { building: buildingName(p.building_id) });
+      case "hire":
+      case "fire":
+        return t(`game.actions.${kind}`, { count: Number(p.count) });
+      case "configure":
+        return t("game.actions.configure", {
+          building: buildingName(p.building_id),
+          grade: grade(p.grade),
+        });
+      case "place_order":
+        return t("game.actions.place_order", {
+          side: side(p.side),
+          amount: num(Number(p.amount)),
+          item: item(p.item),
+          price: money(Number(p.price)),
+        });
+      case "cancel_order":
+        return t("game.actions.cancel_order", { order_id: num(p.order_id) });
+    }
+    return kind;
+  }
+
+  function event(e: GameEvent, names: Map<number, string>): string {
+    const p = e.payload;
+    switch (e.kind) {
+      case "action_rejected":
+        return t("game.events.action_rejected", {
+          action: label(`game.actionNames.${p.action}`, String(p.action)),
+          reason: reason(String(p.reason)),
+        });
+      case "build_done":
+        return t("game.events.build_done", { kind: building(p.kind) });
+      case "building_completed":
+      case "building_idle":
+      case "building_running":
+        return t(`game.events.${e.kind}`, {
+          building: buildingName(p.building_id, p.kind),
+          level: num(p.level),
+          reason: idle(p.reason),
+        });
+      case "upgrade_done":
+        return t("game.events.upgrade_done", {
+          building: buildingName(p.building_id),
+          level: num(p.level),
+        });
+      case "hire_done":
+      case "fire_done":
+        return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
+      case "configure_done":
+        return t("game.events.configure_done", {
+          building: buildingName(p.building_id, "test_lab"),
+          grade: grade(p.grade),
+        });
+      case "payroll":
+        return t("game.events.payroll", { amount: money(p.amount) });
+      case "overdrawn":
+        return t("game.events.overdrawn", { capital: money(p.capital) });
+      case "place_order_done":
+        return t("game.events.place_order_done", {
+          order_id: num(p.order_id),
+          side: side(p.side),
+          amount: num(p.amount),
+          item: item(p.item),
+          price: money(p.price),
+        });
+      case "cancel_order_done":
+        return t("game.events.cancel_order_done", { order_id: num(p.order_id) });
+      case "order_expired":
+        return t("game.events.order_expired", { order_id: num(p.order_id), amount: num(p.amount) });
+      case "order_filled": {
+        const other =
+          typeof p.counterparty === "number"
+            ? (names.get(p.counterparty) ?? `#${p.counterparty}`)
+            : t("game.events.worldMarket");
+        const vars = {
+          amount: num(p.amount),
+          item: item(p.item),
+          other,
+          price: money(p.price),
+          fee: money(p.fee),
+        };
+        return p.side === "buy" ? t("game.events.bought", vars) : t("game.events.sold", vars);
+      }
+      case "trade":
+        return t("game.events.trade", {
+          amount: num(p.amount),
+          item: item(p.item),
+          price: money(p.price),
+        });
+    }
+    return e.kind;
+  }
+
+  return { action, event, item, building, buildingName, grade, side, idle, archetype, reason };
+}
+
+/** Parses a price typed by a player ("12.50" or "12,50") into cents. */
+export function parseCredits(text: string): number | null {
+  const match = /^\s*(\d{1,9})(?:[.,](\d{1,2}))?\s*$/.exec(text);
+  if (!match) return null;
+  const [, whole = "0", fraction = ""] = match;
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+/** Formats a number of seconds as "2 h 05 min", "14 min" or "< 1 min". */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return "< 1 min";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, "0")} min`;
+  return `${Math.floor(hours / 24)} d ${hours % 24} h`;
+}

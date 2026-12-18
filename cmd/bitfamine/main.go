@@ -13,13 +13,19 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/praetorianer777/bitfamine/frontend"
 	"github.com/praetorianer777/bitfamine/internal/auth"
+	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/npc"
+	"github.com/praetorianer777/bitfamine/internal/rival"
+	"github.com/praetorianer777/bitfamine/internal/scheduler"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
 
@@ -29,6 +35,9 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
+  round        manage rounds: create, list, start, pause, resume, advance, add-bot, add-llm, add-npc
+  simulate     play a whole round with bots and NPCs only, without a database
+  llm          check the connection to the LLM server: llm ping
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
 `
 
@@ -49,6 +58,9 @@ func main() {
 		"serve":       cmdServe,
 		"migrate":     cmdMigrate,
 		"invite":      cmdInvite,
+		"round":       cmdRound,
+		"simulate":    cmdSimulate,
+		"llm":         cmdLLM,
 		"healthcheck": cmdHealthcheck,
 	}
 	run, ok := commands[os.Args[1]]
@@ -113,6 +125,127 @@ func cmdInvite(ctx context.Context, settings config.Settings, args []string) err
 	return nil
 }
 
+var roundUsage = `usage:
+  bitfamine round create NAME [-tick-minutes 15] [-days 35]
+  bitfamine round list
+  bitfamine round start|pause|resume ID
+  bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
+  bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
+  bitfamine round add-llm ID [-archetype A] [-style S] [-name NAME]   styles: ` + strings.Join(rival.Styles(), ", ") + `
+  bitfamine round add-npc ID -persona P                 personas: ` + strings.Join(npc.Keys(), ", ") + `, all
+`
+
+func cmdRound(ctx context.Context, settings config.Settings, args []string) error {
+	if len(args) == 0 {
+		fmt.Fprint(os.Stderr, roundUsage)
+		os.Exit(2)
+	}
+	conn, err := openDB(ctx, settings)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	now := time.Now()
+
+	sub, args := args[0], args[1:]
+	if sub == "list" {
+		rounds, err := game.ListRounds(ctx, conn)
+		if err != nil {
+			return err
+		}
+		for _, r := range rounds {
+			fmt.Printf("%d\t%s\ttick %d/%d\t%s\n", r.ID, r.Status, r.CurrentTick, r.TotalTicks, r.Name)
+		}
+		return nil
+	}
+	if sub == "create" {
+		flags := flag.NewFlagSet("round create", flag.ExitOnError)
+		tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
+		days := flags.Int64("days", 35, "length of the round in game days")
+		if len(args) == 0 {
+			fmt.Fprint(os.Stderr, roundUsage)
+			os.Exit(2)
+		}
+		name := args[0]
+		flags.Parse(args[1:])
+		id, err := game.CreateRound(ctx, conn, name, *tickMinutes, *days, "", now)
+		if err != nil {
+			return err
+		}
+		fmt.Println("created round", id)
+		return nil
+	}
+
+	if len(args) == 0 {
+		fmt.Fprint(os.Stderr, roundUsage)
+		os.Exit(2)
+	}
+	id, err := strconv.ParseInt(args[0], 10, 64)
+	if err != nil {
+		return fmt.Errorf("round id %q is not a number", args[0])
+	}
+	switch sub {
+	case "start":
+		return game.StartRound(ctx, conn, id, now)
+	case "pause":
+		return game.SetPaused(ctx, conn, id, true, now)
+	case "resume":
+		return game.SetPaused(ctx, conn, id, false, now)
+	case "advance":
+		flags := flag.NewFlagSet("round advance", flag.ExitOnError)
+		count := flags.Int("count", 1, "how many ticks to run")
+		flags.Parse(args[1:])
+		tick, err := game.AdvanceRound(ctx, conn, id, *count, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("round %d is at tick %d\n", id, tick)
+		return nil
+	case "add-bot":
+		flags := flag.NewFlagSet("round add-bot", flag.ExitOnError)
+		strategy := flags.String("strategy", "", "the bot's strategy")
+		name := flags.String("name", "", "company name; generated when empty")
+		flags.Parse(args[1:])
+		company, err := game.AddBot(ctx, conn, id, *name, *strategy, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("added company %d to round %d\n", company, id)
+		return nil
+	case "add-llm":
+		flags := flag.NewFlagSet("round add-llm", flag.ExitOnError)
+		archetype := flags.String("archetype", "fab_startup", "the company type")
+		style := flags.String("style", rival.Styles()[0], "the play style")
+		name := flags.String("name", "", "company name; generated when empty")
+		flags.Parse(args[1:])
+		company, err := game.AddLLMPlayer(ctx, conn, id, *name, *archetype, *style, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("added LLM player %d to round %d\n", company, id)
+		return nil
+	case "add-npc":
+		flags := flag.NewFlagSet("round add-npc", flag.ExitOnError)
+		persona := flags.String("persona", "", "the NPC persona, or all")
+		flags.Parse(args[1:])
+		keys := []string{*persona}
+		if *persona == "all" {
+			keys = npc.Keys()
+		}
+		for _, key := range keys {
+			company, err := npc.Add(ctx, conn, id, key, now)
+			if err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
+			fmt.Printf("added %s as company %d to round %d\n", key, company, id)
+		}
+		return nil
+	}
+	fmt.Fprint(os.Stderr, roundUsage)
+	os.Exit(2)
+	return nil
+}
+
 func cmdServe(ctx context.Context, settings config.Settings, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	host := flags.String("host", "127.0.0.1", "address to listen on")
@@ -129,7 +262,18 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 		return err
 	}
 
-	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log}
+	if settings.SchedulerEnabled {
+		go scheduler.Run(ctx, conn, settings.SchedulerInterval, log)
+	}
+	queue := newQueue(conn, settings)
+	if queue.LLM == nil {
+		log.Info("llm off, jobs use their fallbacks")
+	} else {
+		log.Info("llm on", "url", settings.LLM.URL)
+	}
+	go queue.Work(ctx, 2*time.Second, log)
+
+	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue}
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(*port)),
 		Handler:           server.Handler(),

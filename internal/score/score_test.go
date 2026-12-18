@@ -1,0 +1,113 @@
+package score
+
+import (
+	"testing"
+
+	"github.com/praetorianer777/bitfamine/internal/engine"
+)
+
+func world(t *testing.T, archetypes ...string) *engine.World {
+	t.Helper()
+	w := engine.NewWorld("seed", 96)
+	for _, a := range archetypes {
+		if _, err := engine.FoundCompany(w, a, a, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w
+}
+
+func byID(r Result, id int64) Standing {
+	for _, s := range r.Standings {
+		if s.CompanyID == id {
+			return s
+		}
+	}
+	panic("no standing")
+}
+
+func TestValueCountsCapitalGoodsOrdersAndBuildings(t *testing.T) {
+	w := world(t, "fab_startup")
+	c := &w.Companies[0]
+	c.Add(engine.Wafer, 10)
+	w, _ = engine.Step(w, []engine.Action{
+		{CompanyID: 1, Kind: "place_order", Params: engine.Params{
+			"item": engine.Wafer, "side": "sell", "price": engine.MaxOrderPrice, "amount": 4}},
+		{CompanyID: 1, Kind: "place_order", Params: engine.Params{
+			"item": engine.Chip("hbm"), "side": "buy", "price": 100, "amount": 3}},
+	})
+	s := byID(Compute(w), 1)
+	if s.Capital != engine.StartCapital || s.Goods != 10*engine.WorldBid(w, engine.Wafer) {
+		t.Fatalf("capital %d goods %d", s.Capital, s.Goods)
+	}
+	start := (engine.Buildings["office"].Cost + engine.Buildings["warehouse"].Cost + engine.Buildings["grid"].Cost) / 2
+	if s.Buildings != start || s.Value != s.Capital+s.Goods+s.Buildings {
+		t.Fatalf("buildings %d value %d", s.Buildings, s.Value)
+	}
+}
+
+func TestScoreParts(t *testing.T) {
+	w := world(t, "fab_startup", "broker", "data_center")
+	w.Companies[0].Capital *= 3
+	w.Companies[0].Stats.SoldValue = map[string]int64{hbm: 1000, engine.Chip("server"): 1000}
+	w.Companies[1].Stats.SoldValue = map[string]int64{engine.Chip("commodity"): 1000, engine.Wafer: 9000}
+	w.Companies[2].Reputation = 100
+	r := Compute(w)
+	first, second := byID(r, 1), byID(r, 2)
+	if first.Rank != 1 || first.ValuePoints != ValuePoints || first.MarketShareBPS != 7_500 ||
+		first.MarketPoints != MarketPoints*3/4 || first.ReputationPoints != ReputationPoints/2 {
+		t.Fatalf("first %+v", first)
+	}
+	if second.MarketPoints != MarketPoints/4 || second.ValuePoints >= ValuePoints/2 {
+		t.Fatalf("second %+v", second)
+	}
+	if third := byID(r, 3); third.ReputationPoints != ReputationPoints || third.Score != third.ValuePoints+ReputationPoints {
+		t.Fatalf("third %+v", third)
+	}
+	if r.Standings[0].CompanyID != 1 {
+		t.Fatalf("order %+v", r.Standings)
+	}
+}
+
+func TestTiesShareRankButNoTitle(t *testing.T) {
+	w := world(t, "fab_startup", "fab_startup", "broker")
+	w.Companies[0].Stats.Trades = 5
+	w.Companies[1].Stats.Trades = 5
+	w.Companies[2].Stats.Trades = 1
+	r := Compute(w)
+	if r.Standings[0].Rank != 1 || r.Standings[1].Rank != 1 {
+		t.Fatalf("ranks %+v", r.Standings)
+	}
+	if len(r.Awards) != 0 || len(byID(r, 1).Titles) != 0 {
+		t.Fatalf("a shared lead won a title: %+v", r.Awards)
+	}
+	w.Companies[1].Stats.Trades = 4
+	r = Compute(w)
+	if len(r.Awards) != 1 || r.Awards[0].CompanyIDs[0] != 1 || r.Awards[0].Figure != 5 ||
+		len(byID(r, 1).Titles) != 1 {
+		t.Fatalf("awards %+v", r.Awards)
+	}
+}
+
+func TestNegativeValueScoresNothing(t *testing.T) {
+	w := world(t, "fab_startup", "broker")
+	w.Companies[1].Capital = -1_000_000 * engine.Credit
+	if s := byID(Compute(w), 2); s.ValuePoints != 0 || s.Rank != 2 {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestNPCsAreNotRanked(t *testing.T) {
+	w := world(t, "fab_startup")
+	npc := engine.FoundNPC(w, "Omnivore Compute", 1_000_000*engine.Credit, nil, engine.NPCEconomy{})
+	npc.Stats.Trades = 99
+	r := Compute(w)
+	if len(r.Standings) != 1 || r.Standings[0].CompanyID != 1 || r.Standings[0].ValuePoints != ValuePoints {
+		t.Errorf("standings %+v", r.Standings)
+	}
+	for _, a := range r.Awards {
+		if a.CompanyIDs[0] == npc.ID {
+			t.Errorf("the NPC won %s", a.Title)
+		}
+	}
+}

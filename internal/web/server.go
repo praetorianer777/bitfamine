@@ -17,6 +17,7 @@ import (
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
 )
 
 const (
@@ -32,6 +33,8 @@ type Server struct {
 	Frontend fs.FS
 	Now      func() time.Time
 	Log      *slog.Logger
+	// Jobs runs LLM jobs; admins can wait for NPC turns while advancing.
+	Jobs *jobs.Queue
 }
 
 func (s *Server) now() time.Time {
@@ -51,6 +54,21 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/invites/{token}", s.inviteStatus)
 	mux.HandleFunc("POST /api/invites/{token}", s.redeemInvite)
+	mux.HandleFunc("GET /api/rounds", s.authed(s.listRounds))
+	mux.HandleFunc("POST /api/rounds/{id}/join", s.authed(s.joinRound))
+	mux.HandleFunc("GET /api/rounds/{id}", s.authed(s.roundView))
+	mux.HandleFunc("GET /api/rounds/{id}/results", s.authed(s.roundResults))
+	mux.HandleFunc("POST /api/rounds/{id}/seen", s.authed(s.markSeen))
+	mux.HandleFunc("POST /api/rounds/{id}/actions", s.authed(s.submitAction))
+	mux.HandleFunc("DELETE /api/rounds/{id}/actions/{action}", s.authed(s.withdrawAction))
+	mux.HandleFunc("GET /api/admin/rounds", s.admin(s.adminListRounds))
+	mux.HandleFunc("POST /api/admin/rounds", s.admin(s.adminCreateRound))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/{op}", s.admin(s.adminRoundOperation))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/bots", s.admin(s.adminAddBot))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/npcs", s.admin(s.adminAddNPC))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/llm-players", s.admin(s.adminAddLLMPlayer))
+	mux.HandleFunc("GET /api/admin/llm", s.admin(s.adminLLMLog))
+	mux.HandleFunc("GET /api/admin/llm/calls/{id}", s.admin(s.adminLLMCall))
 	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
 	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -123,11 +141,21 @@ func readJSON(r *http.Request, into any) error {
 	return nil
 }
 
+// refusal is an error the player caused and can act on, such as a taken login.
+type refusal interface {
+	error
+	RefusalCode() string
+}
+
 // fail answers with the refusal code of err, or logs err and answers 500.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
-	var refusal *auth.Error
-	if errors.As(err, &refusal) {
-		writeError(w, http.StatusBadRequest, refusal.Code)
+	var refused refusal
+	if errors.As(err, &refused) {
+		status := http.StatusBadRequest
+		if refused.RefusalCode() == "not_found" {
+			status = http.StatusNotFound
+		}
+		writeError(w, status, refused.RefusalCode())
 		return
 	}
 	s.Log.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "err", err)

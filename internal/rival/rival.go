@@ -1,0 +1,542 @@
+// Package rival lets the LLM play a company like a person: it builds, hires,
+// produces and trades under the same rules, and is ranked with everyone.
+//
+// Each turn the LLM gets its company's situation, the rules and the scoring,
+// and picks up to MaxActions actions from what the company can do now. The
+// engine still checks every action; rejections show up in the next turn's
+// facts. Without the LLM, or when its answer is unusable, the bot strategy
+// written for the company's archetype plays the turn.
+package rival
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
+	"github.com/praetorianer777/bitfamine/internal/llm"
+	"github.com/praetorianer777/bitfamine/internal/score"
+)
+
+// MaxActions caps the actions of one turn.
+const MaxActions = 4
+
+type Style struct {
+	Key  string
+	Hint string
+}
+
+var styles = []Style{
+	{"builder", "You grow fast: reinvest most of your money into fabs, test labs and the grid and staff they need."},
+	{"hbm", "You go for HBM, which counts double in the market share: get a test lab to level 2 early and make and sell HBM."},
+	{"careful", "You keep a reserve of several days of salaries, avoid idle buildings and grow step by step."},
+}
+
+// Styles lists the play styles in a stable order.
+func Styles() []string {
+	keys := make([]string, len(styles))
+	for i, s := range styles {
+		keys[i] = s.Key
+	}
+	return keys
+}
+
+func styleHint(key string) string {
+	for _, s := range styles {
+		if s.Key == key {
+			return s.Hint
+		}
+	}
+	return styles[0].Hint
+}
+
+// Handler runs LLM players' turns from the job queue.
+func Handler() jobs.Handler {
+	return jobs.Handler{Run: run, Fallback: fallback}
+}
+
+func run(ctx context.Context, env *jobs.Env, job jobs.Job) error {
+	t, err := prepare(ctx, env.DB(), job)
+	if err != nil || t == nil {
+		return err
+	}
+	call, err := env.Chat(ctx, t.Request())
+	if err != nil {
+		return err
+	}
+	actions, err := t.Parse(call.Response.Content)
+	if err != nil {
+		if rerr := env.Reject(ctx, call, err.Error()); rerr != nil {
+			return rerr
+		}
+		return err
+	}
+	return game.QueueNPCActions(ctx, env.DB(), job.RoundID, t.Company.ID, job.ID, actions, time.Now())
+}
+
+func fallback(ctx context.Context, conn *sql.DB, job jobs.Job) error {
+	t, err := prepare(ctx, conn, job)
+	if err != nil || t == nil {
+		return err
+	}
+	return game.QueueNPCActions(ctx, conn, job.RoundID, t.Company.ID, job.ID, t.Fallback(), time.Now())
+}
+
+func prepare(ctx context.Context, conn *sql.DB, job jobs.Job) (*Turn, error) {
+	r, err := game.GetRound(ctx, conn, job.RoundID)
+	if err != nil || r == nil || r.Status != "running" {
+		return nil, err
+	}
+	w, err := game.LoadState(ctx, conn, r.ID, r.CurrentTick)
+	if err != nil {
+		return nil, err
+	}
+	c := w.Company(job.SubjectID)
+	if c == nil || c.Strategy != game.LLMStrategy {
+		return nil, nil
+	}
+	events, err := game.EventsFor(ctx, conn, r.ID, c.ID, false, 80)
+	if err != nil {
+		return nil, err
+	}
+	return Plan(w, c, r.TotalTicks, Remember(w, events)), nil
+}
+
+// Turn is what an LLM player decides from in one turn.
+type Turn struct {
+	World      *engine.World
+	Company    *engine.Company
+	TotalTicks int64
+	Memory     []string
+	shapes     []any
+}
+
+// Plan works out the company's options now.
+func Plan(w *engine.World, c *engine.Company, totalTicks int64, memory []string) *Turn {
+	t := &Turn{World: w, Company: c, TotalTicks: totalTicks, Memory: memory}
+	t.shapes = t.options()
+	return t
+}
+
+// Fallback is the bot strategy for the company's archetype.
+func (t *Turn) Fallback() []engine.Action {
+	s, ok := bot.ForArchetype(t.Company.Archetype)
+	if !ok {
+		return nil
+	}
+	return bot.Play(t.World, t.Company, s.Name)
+}
+
+func shape(action string, props map[string]any, required ...string) map[string]any {
+	props["action"] = map[string]any{"const": action}
+	return map[string]any{"type": "object", "additionalProperties": false, "properties": props,
+		"required": append([]string{"action"}, required...)}
+}
+
+func enum[T any](values []T) map[string]any { return map[string]any{"enum": values} }
+
+func intRange(lo, hi int64) map[string]any {
+	return map[string]any{"type": "integer", "minimum": lo, "maximum": hi}
+}
+
+func priceRange(lo, hi int64) map[string]any {
+	return map[string]any{"type": "number", "minimum": float64(lo) / 100, "maximum": float64(hi) / 100}
+}
+
+func (t *Turn) freeOffice() int64 {
+	return max(0, t.Company.Capacity("office", t.World.Tick)-t.Company.Engineers)
+}
+
+func (t *Turn) constructing() int {
+	n := 0
+	for _, b := range t.Company.Buildings {
+		if !b.Operational(t.World.Tick) {
+			n++
+		}
+	}
+	return n
+}
+
+// priceBounds are the prices an order may name: wide enough to trade with
+// anyone, narrow enough that a typo cannot give goods away.
+func priceBounds(w *engine.World, item, side string) (int64, int64) {
+	bid, ask := engine.WorldBid(w, item), engine.WorldAsk(w, item)
+	if side == "sell" {
+		return max(engine.MinPrice, bid*7/10), ask * 3 / 2
+	}
+	return max(engine.MinPrice, bid/2), ask * 6 / 5
+}
+
+func (t *Turn) options() []any {
+	w, c := t.World, t.Company
+	var shapes []any
+	if t.constructing() < engine.MaxConcurrentConstructions {
+		var kinds []string
+		for _, kind := range engine.BuildingKinds {
+			if kind != "test_lab" && engine.LevelCost(kind, 1, c.Archetype) <= c.Capital {
+				kinds = append(kinds, kind)
+			}
+		}
+		if len(kinds) > 0 {
+			shapes = append(shapes, shape("build", map[string]any{"kind": enum(kinds)}, "kind"))
+		}
+		if engine.LevelCost("test_lab", 1, c.Archetype) <= c.Capital {
+			var grades []string
+			for _, g := range engine.Grades {
+				if engine.MinTestLabLevel[g] <= 1 {
+					grades = append(grades, g)
+				}
+			}
+			shapes = append(shapes, shape("build", map[string]any{
+				"kind": map[string]any{"const": "test_lab"}, "grade": enum(grades)}, "kind", "grade"))
+		}
+		var upgradable []int64
+		for _, b := range c.Buildings {
+			if b.Operational(w.Tick) && b.Level < engine.MaxBuildingLevel &&
+				engine.LevelCost(b.Kind, b.Level+1, c.Archetype) <= c.Capital {
+				upgradable = append(upgradable, b.ID)
+			}
+		}
+		if len(upgradable) > 0 {
+			shapes = append(shapes, shape("upgrade", map[string]any{"building_id": enum(upgradable)}, "building_id"))
+		}
+	}
+	if n := min(t.freeOffice(), c.Capital/engine.HireCost); n > 0 {
+		shapes = append(shapes, shape("hire", map[string]any{"count": intRange(1, n)}, "count"))
+	}
+	if c.Engineers > 0 {
+		shapes = append(shapes, shape("fire", map[string]any{"count": intRange(1, c.Engineers)}, "count"))
+	}
+	var labs []int64
+	for _, b := range c.Buildings {
+		if b.Kind == "test_lab" {
+			labs = append(labs, b.ID)
+		}
+	}
+	if len(labs) > 0 {
+		shapes = append(shapes, shape("configure", map[string]any{
+			"building_id": enum(labs), "grade": enum(engine.Grades)}, "building_id", "grade"))
+	}
+	for _, item := range engine.Items {
+		if held := c.Amount(item); held > 0 {
+			lo, hi := priceBounds(w, item, "sell")
+			shapes = append(shapes, shape("sell", map[string]any{
+				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, held), "price": priceRange(lo, hi),
+			}, "item", "amount", "price"))
+		}
+		lo, hi := priceBounds(w, item, "buy")
+		if n := min(c.FreeStorage(w.Tick), c.Capital/max(lo, 1)); n > 0 {
+			shapes = append(shapes, shape("buy", map[string]any{
+				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, n), "price": priceRange(lo, hi),
+			}, "item", "amount", "price"))
+		}
+	}
+	var orders []int64
+	for _, o := range w.Market.Orders {
+		if o.CompanyID == c.ID {
+			orders = append(orders, o.ID)
+		}
+	}
+	if len(orders) > 0 {
+		shapes = append(shapes, shape("cancel", map[string]any{"order_id": enum(orders)}, "order_id"))
+	}
+	return shapes
+}
+
+// Schema allows a short plan and up to MaxActions of this turn's options.
+func (t *Turn) Schema() json.RawMessage {
+	actions := map[string]any{"type": "array", "maxItems": MaxActions}
+	if len(t.shapes) > 0 {
+		actions["items"] = map[string]any{"oneOf": t.shapes}
+	} else {
+		actions["maxItems"] = 0
+	}
+	data, _ := json.Marshal(map[string]any{
+		"type": "object", "additionalProperties": false, "required": []string{"plan", "actions"},
+		"properties": map[string]any{
+			"plan":    map[string]any{"type": "string", "maxLength": 300},
+			"actions": actions,
+		},
+	})
+	return data
+}
+
+var itemKeys = map[string]string{
+	engine.Wafer: "wafer", engine.Chip("commodity"): "commodity", engine.Chip("server"): "server", engine.Chip("hbm"): "hbm",
+}
+
+var itemNames = map[string]string{
+	engine.Wafer: "wafers", engine.Chip("commodity"): "commodity DRAM", engine.Chip("server"): "server DRAM", engine.Chip("hbm"): "HBM",
+}
+
+func itemByKey(key string) string {
+	for item, k := range itemKeys {
+		if k == key {
+			return item
+		}
+	}
+	return ""
+}
+
+func cr(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+
+// Parse turns the LLM's reply into engine actions. Values are clamped to
+// what the company has; the engine checks the rest.
+func (t *Turn) Parse(content string) ([]engine.Action, error) {
+	var reply struct {
+		Plan    string `json:"plan"`
+		Actions []struct {
+			Action     string  `json:"action"`
+			Kind       string  `json:"kind"`
+			Grade      string  `json:"grade"`
+			BuildingID int64   `json:"building_id"`
+			Count      int64   `json:"count"`
+			Item       string  `json:"item"`
+			Amount     int64   `json:"amount"`
+			Price      float64 `json:"price"`
+			OrderID    int64   `json:"order_id"`
+		} `json:"actions"`
+	}
+	if err := llm.Decode(content, t.Schema(), &reply); err != nil {
+		return nil, err
+	}
+	id := t.Company.ID
+	var out []engine.Action
+	add := func(kind string, p engine.Params) {
+		out = append(out, engine.Action{CompanyID: id, Kind: kind, Params: p})
+	}
+	for _, a := range reply.Actions {
+		switch a.Action {
+		case "build":
+			p := engine.Params{"kind": a.Kind}
+			if a.Kind == "test_lab" {
+				p["grade"] = a.Grade
+			}
+			add("build", p)
+		case "upgrade":
+			add("upgrade", engine.Params{"building_id": a.BuildingID})
+		case "hire":
+			add("hire", engine.Params{"count": a.Count})
+		case "fire":
+			add("fire", engine.Params{"count": a.Count})
+		case "configure":
+			add("configure", engine.Params{"building_id": a.BuildingID, "grade": a.Grade})
+		case "sell", "buy":
+			item := itemByKey(a.Item)
+			add("place_order", engine.Params{"item": item, "side": a.Action,
+				"price": max(engine.MinPrice, int64(a.Price*100+0.5)), "amount": a.Amount})
+		case "cancel":
+			add("cancel_order", engine.Params{"order_id": a.OrderID})
+		}
+	}
+	return out, nil
+}
+
+// Facts describes the company's situation, the rules and the scoring.
+func (t *Turn) Facts() string {
+	w, c := t.World, t.Company
+	var b strings.Builder
+	tpd := w.TicksPerDay
+	minute := (w.Tick % tpd) * 24 * 60 / tpd
+	fmt.Fprintf(&b, "Day %d of %d, %02d:%02d. A turn comes every %d hours.\n",
+		w.Tick/tpd+1, t.TotalTicks/tpd, minute/60, minute%60, 24/game.NPCTurnsPerDay)
+
+	fmt.Fprintf(&b, "\nYour company %s (%s). Capital %s cr. Engineers %d (office room for %d).\n",
+		c.Name, c.Archetype, cr(c.Capital), c.Engineers, c.Capacity("office", w.Tick))
+	var power, staff int64
+	for _, bl := range c.Buildings {
+		if (bl.Kind == "fab" || bl.Kind == "test_lab") && bl.Operational(w.Tick) {
+			spec := engine.Buildings[bl.Kind]
+			power += spec.PowerKW * bl.Level
+			staff += spec.Engineers * bl.Level
+		}
+	}
+	fmt.Fprintf(&b, "Running fabs and labs need %d kW of %d kW grid capacity and %d engineers. Storage %d of %d units used.\n",
+		power, c.Capacity("grid", w.Tick), staff, c.StoredUnits(), c.Capacity("warehouse", w.Tick))
+	b.WriteString("Buildings:\n")
+	for _, bl := range c.Buildings {
+		state := "ready"
+		switch {
+		case !bl.Operational(w.Tick):
+			state = fmt.Sprintf("under construction, ready in %d hours", (bl.ReadyAt-w.Tick)*24/tpd+1)
+		case bl.IdleReason != "":
+			state = "idle: " + bl.IdleReason
+		case bl.Kind == "fab" || bl.Kind == "test_lab":
+			state = "running"
+		}
+		grade := ""
+		if bl.Kind == "test_lab" {
+			g := bl.Setting
+			if g == "" {
+				g = "commodity"
+			}
+			grade = " making " + g
+		}
+		upgrade := ""
+		if bl.Level < engine.MaxBuildingLevel {
+			upgrade = fmt.Sprintf(", upgrade to level %d costs %s cr", bl.Level+1, cr(engine.LevelCost(bl.Kind, bl.Level+1, c.Archetype)))
+		}
+		fmt.Fprintf(&b, "- #%d %s level %d%s, %s%s\n", bl.ID, bl.Kind, bl.Level, grade, state, upgrade)
+	}
+	var stock []string
+	for _, item := range engine.Items {
+		if n := c.Amount(item); n > 0 {
+			stock = append(stock, fmt.Sprintf("%d %s", n, itemNames[item]))
+		}
+	}
+	if len(stock) == 0 {
+		stock = []string{"nothing"}
+	}
+	fmt.Fprintf(&b, "Stock: %s.\n", strings.Join(stock, ", "))
+	for _, o := range w.Market.Orders {
+		if o.CompanyID == c.ID {
+			fmt.Fprintf(&b, "Open order #%d: %s %d %s at %s cr.\n", o.ID, o.Side, o.Amount, itemNames[o.Item], cr(o.Price))
+		}
+	}
+
+	b.WriteString("\nMarket in cr per unit (the world market buys at its bid and sells at its ask; other companies may pay more or sell for less):\n")
+	for _, item := range engine.Items {
+		last := "none yet"
+		if p, ok := w.Market.LastTrade[item]; ok {
+			last = cr(p)
+		}
+		fmt.Fprintf(&b, "- %s: bid %s, ask %s, last trade %s\n", itemNames[item],
+			cr(engine.WorldBid(w, item)), cr(engine.WorldAsk(w, item)), last)
+	}
+	if len(t.Memory) > 0 {
+		b.WriteString("\nWhat happened since your last turns, newest first:\n")
+		for _, m := range t.Memory {
+			fmt.Fprintf(&b, "- %s\n", m)
+		}
+	}
+	return b.String()
+}
+
+func rules(archetype string) string {
+	var b strings.Builder
+	b.WriteString("Rules:\n")
+	for _, kind := range engine.BuildingKinds {
+		s := engine.Buildings[kind]
+		fmt.Fprintf(&b, "- %s: costs %s cr, builds in %d hours", kind, cr(engine.LevelCost(kind, 1, archetype)), s.BuildHours)
+		switch kind {
+		case "office":
+			fmt.Fprintf(&b, ", room for %d engineers per level", s.Capacity)
+		case "warehouse":
+			fmt.Fprintf(&b, ", stores %d units per level", s.Capacity)
+		case "grid":
+			fmt.Fprintf(&b, ", supplies %d kW per level", s.Capacity)
+		case "fab":
+			fmt.Fprintf(&b, ", makes %d wafers a day per level, needs %d kW and %d engineers per level", s.OutputPerDay, s.PowerKW, s.Engineers)
+		case "test_lab":
+			fmt.Fprintf(&b, ", turns %d wafers a day per level into chips, needs %d kW and %d engineer per level", s.OutputPerDay, s.PowerKW, s.Engineers)
+		}
+		b.WriteString("\n")
+	}
+	var chips []string
+	for _, g := range engine.Grades {
+		chips = append(chips, fmt.Sprintf("%d %s", engine.ChipsPerWaferFor(g, archetype), g))
+	}
+	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d.\n",
+		strings.Join(chips, " or "), engine.MinTestLabLevel["hbm"])
+	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes as long again per level. At most %d constructions at once.\n", engine.MaxConcurrentConstructions)
+	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
+		cr(engine.HireCost), cr(engine.SalaryPerDay))
+	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes, which move with every trade. Sellers pay a %d %% fee. Orders expire after %d days.\n",
+		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all chip sales by value, where HBM counts %d times, and up to %d for reputation.\n",
+		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)
+	return b.String()
+}
+
+// Request builds the LLM request for this turn.
+func (t *Turn) Request() llm.Request {
+	system := fmt.Sprintf("You run %s, a company in Bit Famine, a game about a memory chip shortage. "+
+		"Other companies, run by people and bots, compete with you. Win by scoring the most points at the end. %s "+
+		"Each turn, choose up to %d actions from the allowed ones, or none if waiting is best, and explain your plan in one or two sentences.\n\n%s",
+		t.Company.Name, styleHint(t.Company.Persona), MaxActions, rules(t.Company.Archetype))
+	return llm.Request{
+		Messages: []llm.Message{
+			{Role: "system", Content: system},
+			{Role: "user", Content: t.Facts() + "\nChoose your actions now."},
+		},
+		Schema:      t.Schema(),
+		Temperature: 0.4,
+		MaxTokens:   600,
+	}
+}
+
+// Remember sums up the company's recent events for the next turn, newest
+// first: rejections with their reasons, finished buildings, idle buildings,
+// trades and expired orders.
+func Remember(w *engine.World, events []game.StoredEvent) []string {
+	var memory []string
+	since := w.Tick - w.TicksPerDay/2
+	type key struct{ side, item string }
+	trades := map[key][2]int64{}
+	var order []key
+	seenIdle := map[int64]bool{}
+	for _, e := range events {
+		if e.Tick < since {
+			break
+		}
+		var p map[string]any
+		if json.Unmarshal(e.Payload, &p) != nil {
+			continue
+		}
+		num := func(k string) int64 {
+			f, _ := p[k].(float64)
+			return int64(f)
+		}
+		switch e.Kind {
+		case "action_rejected":
+			memory = append(memory, fmt.Sprintf("your %v was rejected: %v", p["action"], p["reason"]))
+		case "building_completed":
+			memory = append(memory, fmt.Sprintf("building #%d (%v) reached level %d", num("building_id"), p["kind"], num("level")))
+		case "building_idle":
+			if id := num("building_id"); !seenIdle[id] {
+				seenIdle[id] = true
+				memory = append(memory, fmt.Sprintf("building #%d (%v) stood idle: %v", id, p["kind"], p["reason"]))
+			}
+		case "order_expired":
+			memory = append(memory, fmt.Sprintf("order #%d expired with %d units left", num("order_id"), num("amount")))
+		case "overdrawn":
+			memory = append(memory, "your capital went negative at payday")
+		case "order_filled":
+			k := key{fmt.Sprint(p["side"]), fmt.Sprint(p["item"])}
+			if _, ok := trades[k]; !ok {
+				order = append(order, k)
+			}
+			s := trades[k]
+			trades[k] = [2]int64{s[0] + num("amount"), s[1] + num("amount")*num("price")}
+		}
+	}
+	for _, k := range order {
+		s := trades[k]
+		verb := "bought"
+		if k.side == "sell" {
+			verb = "sold"
+		}
+		memory = append(memory, fmt.Sprintf("%s %d %s at %s cr on average", verb, s[0], itemNames[k.item], cr(s[1]/s[0])))
+	}
+	return memory[:min(len(memory), 15)]
+}
+
+// Decide plays every LLM player that is due with its fallback strategy, for
+// simulations without a database or LLM.
+func Decide(w *engine.World, totalTicks int64) []engine.Action {
+	var actions []engine.Action
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.Strategy == game.LLMStrategy && game.NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
+			actions = append(actions, Plan(w, c, totalTicks, nil).Fallback()...)
+		}
+	}
+	return slices.Clip(actions)
+}

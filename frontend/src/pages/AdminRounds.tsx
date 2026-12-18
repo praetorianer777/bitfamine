@@ -1,0 +1,388 @@
+import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../api";
+import { Alert, Badge, Button, Card, Field, Input, Loading, Select } from "../components/ui";
+import type { RoundSummary } from "../game/types";
+import { useAction, useApi } from "../hooks";
+import { useI18n } from "../i18n";
+import { statusTone } from "./Home";
+
+type Persona = { key: string; name: string };
+type RoundList = {
+  rounds: RoundSummary[];
+  now: number;
+  strategies: string[];
+  personas: Persona[];
+  llm_styles: string[];
+  llm_on: boolean;
+};
+
+const llmArchetypes = ["fab_startup", "module_assembler", "broker"];
+
+function AddLLMPlayer({
+  round,
+  styles,
+  llmOn,
+  reload,
+}: {
+  round: RoundSummary;
+  styles: string[];
+  llmOn: boolean;
+  reload: () => Promise<void>;
+}) {
+  const { t, label, error: describeError } = useI18n();
+  const [archetype, setArchetype] = useState(llmArchetypes[0] ?? "");
+  const [style, setStyle] = useState(styles[0] ?? "");
+  const [name, setName] = useState("");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const body = { name, archetype, style };
+    if (await run(() => api.post(`/api/admin/rounds/${round.id}/llm-players`, body))) {
+      setName("");
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.llmHint")}
+    >
+      <Select
+        value={archetype}
+        onChange={(e) => setArchetype(e.target.value)}
+        aria-label={t("adminRounds.llmArchetype")}
+      >
+        {llmArchetypes.map((a) => (
+          <option key={a} value={a}>
+            {label(`game.archetypes.${a}`)}
+          </option>
+        ))}
+      </Select>
+      <Select
+        value={style}
+        onChange={(e) => setStyle(e.target.value)}
+        aria-label={t("adminRounds.llmStyle")}
+      >
+        {styles.map((s) => (
+          <option key={s} value={s}>
+            {label(`adminRounds.llmStyles.${s}`)}
+          </option>
+        ))}
+      </Select>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={40}
+        placeholder={t("adminRounds.botName")}
+        aria-label={t("adminRounds.botName")}
+        className="w-56"
+      />
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addLLM")}
+      </Button>
+      {!llmOn && <span className="text-xs text-warn">{t("adminRounds.llmOff")}</span>}
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
+
+function AddNPC({
+  round,
+  personas,
+  reload,
+}: {
+  round: RoundSummary;
+  personas: Persona[];
+  reload: () => Promise<void>;
+}) {
+  const { t, error: describeError } = useI18n();
+  const [persona, setPersona] = useState(personas[0]?.key ?? "");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (await run(() => api.post(`/api/admin/rounds/${round.id}/npcs`, { persona }))) {
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.npcHint")}
+    >
+      <Select
+        value={persona}
+        onChange={(e) => setPersona(e.target.value)}
+        aria-label={t("adminRounds.npcPersona")}
+      >
+        {personas.map((p) => (
+          <option key={p.key} value={p.key}>
+            {p.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addNPC")}
+      </Button>
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
+
+function AddBot({
+  round,
+  strategies,
+  reload,
+}: {
+  round: RoundSummary;
+  strategies: string[];
+  reload: () => Promise<void>;
+}) {
+  const { t, label, error: describeError } = useI18n();
+  const [strategy, setStrategy] = useState(strategies[0] ?? "");
+  const [name, setName] = useState("");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = await run(() =>
+      api.post(`/api/admin/rounds/${round.id}/bots`, { strategy, name }),
+    );
+    if (result) {
+      setName("");
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.botHint")}
+    >
+      <Select
+        value={strategy}
+        onChange={(e) => setStrategy(e.target.value)}
+        aria-label={t("adminRounds.botStrategy")}
+      >
+        {strategies.map((s) => (
+          <option key={s} value={s}>
+            {label(`adminRounds.strategies.${s}`)}
+          </option>
+        ))}
+      </Select>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={40}
+        placeholder={t("adminRounds.botName")}
+        aria-label={t("adminRounds.botName")}
+        className="w-56"
+      />
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addBot")}
+      </Button>
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
+
+function RoundRow({
+  round,
+  strategies,
+  personas,
+  styles,
+  llmOn,
+  reload,
+}: {
+  round: RoundSummary;
+  strategies: string[];
+  personas: Persona[];
+  styles: string[];
+  llmOn: boolean;
+  reload: () => Promise<void>;
+}) {
+  const { t, label, error: describeError } = useI18n();
+  const [count, setCount] = useState("10");
+  const [waitNPCs, setWaitNPCs] = useState(false);
+  const { busy, error, run } = useAction();
+
+  async function operate(op: string, body: unknown = {}) {
+    await run(() => api.post(`/api/admin/rounds/${round.id}/${op}`, body));
+    await reload();
+  }
+
+  const n = Number.parseInt(count, 10);
+  return (
+    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <span className="text-lg font-semibold">{round.name}</span>{" "}
+          <span className="text-sm text-muted">
+            #{round.id} · {t("rounds.players", { players: round.players, max: round.max_players })}{" "}
+            · {t("adminRounds.tick", { tick: round.current_tick, total: round.total_ticks })} ·{" "}
+            {t("rounds.tickEvery", { minutes: round.tick_minutes })}
+          </span>
+        </div>
+        <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {round.status === "open" && (
+          <Button busy={busy} onClick={() => operate("start")}>
+            {t("adminRounds.start")}
+          </Button>
+        )}
+        {round.status === "running" && (
+          <>
+            <Button variant="secondary" busy={busy} onClick={() => operate("pause")}>
+              {t("adminRounds.pause")}
+            </Button>
+            <Input
+              type="number"
+              min={1}
+              max={2000}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              aria-label={t("adminRounds.advanceCount")}
+              className="w-24"
+            />
+            <Button
+              variant="secondary"
+              busy={busy}
+              disabled={!(n >= 1 && n <= 2000)}
+              onClick={() => operate("advance", { count: n, wait_npcs: waitNPCs })}
+              title={t("adminRounds.advanceHint")}
+            >
+              {t("adminRounds.advance")}
+            </Button>
+            <label
+              className="flex items-center gap-2 text-sm text-muted"
+              title={t("adminRounds.waitNPCsHint")}
+            >
+              <input
+                type="checkbox"
+                checked={waitNPCs}
+                onChange={(e) => setWaitNPCs(e.target.checked)}
+                className="accent-accent"
+              />
+              {t("adminRounds.waitNPCs")}
+            </label>
+          </>
+        )}
+        {round.status !== "open" && (
+          <Link
+            to={`/round/${round.id}/results`}
+            className="rounded-lg border border-rule px-3 py-2 text-sm font-semibold hover:bg-card"
+          >
+            {t("results.show")}
+          </Link>
+        )}
+        {round.status === "paused" && (
+          <Button busy={busy} onClick={() => operate("resume")}>
+            {t("adminRounds.resume")}
+          </Button>
+        )}
+      </div>
+      {round.status === "open" && round.players < round.max_players && (
+        <AddBot round={round} strategies={strategies} reload={reload} />
+      )}
+      {round.status === "open" && round.players < round.max_players && styles.length > 0 && (
+        <AddLLMPlayer round={round} styles={styles} llmOn={llmOn} reload={reload} />
+      )}
+      {round.status === "open" && personas.length > 0 && (
+        <AddNPC round={round} personas={personas} reload={reload} />
+      )}
+      {error && <Alert>{describeError(error)}</Alert>}
+    </li>
+  );
+}
+
+export function AdminRounds() {
+  const { t, error: describeError } = useI18n();
+  const list = useApi<RoundList>("/api/admin/rounds", 15);
+  const [name, setName] = useState("");
+  const [tickMinutes, setTickMinutes] = useState("15");
+  const [days, setDays] = useState("35");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = await run(() =>
+      api.post("/api/admin/rounds", {
+        name,
+        tick_minutes: Number.parseInt(tickMinutes, 10) || 0,
+        days: Number.parseInt(days, 10) || 0,
+      }),
+    );
+    if (result) {
+      setName("");
+      await list.reload();
+    }
+  }
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold sm:text-3xl">{t("adminRounds.title")}</h1>
+      <Card title={t("adminRounds.create")}>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+          <Field label={t("adminRounds.name")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
+          </Field>
+          <Field label={t("adminRounds.tickMinutes")}>
+            <Input
+              type="number"
+              min={1}
+              max={1440}
+              value={tickMinutes}
+              onChange={(e) => setTickMinutes(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label={t("adminRounds.days")}>
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              required
+            />
+          </Field>
+          <Button type="submit" busy={busy}>
+            {t("adminRounds.create")}
+          </Button>
+        </form>
+        {error && (
+          <div className="mt-3">
+            <Alert>{describeError(error)}</Alert>
+          </div>
+        )}
+      </Card>
+      <Card>
+        {list.loading && <Loading />}
+        {list.error && <Alert>{describeError(list.error)}</Alert>}
+        {list.data?.rounds.length === 0 && <p className="text-muted">{t("adminRounds.empty")}</p>}
+        <ul className="divide-y divide-rule/70">
+          {list.data?.rounds.map((round) => (
+            <RoundRow
+              key={round.id}
+              round={round}
+              strategies={list.data?.strategies ?? []}
+              personas={list.data?.personas ?? []}
+              styles={list.data?.llm_styles ?? []}
+              llmOn={list.data?.llm_on ?? false}
+              reload={list.reload}
+            />
+          ))}
+        </ul>
+        <p className="mt-4 text-xs text-muted">{t("adminRounds.advanceHint")}</p>
+      </Card>
+    </>
+  );
+}

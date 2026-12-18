@@ -1,0 +1,120 @@
+// Package bot plays companies with simple fixed strategies, so a round can be
+// tested without people.
+//
+// A strategy only looks at the world and returns actions. Those take the same
+// path as a player's: they are queued, validated by the engine and stored, so a
+// replay needs no bot code.
+package bot
+
+import (
+	"github.com/praetorianer777/bitfamine/internal/engine"
+)
+
+type Strategy struct {
+	Name string
+	// Archetype is the company type the strategy is written for.
+	Archetype string
+	play      func(t *turn)
+}
+
+var strategies = []Strategy{
+	{Name: "integrated", Archetype: "fab_startup", play: integrated},
+	{Name: "foundry", Archetype: "fab_startup", play: foundry},
+	{Name: "assembler", Archetype: "module_assembler", play: assembler},
+	{Name: "trader", Archetype: "broker", play: trader},
+}
+
+// Names lists the strategies in a stable order.
+func Names() []string {
+	names := make([]string, len(strategies))
+	for i, s := range strategies {
+		names[i] = s.Name
+	}
+	return names
+}
+
+func Lookup(name string) (Strategy, bool) {
+	for _, s := range strategies {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return Strategy{}, false
+}
+
+// Decide returns the actions of every bot company for the next tick. Companies
+// without a known strategy are skipped.
+func Decide(w *engine.World) []engine.Action {
+	var actions []engine.Action
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		strategy, ok := Lookup(c.Strategy)
+		if !ok {
+			continue
+		}
+		t := newTurn(w, c)
+		strategy.play(t)
+		actions = append(actions, t.actions...)
+	}
+	return actions
+}
+
+// Simulate plays the given number of ticks with only the bots acting and calls
+// observe after each tick, if it is not nil.
+func Simulate(w *engine.World, ticks int64, observe func(*engine.World, []engine.Event)) *engine.World {
+	for range ticks {
+		var events []engine.Event
+		w, events = engine.Step(w, Decide(w))
+		if observe != nil {
+			observe(w, events)
+		}
+	}
+	return w
+}
+
+// Value is the company's capital plus its goods, including goods and money held
+// in open orders, at what the world would pay for them now. Buildings count for
+// nothing.
+func Value(w *engine.World, c *engine.Company) int64 {
+	value := c.Capital
+	for item, amount := range c.Inventory {
+		value += amount * engine.WorldBid(w, item)
+	}
+	for _, o := range w.Market.Orders {
+		if o.CompanyID != c.ID {
+			continue
+		}
+		if o.Side == "buy" {
+			value += o.Price * o.Amount
+		} else {
+			value += o.Amount * engine.WorldBid(w, o.Item)
+		}
+	}
+	return value
+}
+
+// LLMStrategy marks companies the LLM plays like a person (package rival).
+// It is no bot strategy: Decide skips such companies.
+const LLMStrategy = "llm"
+
+// Play returns what the named strategy would do for one company now. It lets
+// other players, such as LLM-played companies, fall back on a bot.
+func Play(w *engine.World, c *engine.Company, name string) []engine.Action {
+	s, ok := Lookup(name)
+	if !ok {
+		return nil
+	}
+	t := newTurn(w, c)
+	s.play(t)
+	return t.actions
+}
+
+// ForArchetype returns the first strategy written for the archetype.
+func ForArchetype(archetype string) (Strategy, bool) {
+	for _, s := range strategies {
+		if s.Archetype == archetype {
+			return s, true
+		}
+	}
+	return Strategy{}, false
+}

@@ -1,0 +1,212 @@
+// Package score ranks the companies of a round and awards side titles, from the
+// world state alone.
+//
+// The score has three parts, in points: company value against the most valuable
+// company, market share in chip sales, and reputation.
+package score
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+)
+
+const (
+	ValuePoints  = 600
+	MarketPoints = 250
+	// HBMWeight multiplies HBM sales in the market share: HBM is what the AI
+	// boom wants, but a lone HBM maker must not win the whole share.
+	HBMWeight        = 2
+	ReputationPoints = 150
+	MaxReputation    = 100
+	// BookValuePercent is the share of their building cost that buildings are
+	// worth: nobody pays full price for a used fab.
+	BookValuePercent = 50
+)
+
+var hbm = engine.Chip("hbm")
+
+type Standing struct {
+	Rank      int    `json:"rank"`
+	CompanyID int64  `json:"company_id"`
+	Name      string `json:"name"`
+	Archetype string `json:"archetype"`
+	Bot       bool   `json:"bot"`
+	LLM       bool   `json:"llm"`
+	Score     int64  `json:"score"`
+	// Value is Capital + Goods + Buildings, in cents. Capital includes money held
+	// in buy orders, Goods includes goods held in sell orders.
+	Value            int64    `json:"value"`
+	Capital          int64    `json:"capital"`
+	Goods            int64    `json:"goods"`
+	Buildings        int64    `json:"buildings"`
+	MarketShareBPS   int64    `json:"market_share_bps"`
+	Reputation       int64    `json:"reputation"`
+	ValuePoints      int64    `json:"value_points"`
+	MarketPoints     int64    `json:"market_points"`
+	ReputationPoints int64    `json:"reputation_points"`
+	Titles           []string `json:"titles"`
+}
+
+// Award is a side title. Only a sole leader gets it: a title shared by half the
+// round, say for keeping the starting staff, says nothing.
+type Award struct {
+	Title      string  `json:"title"`
+	CompanyIDs []int64 `json:"company_ids"`
+	Figure     int64   `json:"figure"`
+}
+
+type Result struct {
+	Standings []Standing `json:"standings"`
+	Awards    []Award    `json:"awards"`
+}
+
+type title struct {
+	name   string
+	figure func(s engine.Stats) int64
+}
+
+var titles = []title{
+	{"wafer_furnace", func(s engine.Stats) int64 { return s.Produced[engine.Wafer] }},
+	{"chip_baron", func(s engine.Stats) int64 {
+		var sum int64
+		for _, grade := range engine.Grades {
+			sum += s.Sold[engine.Chip(grade)]
+		}
+		return sum
+	}},
+	{"market_regular", func(s engine.Stats) int64 { return s.Trades }},
+	{"exchange_patron", func(s engine.Stats) int64 { return s.Fees }},
+	{"big_spender", func(s engine.Stats) int64 { return s.Invested }},
+	{"biggest_employer", func(s engine.Stats) int64 { return s.Salaries }},
+}
+
+// Titles lists the side titles in the order they are awarded.
+func Titles() []string {
+	names := make([]string, len(titles))
+	for i, t := range titles {
+		names[i] = t.name
+	}
+	return names
+}
+
+func bookValue(c *engine.Company) int64 {
+	var sum int64
+	for _, b := range c.Buildings {
+		for level := int64(1); level <= b.Level; level++ {
+			sum += engine.LevelCost(b.Kind, level, c.Archetype)
+		}
+	}
+	return sum * BookValuePercent / 100
+}
+
+func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
+	capital = c.Capital
+	for item, amount := range c.Inventory {
+		goods += amount * engine.WorldBid(w, item)
+	}
+	for _, o := range w.Market.Orders {
+		if o.CompanyID != c.ID {
+			continue
+		}
+		if o.Side == "buy" {
+			capital += o.Price * o.Amount
+		} else {
+			goods += o.Amount * engine.WorldBid(w, o.Item)
+		}
+	}
+	return capital, goods
+}
+
+// Compute ranks the companies of people and bots. NPC corporations are part
+// of the world, not competitors: they get no rank and no titles (see #42).
+// chipSales is the company's chip revenue before fees, HBM weighted.
+func chipSales(c *engine.Company) int64 {
+	var sum int64
+	for _, grade := range engine.Grades {
+		value := c.Stats.SoldValue[engine.Chip(grade)]
+		if grade == "hbm" {
+			value *= HBMWeight
+		}
+		sum += value
+	}
+	return sum
+}
+
+func Compute(w *engine.World) Result {
+	var companies []*engine.Company
+	for i := range w.Companies {
+		if !w.Companies[i].IsNPC {
+			companies = append(companies, &w.Companies[i])
+		}
+	}
+	standings := make([]Standing, len(companies))
+	var bestValue, marketTotal int64
+	for i, c := range companies {
+		capital, goods := assets(w, c)
+		s := Standing{
+			CompanyID: c.ID, Name: c.Name, Archetype: c.Archetype, Bot: c.Strategy != "" && c.Strategy != bot.LLMStrategy,
+			LLM:     c.Strategy == bot.LLMStrategy,
+			Capital: capital, Goods: goods, Buildings: bookValue(c), Reputation: c.Reputation,
+			Titles: []string{},
+		}
+		s.Value = s.Capital + s.Goods + s.Buildings
+		bestValue = max(bestValue, s.Value)
+		marketTotal += chipSales(c)
+		standings[i] = s
+	}
+	for i := range standings {
+		s := &standings[i]
+		c := companies[i]
+		if s.Value > 0 {
+			s.ValuePoints = ValuePoints * s.Value / bestValue
+		}
+		if marketTotal > 0 {
+			s.MarketShareBPS = 10_000 * chipSales(c) / marketTotal
+			s.MarketPoints = MarketPoints * chipSales(c) / marketTotal
+		}
+		s.ReputationPoints = ReputationPoints * min(max(0, s.Reputation), MaxReputation) / MaxReputation
+		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints
+	}
+
+	var awards []Award
+	for _, t := range titles {
+		award := Award{Title: t.name}
+		for _, c := range companies {
+			figure := t.figure(c.Stats)
+			if figure <= 0 || figure < award.Figure {
+				continue
+			}
+			if figure > award.Figure {
+				award.Figure, award.CompanyIDs = figure, nil
+			}
+			award.CompanyIDs = append(award.CompanyIDs, c.ID)
+		}
+		if len(award.CompanyIDs) != 1 {
+			continue
+		}
+		awards = append(awards, award)
+		for i := range standings {
+			if slices.Contains(award.CompanyIDs, standings[i].CompanyID) {
+				standings[i].Titles = append(standings[i].Titles, t.name)
+			}
+		}
+	}
+
+	slices.SortStableFunc(standings, func(a, b Standing) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(b.Value, a.Value),
+			cmp.Compare(a.CompanyID, b.CompanyID))
+	})
+	for i := range standings {
+		standings[i].Rank = i + 1
+		if i > 0 && standings[i].Score == standings[i-1].Score {
+			standings[i].Rank = standings[i-1].Rank
+		}
+	}
+	if awards == nil {
+		awards = []Award{}
+	}
+	return Result{Standings: standings, Awards: awards}
+}

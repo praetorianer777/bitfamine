@@ -16,6 +16,18 @@ type Settings struct {
 	SessionDays       int
 	SchedulerEnabled  bool
 	SchedulerInterval time.Duration
+	LLM               LLM
+}
+
+// LLM configures the llama.cpp server. An empty URL turns the LLM off.
+type LLM struct {
+	URL       string
+	Key       string
+	Model     string
+	Slots     int
+	FreeSlots int
+	Timeout   time.Duration
+	Retries   int
 }
 
 func FromEnv() (Settings, error) {
@@ -38,6 +50,25 @@ func FromEnv() (Settings, error) {
 		return s, err
 	}
 	s.SchedulerInterval = time.Duration(seconds) * time.Second
+
+	s.LLM = LLM{
+		URL:   strings.TrimSpace(envString("BITFAMINE_LLM_URL", "")),
+		Key:   envString("BITFAMINE_LLM_KEY", ""),
+		Model: envString("BITFAMINE_LLM_MODEL", ""),
+	}
+	if s.LLM.Slots, err = envInt("BITFAMINE_LLM_SLOTS", 1); err != nil {
+		return s, err
+	}
+	if s.LLM.FreeSlots, err = envCount("BITFAMINE_LLM_FREE_SLOTS", 1); err != nil {
+		return s, err
+	}
+	if seconds, err = envInt("BITFAMINE_LLM_TIMEOUT", 120); err != nil {
+		return s, err
+	}
+	s.LLM.Timeout = time.Duration(seconds) * time.Second
+	if s.LLM.Retries, err = envCount("BITFAMINE_LLM_RETRIES", 3); err != nil {
+		return s, err
+	}
 	return s, nil
 }
 
@@ -70,6 +101,18 @@ func envInt(name string, fallback int) (int, error) {
 	n, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || n < 1 {
 		return 0, fmt.Errorf("%s: %q is not a positive number", name, value)
+	}
+	return n, nil
+}
+
+func envCount(name string, fallback int) (int, error) {
+	value, ok := os.LookupEnv(name)
+	if !ok {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s: %q is not zero or a positive number", name, value)
 	}
 	return n, nil
 }

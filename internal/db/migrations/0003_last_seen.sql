@@ -1,0 +1,1 @@
+ALTER TABLE player ADD COLUMN last_seen_tick INTEGER NOT NULL DEFAULT 0;

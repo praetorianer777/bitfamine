@@ -3,10 +3,14 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
 import { AdminInvites } from "./pages/AdminInvites";
+import { AdminLLM } from "./pages/AdminLLM";
+import { AdminRounds } from "./pages/AdminRounds";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { Register } from "./pages/Register";
+import { Results } from "./pages/Results";
+import { Round } from "./pages/Round";
 import { useSession } from "./session";
 
 function RequireAccount({ admin, children }: { admin?: boolean; children: ReactNode }) {
@@ -31,6 +35,38 @@ export function App() {
             element={
               <RequireAccount>
                 <Home />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/round/:id"
+            element={
+              <RequireAccount>
+                <Round />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/round/:id/results"
+            element={
+              <RequireAccount>
+                <Results />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/admin/rounds"
+            element={
+              <RequireAccount admin>
+                <AdminRounds />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/admin/llm"
+            element={
+              <RequireAccount admin>
+                <AdminLLM />
               </RequireAccount>
             }
           />

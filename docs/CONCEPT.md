@@ -29,7 +29,7 @@ It is a **slow** game. A round lasts 4–6 weeks, actions take hours, and you ch
 
 ### 4.1 Players and companies
 
-Each player founds a company and picks one **archetype** (small starting bonuses, no locked content):
+Each player founds a company and picks one **archetype**. It decides the start kit, a bonus and which buildings cost the normal price; nothing is locked (see [ECONOMY.md](ECONOMY.md) §5):
 
 | Archetype | Bonus | Typical play |
 |---|---|---|
@@ -57,6 +57,8 @@ Fab, test lab, warehouse, assembly line, office (more engineers), legal departme
 
 ### 4.4 Market
 
+The economy behind the market (segments, demand, running costs, contracts, loans, archetype businesses) is specified in [ECONOMY.md](ECONOMY.md).
+
 - A central exchange for wafers, chips per grade and modules, with order books and prices driven by supply and demand.
 - NPC corporations act as big buyers and sellers and move the market.
 - A **gray market** with cheaper, unverified goods. Relabeled or defective chips can turn up there (hidden quality value, revealed on testing or after a scandal).
@@ -75,14 +77,33 @@ Conflict runs through markets, people and courts:
 
 ### 4.6 Ticks and timing
 
-- The world advances in **ticks** (default: 1 tick = 15 minutes real time).
-- Actions have durations (building: hours, lawsuits: days).
+Game time is real time, as in browser strategy games like OGame. Two clocks run side by side:
+
+- **Orders take effect at once and run to the second.** Building, upgrading, hiring and cancelling apply when the player clicks, not at the next tick. A construction has a real duration (a fab at level 1 takes about an hour) and finishes at its exact second. Its countdown runs live in the UI, and the next construction can start right then. See §4.6.1.
+- **The economy runs in ticks** (default: 1 tick = 15 minutes). Each tick, buildings produce, the market clears, and orders expire. A building that finishes in the middle of a tick produces for the part of the tick it was ready. Salaries and the day report come at midnight.
 - LLM work happens **between ticks**, asynchronously, and its results apply on a following tick (see section 6).
-- A **day report** is generated each morning (game time = real time).
+- A round has a **speed** (1×, 2×, 5×, 10×, like an OGame universe). It divides construction times and multiplies production and demand alike, so a fast test round plays like a normal one, only shorter.
+
+#### 4.6.1 Construction
+
+| Building | Level 1 | Each further level |
+|---|---|---|
+| Office, warehouse | 10 min | ×1.8 |
+| Grid | 15 min | ×1.8 |
+| Test lab | 30 min | ×1.8 |
+| Fab | 60 min | ×1.8 |
+| Assembly line | 30 min | ×1.8 |
+| Data center hall | 90 min | ×1.8 |
+
+A fab at level 5 thus takes about 10.5 hours. Costs keep doubling per level.
+
+- At most two constructions run at once. A **build queue** of up to five more starts the next one automatically when a slot frees, and pays for it then. If capital is short at that moment, the queue waits and tells the player why.
+- Cancelling a running construction refunds 75 % of its cost.
+- For determinism, an instant order is stored with its time and applied to the latest state in order. A replay applies the same orders at the same times between the same ticks.
 
 ### 4.7 Winning
 
-A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share of HBM, and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
+A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share in chip sales by value (HBM weighted double, since the AI boom wants it), and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
 
 ## 5. LLM-driven dynamics
 

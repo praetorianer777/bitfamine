@@ -1,0 +1,484 @@
+import {
+  Clock,
+  Factory,
+  Hourglass,
+  Landmark,
+  LayoutDashboard,
+  type LucideIcon,
+  Newspaper,
+  ScrollText,
+  Swords,
+  Trophy,
+  Users,
+} from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { api } from "../api";
+import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
+import { Buildings } from "../game/Buildings";
+import { formatDuration, useDescribe } from "../game/describe";
+import { Market } from "../game/Market";
+import { Flow, Hints, Since } from "../game/Overview";
+import type { Params, RoundView } from "../game/types";
+import { useAction, useApi } from "../hooks";
+import { useI18n } from "../i18n";
+import { statusTone } from "./Home";
+
+type Act = (kind: string, params: Params) => Promise<boolean>;
+
+const tabs = ["overview", "plant", "market", "company"] as const;
+type Tab = (typeof tabs)[number];
+const tabIcons: Record<Tab, LucideIcon> = {
+  overview: LayoutDashboard,
+  plant: Factory,
+  market: Landmark,
+  company: Users,
+};
+
+function useClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function Countdown({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
+  const { t } = useI18n();
+  const now = useClock();
+  if (view.next_tick_at === null) return null;
+  const serverNow = view.now + (now - fetchedAt) / 1000;
+  const seconds = Math.max(0, Math.round(view.next_tick_at - serverNow));
+  return (
+    <span
+      className="flex items-center gap-1.5 font-mono text-xs text-accent"
+      title={t("dashboard.nextTickTitle")}
+    >
+      <Clock className="size-3.5" />
+      {seconds > 0 ? formatDuration(seconds) : t("dashboard.tickDue")}
+    </span>
+  );
+}
+
+function Gauge({
+  label,
+  text,
+  value,
+  max,
+}: {
+  label: string;
+  text: string;
+  value: number;
+  max: number;
+}) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[0.68rem] uppercase tracking-widest text-muted">{label}</span>
+        <span className="truncate font-mono text-xs">{text}</span>
+      </div>
+      <Bar value={value} max={max} />
+    </div>
+  );
+}
+
+function StatusBar({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
+  const { t, label, credits, number } = useI18n();
+  const d = useDescribe();
+  const { company, load, round } = view;
+  const days = Math.round(round.total_ticks / round.ticks_per_day);
+  return (
+    <div className="sticky top-[57px] z-20 -mx-4 -mt-6 border-b border-rule bg-paper/85 px-4 py-3 backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="text-lg font-extrabold uppercase text-glow sm:text-xl">{company.name}</h1>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+            <span>{d.archetype(company.archetype)}</span>
+            <span>·</span>
+            <span>{round.name}</span>
+            <span>·</span>
+            <span className="font-mono">{t("dashboard.dayOf", { day: view.day, days })}</span>
+            <Countdown view={view} fetchedAt={fetchedAt} />
+            {round.status !== "running" && (
+              <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
+            )}
+          </div>
+        </div>
+        <div className="ml-auto text-right">
+          <p className="text-[0.68rem] uppercase tracking-widest text-muted">
+            {t("dashboard.capital")}
+          </p>
+          <p
+            className={cx(
+              "font-mono text-xl font-bold sm:text-2xl",
+              company.capital < 0 ? "text-bad" : "text-accent text-glow",
+            )}
+          >
+            {credits(company.capital)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
+        <Gauge
+          label={t("dashboard.engineers")}
+          text={`${load.engineers_needed}/${company.engineers}`}
+          value={load.engineers_needed}
+          max={company.engineers}
+        />
+        <Gauge
+          label={t("dashboard.power")}
+          text={`${number(load.power_needed)}/${number(load.power)} kW`}
+          value={load.power_needed}
+          max={load.power}
+        />
+        <Gauge
+          label={t("dashboard.warehouse")}
+          text={`${number(load.stored)}/${number(load.storage)}`}
+          value={load.stored}
+          max={load.storage}
+        />
+        <Gauge
+          label={t("dashboard.office")}
+          text={`${company.engineers}/${load.office}`}
+          value={company.engineers}
+          max={load.office}
+        />
+      </div>
+    </div>
+  );
+}
+
+function TabBar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
+  const { label } = useI18n();
+  const button = (name: Tab, mobile: boolean) => {
+    const Icon = tabIcons[name];
+    return (
+      <button
+        key={name}
+        type="button"
+        role="tab"
+        aria-selected={tab === name}
+        onClick={() => setTab(name)}
+        className={cx(
+          "flex items-center justify-center font-semibold uppercase tracking-wider transition",
+          mobile
+            ? "flex-1 flex-col gap-0.5 py-2 text-[0.62rem]"
+            : "gap-2 border-b-2 px-4 py-2.5 text-sm",
+          tab === name
+            ? cx("text-accent text-glow", !mobile && "border-accent")
+            : cx("text-muted hover:text-ink", !mobile && "border-transparent"),
+        )}
+      >
+        <Icon className={mobile ? "size-5" : "size-4"} />
+        {label(`dashboard.tabs.${name}`)}
+      </button>
+    );
+  };
+  return (
+    <>
+      <div role="tablist" className="hidden border-b border-rule md:flex">
+        {tabs.map((name) => button(name, false))}
+      </div>
+      <div
+        role="tablist"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-rule bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        {tabs.map((name) => button(name, true))}
+      </div>
+    </>
+  );
+}
+
+function Staff({ view, act }: { view: RoundView; act: Act }) {
+  const { t, credits } = useI18n();
+  const [count, setCount] = useState("1");
+  const n = Number.parseInt(count, 10);
+  const valid = n >= 1 && n <= 100;
+  return (
+    <Card title={t("dashboard.staffTitle")} icon={<Users className="size-4" />}>
+      <p className="mb-3 text-sm">
+        {t("dashboard.staffNow", {
+          engineers: view.company.engineers,
+          busy: view.load.engineers_needed,
+          office: view.load.office,
+        })}
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-24">
+          <Input
+            type="number"
+            min={1}
+            max={100}
+            value={count}
+            onChange={(e) => setCount(e.target.value)}
+            aria-label={t("dashboard.count")}
+          />
+        </div>
+        <Button disabled={!valid} onClick={() => act("hire", { count: n })}>
+          {t("dashboard.hire")}
+        </Button>
+        <Button variant="secondary" disabled={!valid} onClick={() => act("fire", { count: n })}>
+          {t("dashboard.fire")}
+        </Button>
+      </div>
+      <p className="mt-3 text-xs text-muted">
+        {t("dashboard.staffHint", {
+          cost: credits(view.rules.hire_cost),
+          salary: credits(view.rules.salary_per_day),
+        })}
+      </p>
+    </Card>
+  );
+}
+
+function Queue({ view, withdraw }: { view: RoundView; withdraw: (id: number) => void }) {
+  const { t } = useI18n();
+  const d = useDescribe(view.buildings);
+  return (
+    <Card title={t("dashboard.queueTitle")} icon={<Hourglass className="size-4" />}>
+      {view.queued.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.queueEmpty")}</p>
+      ) : (
+        <ul className="divide-y divide-rule text-sm">
+          {view.queued.map((q) => (
+            <li key={q.id} className="flex items-center justify-between gap-2 py-2">
+              <span>{d.action(q.kind, q.params)}</span>
+              <Button size="sm" variant="ghost" onClick={() => withdraw(q.id)}>
+                {t("dashboard.withdraw")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const badEvents = new Set(["action_rejected", "overdrawn", "building_idle"]);
+
+function useWhen(view: RoundView) {
+  const { t } = useI18n();
+  const tpd = view.round.ticks_per_day;
+  return (tick: number) => {
+    const minutes = (tick % tpd) * view.round.tick_minutes;
+    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    return t("dashboard.logTime", { day: Math.floor(tick / tpd) + 1, time });
+  };
+}
+
+function News({ view }: { view: RoundView }) {
+  const { t } = useI18n();
+  const when = useWhen(view);
+  if (!view.companies.some((c) => c.npc)) return null;
+  return (
+    <Card title={t("dashboard.newsTitle")} icon={<Newspaper className="size-4" />}>
+      {view.news.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.newsEmpty")}</p>
+      ) : (
+        <ol className="space-y-3 text-sm">
+          {view.news.map((e) => (
+            <li key={e.id} className="space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold text-hot">{String(e.payload.name ?? "")}</span>
+                {e.payload.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+              </div>
+              <p className="border-l-2 border-hot/40 pl-3 italic">
+                {t("dashboard.newsQuote", { text: String(e.payload.text ?? "") })}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+function Log({ view, limit }: { view: RoundView; limit?: number }) {
+  const { t } = useI18n();
+  const d = useDescribe(view.buildings);
+  const names = useMemo(() => new Map(view.companies.map((c) => [c.id, c.name])), [view.companies]);
+  const when = useWhen(view);
+  const events = limit ? view.events.slice(0, limit) : view.events;
+  return (
+    <Card title={t("dashboard.logTitle")} icon={<ScrollText className="size-4" />}>
+      {events.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.logEmpty")}</p>
+      ) : (
+        <ol className="max-h-[32rem] space-y-2 overflow-y-auto pr-1 text-sm">
+          {events.map((e) => (
+            <li key={e.id} className="flex gap-3">
+              <span className="shrink-0 whitespace-nowrap font-mono text-xs leading-5 text-muted">
+                {when(e.tick)}
+              </span>
+              <span
+                className={cx(
+                  badEvents.has(e.kind) && "text-bad",
+                  e.kind === "order_filled" && "text-good",
+                )}
+              >
+                {d.event(e, names)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+function Rivals({ view }: { view: RoundView }) {
+  const { t } = useI18n();
+  const d = useDescribe();
+  const rivals = view.companies.filter((c) => c.id !== view.company.id);
+  return (
+    <Card title={t("dashboard.rivalsTitle")} icon={<Swords className="size-4" />}>
+      {rivals.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.rivalsEmpty")}</p>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {rivals.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-medium">
+                {c.name} {c.bot && <Badge tone="hot">{t("dashboard.bot")}</Badge>}
+                {c.npc && <Badge tone="accent">{t("dashboard.npc")}</Badge>}
+                {c.llm && <Badge tone="accent">{t("dashboard.llm")}</Badge>}
+              </span>
+              <span className="text-muted">{d.archetype(c.archetype)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <div className="min-w-0 space-y-6 lg:col-span-2">{main}</div>
+      <div className="min-w-0 space-y-6">{side}</div>
+    </div>
+  );
+}
+
+export function Round() {
+  const { id = "" } = useParams();
+  const { t, error: describeError } = useI18n();
+  const path = `/api/rounds/${encodeURIComponent(id)}`;
+  const view = useApi<RoundView>(path, 15);
+  const [fetchedAt, setFetchedAt] = useState(() => Date.now());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useSearchParams();
+  const tab: Tab = tabs.find((name) => name === search.get("tab")) ?? "overview";
+  const setTab = (next: Tab) =>
+    setSearch(next === "overview" ? {} : { tab: next }, { replace: true });
+  const action = useAction();
+  const d = useDescribe(view.data?.buildings);
+
+  // A visit shows the summary from its first load; later polls would only show
+  // what changed since then.
+  const since = useRef<RoundView["since"] | undefined>(undefined);
+  useEffect(() => {
+    if (!view.data) return;
+    setFetchedAt(Date.now());
+    if (since.current === undefined) {
+      since.current = view.data.since;
+      api.post(`${path}/seen`, { tick: view.data.round.current_tick }).catch(() => {});
+    }
+  }, [view.data, path]);
+
+  const act = useCallback<Act>(
+    async (kind, params) => {
+      setNotice(null);
+      const result = await action.run(() => api.post(`${path}/actions`, { kind, params }));
+      if (!result) return false;
+      setNotice(t("dashboard.queued", { action: d.action(kind, params) }));
+      await view.reload();
+      return true;
+    },
+    [action.run, path, t, d, view.reload],
+  );
+
+  const withdraw = useCallback(
+    async (actionId: number) => {
+      setNotice(null);
+      await action.run(() => api.delete(`${path}/actions/${actionId}`));
+      await view.reload();
+    },
+    [action.run, path, view.reload],
+  );
+
+  if (view.loading && !view.data) return <Loading />;
+  if (!view.data) {
+    return (
+      <Card>
+        <Alert>{describeError(view.error ?? "internal")}</Alert>
+        <Link to="/" className="mt-4 inline-block text-accent hover:underline">
+          {t("notFound.back")}
+        </Link>
+      </Card>
+    );
+  }
+
+  const data = view.data;
+  const summary = since.current;
+  const queue = <Queue view={data} withdraw={withdraw} />;
+  return (
+    <>
+      <StatusBar view={data} fetchedAt={fetchedAt} />
+      {data.round.status === "finished" && (
+        <Link
+          to={`/round/${data.round.id}/results`}
+          className="flex items-center justify-center gap-2 rounded-md border border-hot/50 bg-hot/10 px-4 py-3 font-semibold text-hot shadow-glow-hot"
+        >
+          <Trophy className="size-5" />
+          {t("results.finished")} {t("results.show")} →
+        </Link>
+      )}
+      <TabBar tab={tab} setTab={setTab} />
+      {(notice || action.error) && (
+        <div className="sticky top-44 z-10">
+          {action.error ? (
+            <Alert>{describeError(action.error)}</Alert>
+          ) : (
+            <Alert tone="good">{notice}</Alert>
+          )}
+        </div>
+      )}
+      {tab === "overview" && <Flow view={data} />}
+      {tab === "overview" && (
+        <Columns
+          main={
+            <>
+              {summary && <Since since={summary} view={data} />}
+              <Hints view={data} act={act} goMarket={() => setTab("market")} />
+              <News view={data} />
+            </>
+          }
+          side={
+            <>
+              {queue}
+              <Log view={data} limit={8} />
+            </>
+          }
+        />
+      )}
+      {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
+      {tab === "plant" && <Buildings view={data} act={act} />}
+      {tab === "market" && <Market view={data} act={act} />}
+      {tab === "company" && (
+        <Columns
+          main={
+            <>
+              <Staff view={data} act={act} />
+              <Log view={data} />
+            </>
+          }
+          side={<Rivals view={data} />}
+        />
+      )}
+    </>
+  );
+}
