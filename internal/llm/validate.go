@@ -312,3 +312,39 @@ func Misnamed(text string, all, allowed []string) []string {
 	}
 	return out
 }
+
+// Lenient drops the bounds of every number in the schema. llama.cpp's grammar
+// enforces the bounds of integers but not of numbers, so a model may miss a
+// price limit by a cent; callers that clamp numbers themselves decode with
+// the lenient schema instead of throwing the whole reply away.
+func Lenient(schema json.RawMessage) json.RawMessage {
+	var s any
+	dec := json.NewDecoder(bytes.NewReader(schema))
+	dec.UseNumber()
+	if err := dec.Decode(&s); err != nil {
+		return schema
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			if x["type"] == "number" {
+				delete(x, "minimum")
+				delete(x, "maximum")
+			}
+			for _, child := range x {
+				walk(child)
+			}
+		case []any:
+			for _, child := range x {
+				walk(child)
+			}
+		}
+	}
+	walk(s)
+	out, err := json.Marshal(s)
+	if err != nil {
+		return schema
+	}
+	return out
+}

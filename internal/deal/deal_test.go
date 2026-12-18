@@ -129,9 +129,15 @@ func TestTalkParse(t *testing.T) {
 	if _, err := tk.Parse(`{"decision":"accept","message":"Deal."}`); err == nil {
 		t.Error("accepted a price below the floor")
 	}
-	if _, err := tk.Parse(`{"decision":"counter","message":"No.","terms":{"units_per_day":10,"days":3,"start_in_days":0,` +
-		`"price":0.01,"prepay_percent":10,"penalty_per_unit":0,"breach_after":2,"exit_fee":0}}`); err == nil {
-		t.Error("a counter below the floor passed the schema")
+	if strings.Contains(string(tk.Schema()), `"accept"`) || !strings.Contains(tk.Request().Messages[1].Content, "cannot accept") {
+		t.Error("offers accepting an offer outside the limits")
+	}
+	if d, err := tk.Parse(`{"decision":"counter","message":"No.","terms":{"units_per_day":10,"days":3,"start_in_days":0,` +
+		`"price":0.01,"prepay_percent":10,"penalty_per_unit":0,"breach_after":2,"exit_fee":0}}`); err != nil || d.Terms.Price < tk.Limits.Price {
+		t.Errorf("a counter below the floor was not clamped to it: %+v %v", d, err)
+	}
+	if !strings.Contains(string(talk(t, tk.Limits.Price).Schema()), `"accept"`) {
+		t.Error("cannot accept an offer within the limits")
 	}
 	reply := strings.ReplaceAll(`{"decision":"counter","message":"Better.","terms":{"units_per_day":40,"days":9,"start_in_days":1,`+
 		`"price":PRICE,"prepay_percent":10,"penalty_per_unit":1,"breach_after":12,"exit_fee":99999}}`, "PRICE",
