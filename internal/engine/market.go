@@ -7,9 +7,9 @@ package engine
 // resting order's price). Whatever still crosses the world's quotes is then filled
 // by the world, from a per-item liquidity bucket that refills every tick.
 //
-// Only world fills move the reference price. Trades between players do not:
-// otherwise two colluding players could trade at an absurd price to pull the
-// reference up and then sell to the world at the inflated quote.
+// Only world fills count as supply in the world's demand model (demand.go).
+// Trades between players do not: otherwise two colluding players could trade
+// in circles to fake a shortage and sell to the world at the inflated quote.
 
 import (
 	"cmp"
@@ -129,6 +129,7 @@ func cancelOrder(w *World, c *Company, p Params) (map[string]any, error) {
 }
 
 func clearMarket(w *World, events *[]Event) {
+	ensureSegments(w)
 	expire(w, events)
 	refillBuckets(w)
 	for _, item := range Items {
@@ -136,13 +137,7 @@ func clearMarket(w *World, events *[]Event) {
 		fillFromWorld(w, item, events)
 	}
 	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.Amount == 0 })
-}
-
-func dailyMarket(w *World) {
-	for item, price := range w.Market.Prices {
-		grown := price * (10_000 + DemandGrowthBPSPerDay) / 10_000
-		w.Market.Prices[item] = max(price+1, grown)
-	}
+	settleSegments(w)
 }
 
 // release hands an order's escrow back to its owner and removes the order.
@@ -173,15 +168,17 @@ func expire(w *World, events *[]Event) {
 	}
 }
 
-// refillBuckets tops up the world's liquidity. Buckets hold units scaled by
-// ticks_per_day, so adding the daily volume each tick refills exactly one day's
-// volume per day without rounding loss.
+// refillBuckets tops up the world's liquidity: it buys up to its demand and sells
+// up to its outside supply. Buckets hold units scaled by ticks_per_day, so adding
+// the daily rate each tick refills exactly one day's volume per day without
+// rounding loss.
 func refillBuckets(w *World) {
 	for _, item := range Items {
-		daily := WorldDailyVolume[item]
-		limit := daily * w.TicksPerDay / WorldBucketCapDaysDivisor
+		rates := map[string]int64{"buy": Demand(w, item), "sell": OutsideSupply(w, item)}
 		for _, side := range Sides {
+			daily := rates[side]
 			key := bucketKey(side, item)
+			limit := daily * w.TicksPerDay / WorldBucketCapDaysDivisor
 			w.Market.WorldBuckets[key] = min(limit, w.Market.WorldBuckets[key]+daily)
 		}
 	}
@@ -253,15 +250,13 @@ func fillFromWorld(w *World, item string, events *[]Event) {
 
 func worldTraded(w *World, item, side string, amount int64) {
 	w.Market.WorldBuckets[bucketKey(side, item)] -= amount * w.TicksPerDay
-	price := w.Market.Prices[item]
-	shift := price * WorldPriceImpactBPS * amount / (10_000 * WorldDailyVolume[item])
-	// The world selling means players are buying, which pushes the price up.
-	if side == "sell" {
-		price += shift
+	s := w.Market.Segments[item]
+	if side == "buy" {
+		s.Flow += amount
 	} else {
-		price -= shift
+		s.Flow -= amount
 	}
-	w.Market.Prices[item] = max(MinPrice, price)
+	w.Market.Segments[item] = s
 }
 
 func settle(w *World, item string, amount, price int64, bid, ask *Order, events *[]Event) {

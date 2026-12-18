@@ -448,7 +448,7 @@ func rules(archetype string) string {
 	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes as long again per level. At most %d constructions at once.\n", engine.MaxConcurrentConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay))
-	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes, which move with every trade. Sellers pay a %d %% fee. Orders expire after %d days.\n",
+	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
 	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all chip sales by value, where HBM counts %d times, and up to %d for reputation.\n",
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)

@@ -80,12 +80,12 @@ func TestPlayersTradeAtRestingPrice(t *testing.T) {
 
 func TestPlayerTradesDoNotMoveReferencePrice(t *testing.T) {
 	w := newMarketWorld(t)
-	reference := w.Market.Prices[hbm]
+	quiet, _ := Step(w, nil)
 	w, _ = Step(w, []Action{order(1, "sell", 90_000, 10, hbm), order(2, "buy", 90_000, 10, hbm)})
 	if w.Company(2).Amount(hbm) != 10 {
 		t.Fatal("no trade")
 	}
-	if w.Market.Prices[hbm] != reference || w.Market.LastTrade[hbm] != 90_000 {
+	if w.Market.Prices[hbm] != quiet.Market.Prices[hbm] || w.Market.Segments[hbm] != quiet.Market.Segments[hbm] || w.Market.LastTrade[hbm] != 90_000 {
 		t.Fatalf("price %d last %d", w.Market.Prices[hbm], w.Market.LastTrade[hbm])
 	}
 }
@@ -165,10 +165,11 @@ func TestSelfTradeIsRefused(t *testing.T) {
 func TestWorldBuysAtItsBidAndPriceFalls(t *testing.T) {
 	w := newMarketWorld(t)
 	reference := w.Market.Prices[hbm]
+	quiet, _ := Step(w, nil)
 	w, events := Step(w, []Action{order(1, "sell", 1, 1_000, hbm)})
 	sold := 1_000 - w.Market.Orders[0].Amount
-	if sold != WorldDailyVolume[hbm]/tpd {
-		t.Fatalf("world bought %d", sold)
+	if sold != Demand(w, hbm)/tpd {
+		t.Fatalf("world bought %d, demand %d a day", sold, Demand(w, hbm))
 	}
 	for _, e := range events {
 		if e.Kind == "order_filled" {
@@ -178,8 +179,8 @@ func TestWorldBuysAtItsBidAndPriceFalls(t *testing.T) {
 			break
 		}
 	}
-	if w.Market.Prices[hbm] >= reference {
-		t.Fatal("price did not fall")
+	if w.Market.Segments[hbm].Players <= 0 || w.Market.Prices[hbm] >= quiet.Market.Prices[hbm] {
+		t.Fatalf("selling did not lower the price: %d vs %d", w.Market.Prices[hbm], quiet.Market.Prices[hbm])
 	}
 }
 
@@ -187,19 +188,106 @@ func TestWorldSellsAtItsAskAndPriceRises(t *testing.T) {
 	w := newMarketWorld(t)
 	reference := w.Market.Prices[hbm]
 	ask := WorldAsk(w, hbm)
-	w, _ = Step(w, []Action{order(2, "buy", 10*reference, 10, hbm)})
-	if w.Company(2).Amount(hbm) != 10 || w.Company(2).Capital != StartCapital-10*ask {
+	quiet, _ := Step(w, nil)
+	w, _ = Step(w, []Action{order(2, "buy", 10*reference, 5, hbm)})
+	if w.Company(2).Amount(hbm) != 5 || w.Company(2).Capital != StartCapital-5*ask {
 		t.Fatalf("hbm %d capital %d", w.Company(2).Amount(hbm), w.Company(2).Capital)
 	}
-	if w.Market.Prices[hbm] <= reference {
-		t.Fatal("price did not rise")
+	if FairPrice(w, hbm) <= FairPrice(quiet, hbm) {
+		t.Fatal("buying did not raise the fair price")
 	}
 }
 
 func TestWorldLiquidityRefillsButIsCapped(t *testing.T) {
 	w, _ := run(newMarketWorld(t), tpd, nil)
-	if got := WorldAvailable(w, hbm, "buy"); got != WorldDailyVolume[hbm]/WorldBucketCapDaysDivisor {
-		t.Fatalf("available %d", got)
+	near := func(got, want int64) bool { return got <= want && got*100 >= want*97 }
+	if got := WorldAvailable(w, hbm, "buy"); !near(got, Demand(w, hbm)/WorldBucketCapDaysDivisor) {
+		t.Fatalf("available %d, demand %d", got, Demand(w, hbm))
+	}
+	if got := WorldAvailable(w, hbm, "sell"); !near(got, OutsideSupply(w, hbm)/WorldBucketCapDaysDivisor) {
+		t.Fatalf("available %d, outside supply %d", got, OutsideSupply(w, hbm))
+	}
+	w, _ = run(w, tpd, nil)
+	if got := WorldAvailable(w, hbm, "buy"); got > Demand(w, hbm)/WorldBucketCapDaysDivisor {
+		t.Fatalf("bucket grew past its cap: %d", got)
+	}
+}
+
+func TestDemandScalesWithCompaniesAndFollowsItsCycle(t *testing.T) {
+	w := newMarketWorld(t)
+	base := WorldDailyVolume[hbm] * 3 / ReferenceCompanies
+	low, high := base*(100-CycleAmplitudePercent)/100, base*(100+CycleAmplitudePercent)/100
+	seen := map[bool]bool{}
+	for range CycleMaxDays * tpd {
+		w.Tick++
+		d := Demand(w, hbm)
+		if d < low-1 || d > high+1 {
+			t.Fatalf("tick %d: demand %d outside [%d, %d]", w.Tick, d, low, high)
+		}
+		seen[d > base] = true
+	}
+	if !seen[true] || !seen[false] {
+		t.Fatal("demand never went through its cycle")
+	}
+	other := NewWorld("other seed", tpd)
+	if CyclePermille(other, hbm) == CyclePermille(NewWorld("seed", tpd), hbm) {
+		t.Error("the cycle does not depend on the seed")
+	}
+}
+
+func TestDemandGrowsByTrend(t *testing.T) {
+	w := newMarketWorld(t)
+	start := w.Market.Segments[hbm].Demand
+	w, _ = run(w, tpd, nil)
+	if got := w.Market.Segments[hbm].Demand; got != start*(10_000+DemandTrendBPSPerDay[hbm])/10_000 {
+		t.Fatalf("demand %d from %d", got, start)
+	}
+}
+
+func TestRatioPow(t *testing.T) {
+	cases := []struct{ num, den, p, q, want int64 }{
+		{1, 1, 2, 3, 10_000}, {2, 1, 1, 1, 20_000}, {1, 2, 2, 1, 2_500}, {2, 1, 2, 3, 15_874}, {1, 1000, 1, 1, 625},
+	}
+	for _, c := range cases {
+		if got := ratioPow(c.num, c.den, c.p, c.q); got != c.want {
+			t.Errorf("(%d/%d)^(%d/%d) = %d, want %d", c.num, c.den, c.p, c.q, got, c.want)
+		}
+	}
+}
+
+func TestPricesFallUnderADumpAndRecoverAfterIt(t *testing.T) {
+	w := newMarketWorld(t)
+	base := BasePrices[hbm]
+	w.Company(1).Add(hbm, 100_000)
+	for range 4 {
+		w, _ = run(w, tpd, map[int64][]Action{w.Tick + 1: {order(1, "sell", MinPrice, Demand(w, hbm)*2, hbm)}})
+	}
+	dumped := w.Market.Prices[hbm]
+	if dumped >= base*75/100 {
+		t.Fatalf("price %d after four days of dumping, base %d", dumped, base)
+	}
+	if w.Market.Segments[hbm].Outside >= WorldDailyVolume[hbm]*1000*OutsideSupplyStartPercent/100 {
+		t.Error("outside suppliers did not cut back")
+	}
+	w.Market.Orders = nil
+	w, _ = run(w, 4*tpd, nil)
+	if w.Market.Prices[hbm] < base {
+		t.Fatalf("price %d four days after the dump, base %d", w.Market.Prices[hbm], base)
+	}
+}
+
+func TestFairPriceStaysWithinBounds(t *testing.T) {
+	w := newMarketWorld(t)
+	s := w.Market.Segments[hbm]
+	s.Players = 1 << 40
+	w.Market.Segments[hbm] = s
+	if got := FairPrice(w, hbm); got != BasePrices[hbm]*FairPriceMinPercent/100 {
+		t.Errorf("flooded fair price %d", got)
+	}
+	s.Players, s.Outside = 0, 0
+	w.Market.Segments[hbm] = s
+	if got := FairPrice(w, hbm); got != BasePrices[hbm]*FairPriceMaxPercent/100 {
+		t.Errorf("starved fair price %d", got)
 	}
 }
 
@@ -214,15 +302,6 @@ func TestBrokerPaysLowerFee(t *testing.T) {
 	}
 	if !(fees[3] < fees[1]) {
 		t.Fatalf("fees %v", fees)
-	}
-}
-
-func TestDailyDemandGrowth(t *testing.T) {
-	w := newMarketWorld(t)
-	reference := w.Market.Prices[Wafer]
-	w, _ = run(w, tpd, nil)
-	if got := w.Market.Prices[Wafer]; got != reference*(10_000+DemandGrowthBPSPerDay)/10_000 {
-		t.Fatalf("price %d", got)
 	}
 }
 

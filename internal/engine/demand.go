@@ -1,0 +1,177 @@
+package engine
+
+// World demand: every item has a segment of outside customers and outside
+// suppliers. The world market buys up to the segment's demand and sells up to its
+// outside supply, and its price follows a fair price from demand against total
+// supply (outside plus what players sold to the world, net). Selling more than the
+// world wants pushes the price down; when players sell less, it recovers.
+//
+// Everything is integer math: rates are in milli-units per day, so that small
+// flows per tick do not round away.
+
+import "hash/fnv"
+
+// Segment is the world's side of one item.
+type Segment struct {
+	// Demand is the base demand per day in milli-units, grown by the trend; the
+	// cycle and the number of companies apply on top.
+	Demand int64 `json:"demand"`
+	// Outside is what outside suppliers deliver per day, in milli-units.
+	Outside int64 `json:"outside"`
+	// Players is what companies sold to the world minus what they bought from it,
+	// per day in milli-units, averaged over SupplyWindowDays.
+	Players int64 `json:"players"`
+	// Flow is the net units companies sold to the world in the current tick.
+	Flow int64 `json:"flow,omitempty"`
+}
+
+func ensureSegments(w *World) {
+	if w.Market.Segments == nil {
+		w.Market.Segments = map[string]Segment{}
+	}
+	for _, item := range Items {
+		if _, ok := w.Market.Segments[item]; !ok {
+			demand := WorldDailyVolume[item] * 1000
+			w.Market.Segments[item] = Segment{Demand: demand, Outside: demand * OutsideSupplyStartPercent / 100}
+		}
+	}
+}
+
+// playerCompanies counts the companies that are not NPCs, at least one.
+func playerCompanies(w *World) int64 {
+	var n int64
+	for _, c := range w.Companies {
+		if !c.IsNPC {
+			n++
+		}
+	}
+	return max(1, n)
+}
+
+func seedHash(w *World, item string) uint64 {
+	h := fnv.New64a()
+	h.Write([]byte(w.RoundSeed + "/" + item))
+	return h.Sum64()
+}
+
+// CyclePermille is where the item's demand cycle stands, from -1000 (trough) to
+// 1000 (peak). Period and phase come from the round seed.
+func CyclePermille(w *World, item string) int64 {
+	h := seedHash(w, item)
+	days := CycleMinDays + int64(h%uint64(CycleMaxDays-CycleMinDays+1))
+	period := days * w.TicksPerDay
+	x := (w.Tick + int64((h>>16)%uint64(period))) % period
+	half := period / 2
+	if x < half {
+		return -1000 + 2000*x/half
+	}
+	return 1000 - 2000*(x-half)/(period-half)
+}
+
+// Demand is the world's demand for the item right now, in units per day.
+func Demand(w *World, item string) int64 {
+	return demandMilli(w, item) / 1000
+}
+
+func demandMilli(w *World, item string) int64 {
+	s := w.Market.Segments[item]
+	scaled := s.Demand * playerCompanies(w) / ReferenceCompanies
+	return scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
+}
+
+// OutsideSupply is what outside suppliers deliver per day right now, in units.
+func OutsideSupply(w *World, item string) int64 {
+	return outsideMilli(w, item) / 1000
+}
+
+func outsideMilli(w *World, item string) int64 {
+	return w.Market.Segments[item].Outside * playerCompanies(w) / ReferenceCompanies
+}
+
+// FairPrice is the price the world's quote moves toward: the base price scaled by
+// demand against supply to the power of 1/elasticity, within FairPriceMinPercent
+// and FairPriceMaxPercent of the base price.
+func FairPrice(w *World, item string) int64 {
+	demand := demandMilli(w, item)
+	supply := max(outsideMilli(w, item)+w.Market.Segments[item].Players*playerCompanies(w)/ReferenceCompanies,
+		demand*MinSupplyPercent/100, 1)
+	base := BasePrices[item]
+	exp := PriceExponent[item]
+	fair := base * ratioPow(demand, supply, exp[0], exp[1]) / ratioScale
+	return min(max(fair, base*FairPriceMinPercent/100, MinPrice), base*FairPriceMaxPercent/100)
+}
+
+const ratioScale = 10_000
+
+// ratioPow returns (num/den)^(p/q) in units of ratioScale, for small p and q. The
+// ratio is clamped to [1/16, 16] first; FairPrice clamps the result tighter.
+func ratioPow(num, den, p, q int64) int64 {
+	r := min(max(num*ratioScale/den, ratioScale/16), 16*ratioScale)
+	y := int64(ratioScale)
+	for range p {
+		y = y * r / ratioScale
+	}
+	if q == 1 {
+		return y
+	}
+	target := y
+	for range q - 1 {
+		target *= ratioScale
+	}
+	lo, hi := int64(0), int64(64*ratioScale)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		cube := int64(1)
+		for range q {
+			cube *= mid
+		}
+		if cube <= target {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}
+
+// settleSegments averages this tick's flows into the player supply and moves
+// each quote toward its fair price.
+func settleSegments(w *World) {
+	window := SupplyWindowDays * w.TicksPerDay
+	approach := PriceApproachBPSPerHour * 24 / w.TicksPerDay
+	for _, item := range Items {
+		s := w.Market.Segments[item]
+		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / window
+		s.Flow = 0
+		w.Market.Segments[item] = s
+
+		price := w.Market.Prices[item]
+		fair := FairPrice(w, item)
+		step := (fair - price) * approach / 10_000
+		if step == 0 && fair != price {
+			step = 1
+			if fair < price {
+				step = -1
+			}
+		}
+		w.Market.Prices[item] = max(MinPrice, price+step)
+	}
+}
+
+// dailyMarket grows demand by its trend and lets outside suppliers react to the
+// price: they cut output while it is below their cost and expand while it is high.
+func dailyMarket(w *World) {
+	for _, item := range Items {
+		s := w.Market.Segments[item]
+		s.Demand = s.Demand * (10_000 + DemandTrendBPSPerDay[item]) / 10_000
+		base, price := BasePrices[item], w.Market.Prices[item]
+		switch {
+		case price*100 < base*OutsideCutBelowPercent:
+			s.Outside = s.Outside * (10_000 - OutsideCutBPSPerDay) / 10_000
+		case price*100 > base*OutsideGrowAbovePercent:
+			s.Outside += max(s.Outside*OutsideGrowBPSPerDay/10_000, s.Demand/100)
+		}
+		s.Outside = min(s.Outside, s.Demand*OutsideMaxPercent/100)
+		w.Market.Segments[item] = s
+	}
+}

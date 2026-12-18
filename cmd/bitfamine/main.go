@@ -35,7 +35,7 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
-  round        manage rounds: create, list, start, pause, resume, advance, add-bot, add-llm, add-npc
+  round        manage rounds: create, list, start, pause, resume, finish, delete, advance, add-bot, add-llm, add-npc
   simulate     play a whole round with bots and NPCs only, without a database
   llm          check the connection to the LLM server: llm ping
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
@@ -128,7 +128,7 @@ func cmdInvite(ctx context.Context, settings config.Settings, args []string) err
 var roundUsage = `usage:
   bitfamine round create NAME [-tick-minutes 15] [-days 35]
   bitfamine round list
-  bitfamine round start|pause|resume ID
+  bitfamine round start|pause|resume|finish|delete ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
   bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
   bitfamine round add-llm ID [-archetype A] [-style S] [-name NAME]   styles: ` + strings.Join(rival.Styles(), ", ") + `
@@ -191,6 +191,10 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 		return game.SetPaused(ctx, conn, id, true, now)
 	case "resume":
 		return game.SetPaused(ctx, conn, id, false, now)
+	case "finish":
+		return game.FinishRound(ctx, conn, id)
+	case "delete":
+		return game.DeleteRound(ctx, conn, id)
 	case "advance":
 		flags := flag.NewFlagSet("round advance", flag.ExitOnError)
 		count := flags.Int("count", 1, "how many ticks to run")

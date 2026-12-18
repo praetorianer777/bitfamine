@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/rounds", s.admin(s.adminListRounds))
 	mux.HandleFunc("POST /api/admin/rounds", s.admin(s.adminCreateRound))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/{op}", s.admin(s.adminRoundOperation))
+	mux.HandleFunc("DELETE /api/admin/rounds/{id}", s.admin(s.adminDeleteRound))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/bots", s.admin(s.adminAddBot))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/npcs", s.admin(s.adminAddNPC))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/llm-players", s.admin(s.adminAddLLMPlayer))
