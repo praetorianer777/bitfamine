@@ -372,15 +372,15 @@ export const de: Messages = {
     previewHint:
       "Vor Rundenende sehen das nur Admins. Spieler sehen das Ergebnis, sobald die Runde beendet ist.",
     scoring:
-      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {hbm} für den Anteil an verkauften HBM-Chips, {reputation} für den Ruf.",
+      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {market} für den Marktanteil am Chipumsatz (HBM zählt doppelt), {reputation} für den Ruf.",
     ranking: "Rangliste",
     you: "du",
     value: "Wert",
     valueParts: "Kapital {capital} + Waren {goods} + Gebäude {buildings} (zum halben Baupreis)",
-    hbmShare: "HBM-Anteil {share} %",
+    marketShare: "Marktanteil {share} %",
     points: "{points} Pkt.",
     partValue: "Firmenwert",
-    partHBM: "HBM-Anteil",
+    partMarket: "Marktanteil",
     partReputation: "Ruf",
     awards: "Nebentitel",
     noAwards: "Niemand hat etwas Titelwürdiges getan.",

@@ -59,6 +59,8 @@ type Stats struct {
 	// Produced and Sold count units per item.
 	Produced map[string]int64 `json:"produced,omitempty"`
 	Sold     map[string]int64 `json:"sold,omitempty"`
+	// SoldValue is what sales brought in per item, before fees.
+	SoldValue map[string]int64 `json:"sold_value,omitempty"`
 	// Revenue is what sales brought in after fees.
 	Revenue  int64 `json:"revenue"`
 	Fees     int64 `json:"fees"`
@@ -214,6 +216,7 @@ func (w *World) Clone() *World {
 		c.Buildings = slices.Clone(c.Buildings)
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
+		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
 		if c.NPC != nil {
 			economy := *c.NPC
 			economy.Daily = cloneMap(economy.Daily)

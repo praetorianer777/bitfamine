@@ -17,10 +17,10 @@ type Standing = {
   capital: number;
   goods: number;
   buildings: number;
-  hbm_share_bps: number;
+  market_share_bps: number;
   reputation: number;
   value_points: number;
-  hbm_points: number;
+  market_points: number;
   reputation_points: number;
   titles: string[];
 };
@@ -31,7 +31,7 @@ type ResultsResponse = {
   round: RoundSummary;
   final: boolean;
   results: { standings: Standing[]; awards: Award[] };
-  points: { value: number; hbm: number; reputation: number };
+  points: { value: number; market: number; reputation: number };
 };
 
 const moneyTitles = new Set(["exchange_patron", "big_spender", "biggest_employer"]);
@@ -40,7 +40,7 @@ function ScoreBar({ s, max }: { s: Standing; max: number }) {
   const { t } = useI18n();
   const parts = [
     { points: s.value_points, className: "bg-accent", label: t("results.partValue") },
-    { points: s.hbm_points, className: "bg-good", label: t("results.partHBM") },
+    { points: s.market_points, className: "bg-good", label: t("results.partMarket") },
     { points: s.reputation_points, className: "bg-warn", label: t("results.partReputation") },
   ];
   return (
@@ -69,7 +69,7 @@ export function Results() {
   }
   const { round, final, points } = results.data;
   const { standings, awards } = results.data.results;
-  const maxScore = points.value + points.hbm + points.reputation;
+  const maxScore = points.value + points.market + points.reputation;
   const names = new Map(standings.map((s) => [s.company_id, s.name]));
   const titleName = (key: string) => label(`results.titles.${key}.name`, key);
 
@@ -113,7 +113,7 @@ export function Results() {
                 </p>
                 <p className="text-sm text-muted">
                   {d.archetype(s.archetype)} · {t("results.value")} {credits(s.value)} ·{" "}
-                  {t("results.hbmShare", { share: number(s.hbm_share_bps / 100) })} ·{" "}
+                  {t("results.marketShare", { share: number(s.market_share_bps / 100) })} ·{" "}
                   {t("dashboard.reputation")} {s.reputation}
                 </p>
                 <p className="text-xs text-muted">
@@ -139,7 +139,7 @@ export function Results() {
                 </p>
                 <ScoreBar s={s} max={maxScore} />
                 <p className="text-xs text-muted">
-                  {s.value_points} + {s.hbm_points} + {s.reputation_points}
+                  {s.value_points} + {s.market_points} + {s.reputation_points}
                 </p>
               </div>
             </li>

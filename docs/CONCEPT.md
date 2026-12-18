@@ -82,7 +82,7 @@ Conflict runs through markets, people and courts:
 
 ### 4.7 Winning
 
-A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share of HBM, and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
+A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share in chip sales by value (HBM weighted double, since the AI boom wants it), and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
 
 ## 5. LLM-driven dynamics
 

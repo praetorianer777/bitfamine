@@ -297,6 +297,7 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		seller.Stats.Fees += fee
 		seller.Stats.Trades++
 		count(&seller.Stats.Sold, item, amount)
+		count(&seller.Stats.SoldValue, item, value)
 		emit(events, w, "order_filled", seller.ID, map[string]any{
 			"order_id": ask.ID, "item": item, "side": "sell", "amount": amount, "price": price,
 			"fee": fee, "counterparty": counterparty(buyer),
