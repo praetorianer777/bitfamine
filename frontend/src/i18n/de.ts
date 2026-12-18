@@ -12,6 +12,8 @@ export const de: Messages = {
     invites: "Einladungen",
     logout: "Abmelden",
     menu: "Menü",
+    theme: "Farbschema",
+    themes: { system: "wie das System", dark: "dunkel", light: "hell" },
     language: "Sprache",
   },
   login: {

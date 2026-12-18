@@ -21,23 +21,86 @@
   --color-warn: #fbbf24;
   --color-bad: #ff4d6d;
 
-  --shadow-glow: 0 0 0 1px rgb(34 211 238 / 0.35), 0 0 18px -2px rgb(34 211 238 / 0.45);
-  --shadow-glow-hot: 0 0 0 1px rgb(244 114 208 / 0.35), 0 0 18px -2px rgb(244 114 208 / 0.45);
+  --scheme: dark;
+  --glow: 45%;
+  --grid: 4.5%;
+  --shadow-glow:
+    0 0 0 1px color-mix(in oklab, var(--color-accent) 35%, transparent),
+    0 0 18px -2px color-mix(in oklab, var(--color-accent) var(--glow), transparent);
+  --shadow-glow-hot:
+    0 0 0 1px color-mix(in oklab, var(--color-hot) 35%, transparent),
+    0 0 18px -2px color-mix(in oklab, var(--color-hot) var(--glow), transparent);
+}
+
+/* The light theme keeps the neon accents but darkens them enough to read on
+   white, and turns the glow down. "system" follows the OS; an explicit choice
+   sets data-theme on <html> (see public/theme.js). */
+@layer theme {
+  :root[data-theme="light"] {
+    --scheme: light;
+    --color-paper: #eef3f9;
+    --color-card: #ffffff;
+    --color-ink: #0b1324;
+    --color-muted: #55627a;
+    --color-rule: #d2dbea;
+    --color-accent: #0e7490;
+    --color-accent-strong: #155e75;
+    --color-hot: #a21caf;
+    --color-good: #047857;
+    --color-warn: #b45309;
+    --color-bad: #e11d48;
+    --glow: 22%;
+    --grid: 7%;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --scheme: light;
+      --color-paper: #eef3f9;
+      --color-card: #ffffff;
+      --color-ink: #0b1324;
+      --color-muted: #55627a;
+      --color-rule: #d2dbea;
+      --color-accent: #0e7490;
+      --color-accent-strong: #155e75;
+      --color-hot: #a21caf;
+      --color-good: #047857;
+      --color-warn: #b45309;
+      --color-bad: #e11d48;
+      --glow: 22%;
+      --grid: 7%;
+    }
+  }
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: var(--scheme);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: "tnum" 1;
     -webkit-font-smoothing: antialiased;
     background-color: var(--color-paper);
     background-image:
-      radial-gradient(60rem 30rem at 85% -10%, rgb(244 114 208 / 0.1), transparent 60%),
-      radial-gradient(50rem 30rem at 0% 0%, rgb(34 211 238 / 0.1), transparent 60%),
-      linear-gradient(rgb(34 211 238 / 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(34 211 238 / 0.045) 1px, transparent 1px);
+      radial-gradient(
+        60rem 30rem at 85% -10%,
+        color-mix(in oklab, var(--color-hot) 10%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        50rem 30rem at 0% 0%,
+        color-mix(in oklab, var(--color-accent) 10%, transparent),
+        transparent 60%
+      ),
+      linear-gradient(
+        color-mix(in oklab, var(--color-accent) var(--grid), transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-accent) var(--grid), transparent) 1px,
+        transparent 1px
+      );
     background-size:
       auto,
       auto,
@@ -55,7 +118,7 @@
   }
 
   ::selection {
-    background: rgb(34 211 238 / 0.35);
+    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
   }
 
   :focus-visible {
@@ -65,11 +128,11 @@
 }
 
 @utility text-glow {
-  text-shadow: 0 0 12px rgb(34 211 238 / 0.55);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--color-accent) var(--glow), transparent);
 }
 
 @utility text-glow-hot {
-  text-shadow: 0 0 12px rgb(244 114 208 / 0.6);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--color-hot) var(--glow), transparent);
 }
 
 @keyframes flow {
