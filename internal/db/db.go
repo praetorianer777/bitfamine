@@ -23,6 +23,13 @@ var migrationFiles embed.FS
 
 var migrationName = regexp.MustCompile(`^(\d{4})_([a-z0-9_]+)\.sql$`)
 
+// Querier is what *sql.DB and *sql.Tx have in common.
+type Querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 // Open opens the database in WAL mode. Every transaction begins IMMEDIATE, so it
 // takes the write lock up front: two writers then wait on busy_timeout instead of
 // deadlocking on a lock upgrade.
@@ -47,12 +54,18 @@ func Open(path string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// Tx runs fn in a transaction and commits it unless fn returns an error.
-func Tx(ctx context.Context, conn *sql.DB, fn func(tx *sql.Tx) error) error {
+// Tx runs fn in a transaction and commits it unless fn returns an error or panics.
+func Tx(ctx context.Context, conn *sql.DB, fn func(tx *sql.Tx) error) (err error) {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if p := recover(); p != nil {
+			tx.Rollback()
+			panic(p)
+		}
+	}()
 	if err := fn(tx); err != nil {
 		tx.Rollback()
 		return err

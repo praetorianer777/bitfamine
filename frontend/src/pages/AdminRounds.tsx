@@ -1,0 +1,151 @@
+import { type FormEvent, useState } from "react";
+import { api } from "../api";
+import { Alert, Badge, Button, Card, Field, Input, Loading } from "../components/ui";
+import type { RoundSummary } from "../game/types";
+import { useAction, useApi } from "../hooks";
+import { useI18n } from "../i18n";
+import { statusTone } from "./Home";
+
+type RoundList = { rounds: RoundSummary[]; now: number };
+
+function RoundRow({ round, reload }: { round: RoundSummary; reload: () => Promise<void> }) {
+  const { t, label, error: describeError } = useI18n();
+  const [count, setCount] = useState("10");
+  const { busy, error, run } = useAction();
+
+  async function operate(op: string, body: unknown = {}) {
+    await run(() => api.post(`/api/admin/rounds/${round.id}/${op}`, body));
+    await reload();
+  }
+
+  const n = Number.parseInt(count, 10);
+  return (
+    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <span className="text-lg font-semibold">{round.name}</span>{" "}
+          <span className="text-sm text-muted">
+            #{round.id} · {t("rounds.players", { players: round.players, max: round.max_players })}{" "}
+            · {t("adminRounds.tick", { tick: round.current_tick, total: round.total_ticks })} ·{" "}
+            {t("rounds.tickEvery", { minutes: round.tick_minutes })}
+          </span>
+        </div>
+        <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {round.status === "open" && (
+          <Button busy={busy} onClick={() => operate("start")}>
+            {t("adminRounds.start")}
+          </Button>
+        )}
+        {round.status === "running" && (
+          <>
+            <Button variant="secondary" busy={busy} onClick={() => operate("pause")}>
+              {t("adminRounds.pause")}
+            </Button>
+            <Input
+              type="number"
+              min={1}
+              max={2000}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              aria-label={t("adminRounds.advanceCount")}
+              className="w-24"
+            />
+            <Button
+              variant="secondary"
+              busy={busy}
+              disabled={!(n >= 1 && n <= 2000)}
+              onClick={() => operate("advance", { count: n })}
+              title={t("adminRounds.advanceHint")}
+            >
+              {t("adminRounds.advance")}
+            </Button>
+          </>
+        )}
+        {round.status === "paused" && (
+          <Button busy={busy} onClick={() => operate("resume")}>
+            {t("adminRounds.resume")}
+          </Button>
+        )}
+      </div>
+      {error && <Alert>{describeError(error)}</Alert>}
+    </li>
+  );
+}
+
+export function AdminRounds() {
+  const { t, error: describeError } = useI18n();
+  const list = useApi<RoundList>("/api/admin/rounds", 15);
+  const [name, setName] = useState("");
+  const [tickMinutes, setTickMinutes] = useState("15");
+  const [days, setDays] = useState("35");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = await run(() =>
+      api.post("/api/admin/rounds", {
+        name,
+        tick_minutes: Number.parseInt(tickMinutes, 10) || 0,
+        days: Number.parseInt(days, 10) || 0,
+      }),
+    );
+    if (result) {
+      setName("");
+      await list.reload();
+    }
+  }
+
+  return (
+    <>
+      <h1 className="text-3xl font-bold">{t("adminRounds.title")}</h1>
+      <Card title={t("adminRounds.create")}>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+          <Field label={t("adminRounds.name")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
+          </Field>
+          <Field label={t("adminRounds.tickMinutes")}>
+            <Input
+              type="number"
+              min={1}
+              max={1440}
+              value={tickMinutes}
+              onChange={(e) => setTickMinutes(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label={t("adminRounds.days")}>
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              required
+            />
+          </Field>
+          <Button type="submit" busy={busy}>
+            {t("adminRounds.create")}
+          </Button>
+        </form>
+        {error && (
+          <div className="mt-3">
+            <Alert>{describeError(error)}</Alert>
+          </div>
+        )}
+      </Card>
+      <Card>
+        {list.loading && <Loading />}
+        {list.error && <Alert>{describeError(list.error)}</Alert>}
+        {list.data?.rounds.length === 0 && <p className="text-muted">{t("adminRounds.empty")}</p>}
+        <ul className="divide-y divide-rule/70">
+          {list.data?.rounds.map((round) => (
+            <RoundRow key={round.id} round={round} reload={list.reload} />
+          ))}
+        </ul>
+        <p className="mt-4 text-xs text-muted">{t("adminRounds.advanceHint")}</p>
+      </Card>
+    </>
+  );
+}
