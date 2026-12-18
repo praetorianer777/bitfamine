@@ -54,6 +54,9 @@ func Proposals(w *engine.World, me *engine.Company, envelope func(partner *engin
 			if busy(partner.ID, l.Item) || (l.Side == "buy" && partner.Amount(l.Item) == 0 && !makes(partner, l.Item)) {
 				continue
 			}
+			if l.Side == "sell" && !partner.IsNPC {
+				l.MaxValue = max(1, partner.Capital/4)
+			}
 			out = append(out, Proposal{Partner: partner, Limits: l})
 		}
 	}
@@ -83,8 +86,8 @@ func (p Proposal) Draft(me int64) engine.Terms {
 		t.Seller, t.Buyer = me, p.Partner.ID
 		t.PrepayBPS = max(l.MinPrepayBPS, 1_000)
 		t.PenaltyPerUnit = l.MaxPenaltyPerUnit / 2
-		if !p.Partner.IsNPC {
-			t.UnitsPerDay = max(1, min(t.UnitsPerDay, p.Partner.Capital/4/max(1, t.Price*t.Days)))
+		if l.MaxValue > 0 {
+			t.UnitsPerDay = max(1, min(t.UnitsPerDay, l.MaxValue/max(1, t.Price*t.Days)))
 		}
 	} else {
 		t.Seller, t.Buyer = p.Partner.ID, me
@@ -108,8 +111,9 @@ func (p Proposal) Describe() string {
 	l := p.Limits
 	if l.Side == "sell" {
 		return fmt.Sprintf("offer %q (sell %s to %s, reputation %d): at least %s cr per unit, at most %d a day, at most %d days, "+
-			"penalty at most %s cr, prepayment at least %d %%", p.Key(), itemNames[l.Item], p.Partner.Name,
-			p.Partner.Reputation, cr(l.Price), l.MaxUnitsPerDay, l.MaxDays, cr(l.MaxPenaltyPerUnit), l.MinPrepayBPS/100)
+			"penalty at most %s cr, prepayment at least %d %%%s", p.Key(), itemNames[l.Item], p.Partner.Name,
+			p.Partner.Reputation, cr(l.Price), l.MaxUnitsPerDay, l.MaxDays, cr(l.MaxPenaltyPerUnit), l.MinPrepayBPS/100,
+			budget(l))
 	}
 	return fmt.Sprintf("offer %q (buy %s from %s, reputation %d, holds %d): at most %s cr per unit, at most %d a day, at most %d days, "+
 		"penalty at least %s cr, prepayment at most %d %%%s", p.Key(), itemNames[l.Item], p.Partner.Name,

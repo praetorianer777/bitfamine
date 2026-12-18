@@ -536,7 +536,7 @@ func (t *Turn) Request() llm.Request {
 		},
 		Schema:      t.Schema(),
 		Temperature: 0.4,
-		MaxTokens:   600,
+		MaxTokens:   1000,
 	}
 }
 

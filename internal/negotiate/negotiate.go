@@ -93,19 +93,22 @@ func prepare(ctx context.Context, conn *sql.DB, job jobs.Job, resolve Resolver) 
 		return nil, nil
 	}
 	limits, _ := env.Find(o.Terms.Item, deal.Side(o.Terms, me.ID))
-	history, err := history(ctx, conn, r.ID, w, me.ID, *o)
+	history, last, err := history(ctx, conn, r.ID, w, me.ID, *o)
 	if err != nil {
 		return nil, err
 	}
-	return &deal.Talk{World: w, Me: me, Offer: *o, Limits: limits, Who: who, History: history}, nil
+	return &deal.Talk{World: w, Me: me, Offer: *o, Limits: limits, Who: who, History: history, Last: last}, nil
 }
 
-func history(ctx context.Context, conn *sql.DB, roundID int64, w *engine.World, me int64, current engine.Offer) ([]string, error) {
+// history describes the earlier offers of the thread, oldest first, and
+// returns the latest terms company me offered in it.
+func history(ctx context.Context, conn *sql.DB, roundID int64, w *engine.World, me int64, current engine.Offer) ([]string, *engine.Terms, error) {
 	events, err := game.EventsFor(ctx, conn, roundID, me, false, 60)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var lines []string
+	var last *engine.Terms
 	for _, e := range events {
 		if e.Kind != "offer_received" && e.Kind != "offer_contract_done" {
 			continue
@@ -121,6 +124,9 @@ func history(ctx context.Context, conn *sql.DB, roundID int64, w *engine.World, 
 			continue
 		}
 		who := "You"
+		if p.From == me && last == nil {
+			last = &p.Terms
+		}
 		if p.From != me {
 			if c := w.Company(p.From); c != nil {
 				who = c.Name
@@ -132,7 +138,7 @@ func history(ctx context.Context, conn *sql.DB, roundID int64, w *engine.World, 
 		}
 		lines = append([]string{line}, lines...)
 	}
-	return lines, nil
+	return lines, last, nil
 }
 
 // Parties says who answers offers through the LLM: NPC corporations in

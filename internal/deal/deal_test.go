@@ -178,3 +178,28 @@ func TestBuyerBudgetCapsTheTotalNotTheDay(t *testing.T) {
 		t.Errorf("clamp did not shorten the term to the budget: %+v", got)
 	}
 }
+
+func TestTalkCounterMustMove(t *testing.T) {
+	tk := talk(t, 1)
+	reply := `{"decision":"counter","message":"Same again.","terms":{"units_per_day":40,"days":4,"start_in_days":0,` +
+		`"price":PRICE,"prepay_percent":10,"penalty_per_unit":1,"breach_after":2,"exit_fee":0}}`
+	reply = strings.ReplaceAll(reply, "PRICE", strconvF(float64(tk.Limits.Price)/100+1))
+	d, err := tk.Parse(reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Last = &d.Terms
+	if _, err := tk.Parse(reply); err == nil {
+		t.Error("accepted a counter that repeats the last own offer")
+	}
+
+	fair := talk(t, tk.Limits.Price)
+	o := fair.Offer.Terms
+	same := fmt.Sprintf(`{"decision":"counter","message":"Fine.","terms":{"units_per_day":%d,"days":%d,"start_in_days":%d,`+
+		`"price":%s,"prepay_percent":%d,"penalty_per_unit":%s,"breach_after":%d,"exit_fee":%s}}`,
+		o.UnitsPerDay, o.Days, o.StartInDays, strconvF(float64(o.Price)/100), o.PrepayBPS/100,
+		strconvF(float64(o.PenaltyPerUnit)/100), o.BreachAfter, strconvF(float64(o.ExitFee)/100))
+	if d, err := fair.Parse(same); err != nil || d.Kind != "accept" {
+		t.Errorf("a counter equal to the offer is not an acceptance: %+v %v", d, err)
+	}
+}

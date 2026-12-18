@@ -33,8 +33,9 @@ type Limits struct {
 	MinPrepayBPS, MaxPrepayBPS int64
 	// MaxExitBPS caps the exit fee as a share of the total value.
 	MaxExitBPS int64
-	// MaxValue caps a buyer's total value, all deliveries at the price; 0
-	// means no cap.
+	// MaxValue caps the total value, all deliveries at the price: a buyer's
+	// budget, or for an offer to a player company what that company can
+	// likely afford. 0 means no cap.
 	MaxValue int64
 }
 

@@ -530,3 +530,46 @@ func TestAdminStartsFinishesAndDeletesRounds(t *testing.T) {
 		t.Errorf("a player deleted a round: %d", status)
 	}
 }
+
+func TestContractsCanBeNegotiatedOverTheAPI(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "Acme Memory", "fab_startup")
+	c.login("bob", false)
+	c.join(round, "Bobs Bits", "fab_startup")
+	ctx := context.Background()
+	game.StartRound(ctx, c.conn, round, time.Now())
+
+	var alice int64
+	for _, co := range c.view(round)["companies"].([]any) {
+		if co.(map[string]any)["name"] == "Acme Memory" {
+			alice = int64(co.(map[string]any)["id"].(float64))
+		}
+	}
+	offer := map[string]any{"side": "buy", "to": alice, "item": engine.Wafer, "units_per_day": 5, "days": 3,
+		"start_in_days": 0, "price": 2_000, "prepay_bps": 0, "penalty_per_unit": 500, "breach_after": 2, "exit_fee": 0,
+		"message": strings.Repeat("Wafers, please. ", 10)}
+	if status, body := c.act(round, "offer_contract", offer); status != 201 {
+		t.Fatalf("offer: %d %v", status, body)
+	}
+	if _, _, err := game.RunTick(ctx, c.conn, round, time.Now(), -1); err != nil {
+		t.Fatal(err)
+	}
+	offers := c.view(round)["offers"].([]any)
+	if len(offers) != 1 {
+		t.Fatalf("offers %v", offers)
+	}
+	id := offers[0].(map[string]any)["id"]
+	if status, body := c.act(round, "withdraw_offer", map[string]any{"offer_id": id}); status != 201 {
+		t.Fatalf("withdraw: %d %v", status, body)
+	}
+	for _, kind := range []string{"accept_offer", "reject_offer"} {
+		if status, body := c.act(round, kind, map[string]any{"offer_id": id}); status != 201 {
+			t.Errorf("%s: %d %v", kind, status, body)
+		}
+	}
+	if status, body := c.act(round, "cancel_contract", map[string]any{"contract_id": 1}); status != 201 {
+		t.Errorf("cancel: %d %v", status, body)
+	}
+}

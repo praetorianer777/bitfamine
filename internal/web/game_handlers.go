@@ -30,7 +30,17 @@ var actionFields = map[string][]string{
 	"configure":           {"building_id", "grade"},
 	"place_order":         {"item", "side", "price", "amount"},
 	"cancel_order":        {"order_id"},
+	"offer_contract": {"reply_to", "side", "to", "item", "units_per_day", "days", "start_in_days", "price",
+		"prepay_bps", "penalty_per_unit", "breach_after", "exit_fee", "message"},
+	"accept_offer":    {"offer_id"},
+	"reject_offer":    {"offer_id"},
+	"withdraw_offer":  {"offer_id"},
+	"cancel_contract": {"contract_id"},
 }
+
+// textFields may be longer than the 40 bytes of other string parameters; the
+// engine checks their length in characters.
+var textFields = map[string]int{"message": 4 * engine.MaxStatement}
 
 const maxAdvanceTicks = 2_000
 
@@ -288,7 +298,8 @@ func (s *Server) submitAction(w http.ResponseWriter, r *http.Request, account *a
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "instant": engine.IsInstant(body.Kind)})
 }
 
-// cleanParams keeps the allowed fields, each a short string or a JSON number.
+// cleanParams keeps the allowed fields, each a short string, a text field or
+// a JSON number.
 func cleanParams(raw json.RawMessage, fields []string) (engine.Params, bool) {
 	params := engine.Params{}
 	if len(raw) == 0 || string(raw) == "null" {
@@ -304,7 +315,11 @@ func cleanParams(raw json.RawMessage, fields []string) (engine.Params, bool) {
 		switch v := given[field].(type) {
 		case nil:
 		case string:
-			if len(v) > 40 {
+			limit, ok := textFields[field]
+			if !ok {
+				limit = 40
+			}
+			if len(v) > limit {
 				return nil, false
 			}
 			params[field] = v
