@@ -287,6 +287,8 @@ func itemByKey(key string) string {
 
 func cr(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
 
+func percent(bps int64) string { return fmt.Sprintf("%g", float64(bps)/100) }
+
 // Parse turns the LLM's reply into engine actions. Values are clamped to
 // what the company has; the engine checks the rest.
 func (t *Turn) Parse(content string) ([]engine.Action, error) {
@@ -360,6 +362,9 @@ func (t *Turn) Facts() string {
 	}
 	fmt.Fprintf(&b, "Running fabs and labs need %d kW of %d kW grid capacity and %d engineers. Storage %d of %d units used.\n",
 		power, c.Capacity("grid", w.Tick), staff, c.StoredUnits(), c.Capacity("warehouse", w.Tick))
+	k := engine.DailyCosts(w, c)
+	fmt.Fprintf(&b, "Due at the coming midnight: %s cr (salaries %s, power %s, maintenance %s, storage %s).\n",
+		cr(k.Total), cr(k.Salaries), cr(k.Power), cr(k.Maintenance), cr(k.Storage))
 	b.WriteString("Buildings:\n")
 	for _, bl := range c.Buildings {
 		state := "ready"
@@ -448,6 +453,8 @@ func rules(archetype string) string {
 	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes as long again per level. At most %d constructions at once.\n", engine.MaxConcurrentConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay))
+	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
+		cr(engine.PowerCostPerKWDay), percent(engine.MaintenanceBPSPerDay), cr(engine.StorageCostPerUnitDay))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
 	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all chip sales by value, where HBM counts %d times, and up to %d for reputation.\n",

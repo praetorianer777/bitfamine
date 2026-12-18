@@ -220,11 +220,110 @@ func TestHiringNeedsOfficeSpaceAndMoney(t *testing.T) {
 
 func TestPayrollOncePerDay(t *testing.T) {
 	w, events := run(newTestWorld(t), tpd, nil)
-	if got := kinds(events, 1); !slices.Equal(got, []string{"payroll"}) {
+	if got := kinds(events, 1); !slices.Equal(got, []string{"payroll", "running_costs"}) {
 		t.Fatalf("events %v", got)
 	}
-	if got := w.Company(1).Capital; got != StartCapital-StartEngineers*SalaryPerDay {
+	upkeep := startMaintenance("fab_startup")
+	if got := w.Company(1).Capital; got != StartCapital-StartEngineers*SalaryPerDay-upkeep {
 		t.Fatalf("capital %d", got)
+	}
+}
+
+func startMaintenance(archetype string) int64 {
+	var value int64
+	for _, kind := range StartBuildings {
+		value += LevelCost(kind, 1, archetype)
+	}
+	return value * MaintenanceBPSPerDay / 10_000
+}
+
+func runningCosts(t *testing.T, events []Event, companyID int64) map[string]any {
+	t.Helper()
+	for _, e := range events {
+		if e.Kind == "running_costs" && e.CompanyID == companyID {
+			return e.Payload
+		}
+	}
+	t.Fatalf("no running costs for company %d", companyID)
+	return nil
+}
+
+func TestMaintenanceSkipsBuildingsUnderConstruction(t *testing.T) {
+	upkeep := func(kind string) int64 { return LevelCost(kind, 1, "fab_startup") * MaintenanceBPSPerDay / 10_000 }
+	w := readyCompany(newTestWorld(t), 1, "fab")
+	w, _ = run(w, int(tpd-w.Tick%tpd-1), nil)
+	fab := firstOfKind(t, w.Company(1), "fab").ID
+	w, events := Step(w, []Action{act(1, "build", Params{"kind": "test_lab"})})
+	if got, want := runningCosts(t, events, 1)["maintenance"], startMaintenance("fab_startup")+upkeep("fab"); got != want {
+		t.Fatalf("maintenance %v, want %d", got, want)
+	}
+
+	w, _ = run(w, int(tpd-1), nil)
+	_, events = Step(w, []Action{act(1, "upgrade", Params{"building_id": fab})})
+	if got, want := runningCosts(t, events, 1)["maintenance"], startMaintenance("fab_startup")+upkeep("test_lab"); got != want {
+		t.Fatalf("maintenance during the fab's upgrade %v, want %d", got, want)
+	}
+}
+
+func TestPowerIsBilledForWhatRunningProducersUse(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab")
+	w, _ = run(w, int(tpd-w.Tick%tpd), nil)
+	forecast := DailyCosts(w, w.Company(1))
+	if forecast.Power != Buildings["fab"].PowerKW*PowerCostPerKWDay {
+		t.Fatalf("forecast %+v", forecast)
+	}
+	w, _ = run(w, tpd/2, nil)
+	w.Company(1).Engineers = 0
+	if got := DailyCosts(w, w.Company(1)).Power; got != forecast.Power {
+		t.Fatalf("forecast before the fab notices %d", got)
+	}
+	var events []Event
+	w, events = run(w, tpd/2, nil)
+	if got := runningCosts(t, events, 1)["power"]; got != forecast.Power/2 {
+		t.Fatalf("power for half a day %v, want %d", got, forecast.Power/2)
+	}
+	if got := DailyCosts(w, w.Company(1)).Power; got != 0 || w.Company(1).PowerUsed != 0 {
+		t.Fatalf("forecast %d, used %d after midnight", got, w.Company(1).PowerUsed)
+	}
+	if got := w.Company(1).Stats.Power; got < forecast.Power/2 {
+		t.Fatalf("stats %d", got)
+	}
+}
+
+func TestStorageAboveCapacityCosts(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Add(Chip("commodity"), c.Capacity("warehouse", 0)+1_000)
+	w.Company(2).Add(Chip("commodity"), 1_000)
+	w, events := run(w, tpd, nil)
+	if got := runningCosts(t, events, 1)["storage"]; got != int64(1_000*StorageCostPerUnitDay) {
+		t.Fatalf("storage %v", got)
+	}
+	if got := runningCosts(t, events, 2)["storage"]; got != int64(0) {
+		t.Fatalf("storage within capacity %v", got)
+	}
+	k := runningCosts(t, events, 1)
+	if k["amount"] != k["power"].(int64)+k["maintenance"].(int64)+k["storage"].(int64) {
+		t.Fatalf("total %v", k)
+	}
+	if s := w.Company(1).Stats; s.Storage != 1_000*StorageCostPerUnitDay || s.Maintenance != startMaintenance("fab_startup") {
+		t.Fatalf("stats %+v", s)
+	}
+}
+
+func TestForecastMatchesTheBill(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab", "test_lab")
+	w.Company(1).Add(Wafer, 500)
+	w, _ = run(w, int(tpd-w.Tick%tpd), nil)
+	forecast := DailyCosts(w, w.Company(1))
+	before := w.Company(1).Capital
+	w, events := run(w, tpd, nil)
+	k := runningCosts(t, events, 1)
+	if k["power"] != forecast.Power || k["maintenance"] != forecast.Maintenance || forecast.Total != forecast.Salaries+forecast.Power+forecast.Maintenance {
+		t.Fatalf("bill %v, forecast %+v", k, forecast)
+	}
+	if got := before - w.Company(1).Capital; got != forecast.Total {
+		t.Fatalf("paid %d, forecast %d", got, forecast.Total)
 	}
 }
 
@@ -415,6 +514,9 @@ func TestNPCCorporations(t *testing.T) {
 	}
 	if got := c.Capital - before.Company(npcID).Capital; got != 200*Credit {
 		t.Errorf("capital changed by %d, want the income", got)
+	}
+	if k := DailyCosts(w, c); k.Total != 0 {
+		t.Errorf("an NPC pays running costs: %+v", k)
 	}
 	c.NPC.Daily[Wafer] = 99
 	if before.Company(npcID).NPC == c.NPC || before.Company(npcID).NPC.Daily[Wafer] != -10 {
