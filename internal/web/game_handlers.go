@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -18,15 +19,17 @@ import (
 )
 
 // actionFields lists the parameters each action takes. Anything else a client
-// sends is dropped; the engine validates the values when the tick runs.
+// sends is dropped; the engine validates the values.
 var actionFields = map[string][]string{
-	"build":        {"kind", "grade"},
-	"upgrade":      {"building_id"},
-	"hire":         {"count"},
-	"fire":         {"count"},
-	"configure":    {"building_id", "grade"},
-	"place_order":  {"item", "side", "price", "amount"},
-	"cancel_order": {"order_id"},
+	"build":               {"kind", "grade"},
+	"upgrade":             {"building_id"},
+	"cancel_construction": {"building_id"},
+	"cancel_queued":       {"queue_id"},
+	"hire":                {"count"},
+	"fire":                {"count"},
+	"configure":           {"building_id", "grade"},
+	"place_order":         {"item", "side", "price", "amount"},
+	"cancel_order":        {"order_id"},
 }
 
 const maxAdvanceTicks = 2_000
@@ -134,7 +137,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		return
 	}
 	ctx := r.Context()
-	state, err := game.LoadState(ctx, s.DB, round.ID, round.CurrentTick)
+	state, err := game.LiveState(ctx, s.DB, round, s.now())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -184,6 +187,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 	view.Round = roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
 		MaxPlayers: game.MaxPlayers, Players: players, CompanyID: companyID}
 	view.Now = s.now().Unix()
+	view.RoundTime = state.Time
 	view.NextTickAt = round.NextTickAt()
 	view.Queued = queued
 	view.Events = events
@@ -212,7 +216,7 @@ func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *a
 		writeError(w, http.StatusForbidden, "round_not_finished")
 		return
 	}
-	state, err := game.LoadState(r.Context(), s.DB, round.ID, round.CurrentTick)
+	state, err := game.State(r.Context(), s.DB, round)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -281,7 +285,7 @@ func (s *Server) submitAction(w http.ResponseWriter, r *http.Request, account *a
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "instant": engine.IsInstant(body.Kind)})
 }
 
 // cleanParams keeps the allowed fields, each a short string or a JSON number.
@@ -351,7 +355,7 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(), "personas": personas,
-		"llm_styles": rival.Styles(), "llm_on": s.Jobs != nil && s.Jobs.LLM != nil,
+		"llm_styles": rival.Styles(), "llm_on": s.Jobs != nil && s.Jobs.LLM != nil, "speeds": engine.Speeds,
 	})
 }
 
@@ -360,13 +364,15 @@ func (s *Server) adminCreateRound(w http.ResponseWriter, r *http.Request, _ *aut
 		Name        string `json:"name"`
 		TickMinutes int64  `json:"tick_minutes"`
 		Days        int64  `json:"days"`
+		Speed       int64  `json:"speed"`
 		Start       bool   `json:"start"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	id, err := game.CreateRound(r.Context(), s.DB, body.Name, body.TickMinutes, body.Days, "", s.now())
+	speed := cmp.Or(body.Speed, 1)
+	id, err := game.CreateRoundWithSpeed(r.Context(), s.DB, body.Name, body.TickMinutes, body.Days, speed, "", s.now())
 	if err == nil && body.Start {
 		err = game.StartRound(r.Context(), s.DB, id, s.now())
 	}

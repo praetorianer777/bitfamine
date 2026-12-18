@@ -47,6 +47,10 @@ export function useDescribe(buildings: Building[] = []) {
           : t("game.actions.build", { kind: building(p.kind) });
       case "upgrade":
         return t("game.actions.upgrade", { building: buildingName(p.building_id) });
+      case "cancel_construction":
+        return t("game.actions.cancel_construction", { building: buildingName(p.building_id) });
+      case "cancel_queued":
+        return t("game.actions.cancel_queued");
       case "hire":
       case "fire":
         return t(`game.actions.${kind}`, { count: Number(p.count) });
@@ -91,7 +95,29 @@ export function useDescribe(buildings: Building[] = []) {
           reason: reason(String(p.reason)),
         });
       case "build_done":
-        return t("game.events.build_done", { kind: building(p.kind) });
+        return t(p.queued ? "game.events.build_queued" : "game.events.build_done", {
+          kind: building(p.kind),
+        });
+      case "construction_started":
+        return t("game.events.construction_started", {
+          building: buildingName(p.building_id, p.kind),
+          level: num(p.level),
+        });
+      case "construction_waiting":
+      case "construction_dropped":
+        return t(`game.events.${e.kind}`, {
+          building: p.building_id ? buildingName(p.building_id, p.kind) : building(p.kind),
+          reason: reason(String(p.reason)),
+        });
+      case "cancel_construction_done":
+        return t("game.events.cancel_construction_done", {
+          building: buildingName(p.building_id, p.kind),
+          refund: money(p.refund),
+        });
+      case "cancel_queued_done":
+        return t("game.events.cancel_queued_done", {
+          building: p.building_id ? buildingName(p.building_id, p.kind) : building(p.kind),
+        });
       case "building_completed":
       case "building_idle":
       case "building_running":
@@ -101,10 +127,12 @@ export function useDescribe(buildings: Building[] = []) {
           reason: idle(p.reason),
         });
       case "upgrade_done":
-        return t("game.events.upgrade_done", {
-          building: buildingName(p.building_id),
-          level: num(p.level),
-        });
+        return p.queued
+          ? t("game.events.upgrade_queued", { building: buildingName(p.building_id) })
+          : t("game.events.upgrade_done", {
+              building: buildingName(p.building_id),
+              level: num(p.level),
+            });
       case "hire_done":
       case "fire_done":
         return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
@@ -205,6 +233,15 @@ export function parseCredits(text: string): number | null {
   if (!match) return null;
   const [, whole = "0", fraction = ""] = match;
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+/** Formats a countdown to the second: "1:02:05" or "12:05". */
+export function formatCountdown(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(s / 3600);
+  const rest = `${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
 }
 
 /** Formats a number of seconds as "2 h 05 min", "14 min" or "< 1 min". */

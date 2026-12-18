@@ -4,6 +4,12 @@
 // The world state is stored as one JSON snapshot per tick. Together with the
 // applied actions this makes every tick replayable from the tick-0 snapshot, which
 // is why companies can only be founded while a round is still open (at tick 0).
+//
+// Most of a player's actions are instant (engine.IsInstant): they apply when
+// given, at that second of round time, and are stored with that time and the
+// tick of the state they applied to. The round's current state is therefore
+// the snapshot of its current tick plus the instant actions stored for that
+// tick, applied in order; a tick and a replay apply them the same way.
 package game
 
 import (
@@ -56,6 +62,7 @@ type Round struct {
 	CurrentTick int64  `json:"current_tick"`
 	StartedAt   *int64 `json:"started_at"`
 	CreatedAt   int64  `json:"created_at"`
+	Speed       int64  `json:"speed"`
 }
 
 func (r *Round) TicksPerDay() int64 { return 24 * 60 / r.TickMinutes }
@@ -78,13 +85,24 @@ func (r *Round) NextTickAt() *int64 {
 	return &at
 }
 
+// Clock is the second of round time an instant action given at `now` takes
+// effect at in state w. It never goes back before the state's time nor past
+// the end of the running tick, which has not run yet.
+func (r *Round) Clock(now time.Time, w *engine.World) int64 {
+	at := w.Time
+	if r.StartedAt != nil {
+		at = max(at, now.Unix()-*r.StartedAt)
+	}
+	return min(at, (w.Tick+1)*w.TickSeconds())
+}
+
 const roundColumns = `id, name, seed, tick_minutes, total_ticks, status, current_tick,
-	started_at, created_at`
+	started_at, created_at, speed`
 
 func scanRound(row interface{ Scan(...any) error }) (*Round, error) {
 	var r Round
 	err := row.Scan(&r.ID, &r.Name, &r.Seed, &r.TickMinutes, &r.TotalTicks, &r.Status,
-		&r.CurrentTick, &r.StartedAt, &r.CreatedAt)
+		&r.CurrentTick, &r.StartedAt, &r.CreatedAt, &r.Speed)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +184,13 @@ func newSeed() string {
 	return hex.EncodeToString(b)
 }
 
+// CreateRound creates an open round at speed 1.
 func CreateRound(ctx context.Context, conn *sql.DB, name string, tickMinutes, days int64, seed string, now time.Time) (int64, error) {
+	return CreateRoundWithSpeed(ctx, conn, name, tickMinutes, days, 1, seed, now)
+}
+
+// CreateRoundWithSpeed creates an open round at one of engine.Speeds.
+func CreateRoundWithSpeed(ctx context.Context, conn *sql.DB, name string, tickMinutes, days, speed int64, seed string, now time.Time) (int64, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n < 1 || n > 60 {
 		return 0, refuse("invalid_round_name")
@@ -177,21 +201,26 @@ func CreateRound(ctx context.Context, conn *sql.DB, name string, tickMinutes, da
 	if days < 1 || days > 365 {
 		return 0, refuse("invalid_days")
 	}
+	if !slices.Contains(engine.Speeds, speed) {
+		return 0, refuse("invalid_speed")
+	}
 	if seed == "" {
 		seed = newSeed()
 	}
 	ticksPerDay := 24 * 60 / tickMinutes
 	var id int64
 	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO round (name, seed, tick_minutes, total_ticks, created_at)
-			VALUES (?, ?, ?, ?, ?)`, name, seed, tickMinutes, days*ticksPerDay, now.Unix())
+		res, err := tx.ExecContext(ctx, `INSERT INTO round (name, seed, tick_minutes, total_ticks, created_at, speed)
+			VALUES (?, ?, ?, ?, ?, ?)`, name, seed, tickMinutes, days*ticksPerDay, now.Unix(), speed)
 		if err != nil {
 			return err
 		}
 		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		return saveState(ctx, tx, id, engine.NewWorld(seed, ticksPerDay), now, false)
+		w := engine.NewWorld(seed, ticksPerDay)
+		w.Speed = speed
+		return saveState(ctx, tx, id, w, now, false)
 	})
 	return id, err
 }
@@ -584,8 +613,10 @@ func CountCompanies(ctx context.Context, q db.Querier, roundID int64) (int, erro
 	return int(n.Int64), err
 }
 
-// SubmitAction queues an action for the next tick. The engine validates its
-// parameters when the tick runs.
+// SubmitAction carries out an instant action now, or queues any other action
+// for the next tick, where the engine validates its parameters. An instant
+// action the engine refuses is not stored and returns the engine's reason as
+// the refusal code.
 func SubmitAction(ctx context.Context, conn *sql.DB, roundID, companyID int64, kind string, params engine.Params, now time.Time) (int64, error) {
 	if !engine.IsActionKind(kind) {
 		return 0, refuse("unknown_action")
@@ -599,6 +630,9 @@ func SubmitAction(ctx context.Context, conn *sql.DB, roundID, companyID int64, k
 	}
 	if len(data) > MaxParamsBytes {
 		return 0, refuse("params_too_large")
+	}
+	if engine.IsInstant(kind) {
+		return applyInstant(ctx, conn, roundID, companyID, kind, data, now)
 	}
 	var id int64
 	err = db.Tx(ctx, conn, func(tx *sql.Tx) error {
@@ -628,6 +662,155 @@ func SubmitAction(ctx context.Context, conn *sql.DB, roundID, companyID int64, k
 		return err
 	})
 	return id, err
+}
+
+// applyInstant first runs the ticks the clock owes, so the action lands in the
+// right tick. It applies the params as they will be read back from the
+// database, so a replay sees exactly what this call saw.
+func applyInstant(ctx context.Context, conn *sql.DB, roundID, companyID int64, kind string, data []byte, now time.Time) (int64, error) {
+	r, err := GetRound(ctx, conn, roundID)
+	if err != nil {
+		return 0, err
+	}
+	if r == nil || r.Status != "running" {
+		return 0, refuse("round_not_running")
+	}
+	for range MaxCatchUpTicks {
+		_, ran, err := RunTick(ctx, conn, roundID, now, r.DueTick(now))
+		if IsRefusal(err) || (err == nil && !ran) {
+			break
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	params, err := decodeParams(data)
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	err = db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		r, err := GetRound(ctx, tx, roundID)
+		if err != nil {
+			return err
+		}
+		if r == nil || r.Status != "running" {
+			return refuse("round_not_running")
+		}
+		state, err := State(ctx, tx, r)
+		if err != nil {
+			return err
+		}
+		at := r.Clock(now, state)
+		_, events, err := engine.Apply(state, engine.Action{CompanyID: companyID, Kind: kind, Params: params}, at)
+		var rejection *engine.Rejection
+		if errors.As(err, &rejection) {
+			return refuse(rejection.Reason)
+		}
+		if err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO game_action
+			(round_id, company_id, kind, params_json, submitted_at, applied_tick, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			roundID, companyID, kind, data, now.Unix(), state.Tick, at)
+		if err != nil {
+			return err
+		}
+		if id, err = res.LastInsertId(); err != nil {
+			return err
+		}
+		return saveEvents(ctx, tx, roundID, events)
+	})
+	return id, err
+}
+
+func saveEvents(ctx context.Context, tx *sql.Tx, roundID int64, events []engine.Event) error {
+	for _, e := range events {
+		payload, err := json.Marshal(e.Payload)
+		if err != nil {
+			return err
+		}
+		var company any
+		if e.CompanyID != 0 {
+			company = e.CompanyID
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO game_event
+			(round_id, tick, kind, company_id, payload_json, public) VALUES (?, ?, ?, ?, ?, ?)`,
+			roundID, e.Tick, e.Kind, company, payload, e.Public); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type timedAction struct {
+	engine.Action
+	at int64
+}
+
+// instantActions returns the instant actions applied to the state of each
+// tick from `from` on, in the order they were applied.
+func instantActions(ctx context.Context, q db.Querier, roundID, from int64) (map[int64][]timedAction, error) {
+	rows, err := q.QueryContext(ctx, `SELECT company_id, kind, params_json, applied_tick, at
+		FROM game_action WHERE round_id = ? AND at IS NOT NULL AND applied_tick >= ?
+		ORDER BY applied_tick, at, id`, roundID, from)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byTick := map[int64][]timedAction{}
+	for rows.Next() {
+		var a timedAction
+		var data []byte
+		var tick int64
+		if err := rows.Scan(&a.CompanyID, &a.Kind, &data, &tick, &a.at); err != nil {
+			return nil, err
+		}
+		if a.Params, err = decodeParams(data); err != nil {
+			return nil, err
+		}
+		byTick[tick] = append(byTick[tick], a)
+	}
+	return byTick, rows.Err()
+}
+
+// applyAll applies stored instant actions. Each was accepted when given, so a
+// refusal now means the stored game no longer replays.
+func applyAll(state *engine.World, actions []timedAction) (*engine.World, error) {
+	for _, a := range actions {
+		next, _, err := engine.Apply(state, a.Action, a.at)
+		if err != nil {
+			return nil, fmt.Errorf("instant %s of company %d at %d: %w", a.Kind, a.CompanyID, a.at, err)
+		}
+		state = next
+	}
+	return state, nil
+}
+
+// State returns the round's current state: the snapshot of its current tick
+// with the instant actions given since.
+func State(ctx context.Context, q db.Querier, r *Round) (*engine.World, error) {
+	state, err := LoadState(ctx, q, r.ID, r.CurrentTick)
+	if err != nil {
+		return nil, err
+	}
+	instants, err := instantActions(ctx, q, r.ID, r.CurrentTick)
+	if err != nil {
+		return nil, err
+	}
+	return applyAll(state, instants[r.CurrentTick])
+}
+
+// LiveState is State moved on to the round time of `now` while the round
+// runs, so constructions that finished since show as finished. It stores
+// nothing; the next action or tick applies the same completions.
+func LiveState(ctx context.Context, q db.Querier, r *Round, now time.Time) (*engine.World, error) {
+	state, err := State(ctx, q, r)
+	if err != nil || r.Status != "running" {
+		return state, err
+	}
+	state, _ = engine.AdvanceTo(state, r.Clock(now, state))
+	return state, nil
 }
 
 // WithdrawAction removes a queued action that has not run yet.
@@ -702,7 +885,7 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		if upTo >= 0 && r.CurrentTick >= upTo {
 			return nil
 		}
-		state, err := LoadState(ctx, tx, roundID, r.CurrentTick)
+		state, err := State(ctx, tx, r)
 		if err != nil {
 			return err
 		}
@@ -756,20 +939,8 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 				return err
 			}
 		}
-		for _, e := range events {
-			payload, err := json.Marshal(e.Payload)
-			if err != nil {
-				return err
-			}
-			var company any
-			if e.CompanyID != 0 {
-				company = e.CompanyID
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO game_event
-				(round_id, tick, kind, company_id, payload_json, public) VALUES (?, ?, ?, ?, ?, ?)`,
-				roundID, e.Tick, e.Kind, company, payload, e.Public); err != nil {
-				return err
-			}
+		if err := saveEvents(ctx, tx, roundID, events); err != nil {
+			return err
 		}
 		status := "running"
 		if next.Tick >= r.TotalTicks {
@@ -815,7 +986,8 @@ func RunDueTicks(ctx context.Context, conn *sql.DB, now time.Time, limit int) (i
 	return ran, nil
 }
 
-// Replay recomputes the current state from tick 0 and the applied actions.
+// Replay recomputes the current state from tick 0 and the applied actions:
+// before each tick the instant actions given in its time, then the tick.
 func Replay(ctx context.Context, conn *sql.DB, roundID int64) (*engine.World, error) {
 	r, err := GetRound(ctx, conn, roundID)
 	if err != nil {
@@ -828,8 +1000,12 @@ func Replay(ctx context.Context, conn *sql.DB, roundID int64) (*engine.World, er
 	if err != nil {
 		return nil, err
 	}
+	instants, err := instantActions(ctx, conn, roundID, 0)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := conn.QueryContext(ctx, `SELECT company_id, kind, params_json, applied_tick
-		FROM game_action WHERE round_id = ? AND applied_tick IS NOT NULL
+		FROM game_action WHERE round_id = ? AND applied_tick IS NOT NULL AND at IS NULL
 		ORDER BY applied_tick, id`, roundID)
 	if err != nil {
 		return nil, err
@@ -851,10 +1027,15 @@ func Replay(ctx context.Context, conn *sql.DB, roundID int64) (*engine.World, er
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for state.Tick < r.CurrentTick {
+	for {
+		if state, err = applyAll(state, instants[state.Tick]); err != nil {
+			return nil, err
+		}
+		if state.Tick >= r.CurrentTick {
+			return state, nil
+		}
 		state, _ = engine.Step(state, byTick[state.Tick+1])
 	}
-	return state, nil
 }
 
 type StoredEvent struct {

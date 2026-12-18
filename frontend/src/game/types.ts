@@ -13,30 +13,48 @@ export type RoundSummary = {
   players: number;
   max_players: number;
   company_id: number;
+  speed: number;
 };
 
 export type Building = {
   id: number;
   kind: string;
   level: number;
+  /** Seconds of round time, like RoundView.round_time. */
   ready_at: number;
+  started_at?: number;
+  constructing?: boolean;
   progress: number;
   setting?: string;
   idle_reason?: string;
   ready: boolean;
-  ticks_left: number;
+  seconds_left: number;
   producer: boolean;
   upgrade_cost: number | null;
   allowed_grades: string[];
   output_per_day: number;
   chips_per_day: number;
-  build_ticks: number;
+  build_seconds: number;
+  /** What cancelling the running construction pays back. */
+  refund: number | null;
+};
+
+export type QueuedConstruction = {
+  id: number;
+  kind: string;
+  building_id?: number;
+  grade?: string;
+  waiting?: string;
+  level: number;
+  cost: number;
+  build_seconds: number;
 };
 
 export type BuildOption = {
   kind: string;
   cost: number;
-  build_hours: number;
+  build_minutes: number;
+  build_seconds: number;
   power_kw: number;
   engineers: number;
   output_per_day: number;
@@ -133,6 +151,7 @@ export type Contract = {
 export type RoundView = {
   round: RoundSummary;
   now: number;
+  round_time: number;
   next_tick_at: number | null;
   day: number;
   company: CompanyRef & {
@@ -150,6 +169,7 @@ export type RoundView = {
     storage: number;
   };
   buildings: Building[];
+  build_queue: QueuedConstruction[];
   build_options: BuildOption[];
   market: MarketRow[];
   orders: Order[];
@@ -179,6 +199,9 @@ export type RoundView = {
   } | null;
   rules: {
     hire_cost: number;
+    max_queue: number;
+    refund_percent: number;
+    speed: number;
     salary_per_day: number;
     max_constructions: number;
     max_building_level: number;

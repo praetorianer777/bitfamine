@@ -1,7 +1,6 @@
 package bot
 
 import (
-	"math"
 	"slices"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
@@ -49,7 +48,7 @@ func (t *turn) levels(kind string) int64 {
 
 func (t *turn) underway(kind string) bool {
 	for _, b := range t.planned {
-		if b.Kind == kind && !b.Operational(t.w.Tick) {
+		if b.Kind == kind && !b.Operational() {
 			return true
 		}
 	}
@@ -59,7 +58,7 @@ func (t *turn) underway(kind string) bool {
 func (t *turn) constructing() int {
 	n := 0
 	for _, b := range t.planned {
-		if !b.Operational(t.w.Tick) {
+		if !b.Operational() {
 			n++
 		}
 	}
@@ -93,12 +92,12 @@ func (t *turn) build(kind, grade string) bool {
 	t.do("build", p)
 	t.capital -= cost
 	t.planned = append(t.planned,
-		engine.Building{Kind: kind, Level: 1, ReadyAt: math.MaxInt64, Setting: grade})
+		engine.Building{Kind: kind, Level: 1, Constructing: true, Setting: grade})
 	return true
 }
 
 func (t *turn) hire(count int64) bool {
-	room := t.c.Capacity("office", t.w.Tick) - t.engineers()
+	room := t.c.Capacity("office") - t.engineers()
 	if room < count {
 		if !t.underway("office") {
 			t.build("office", "")
@@ -215,7 +214,7 @@ func (t *turn) buy(item string, want int64) {
 		return
 	}
 	amount := min(want-have,
-		t.c.FreeStorage(t.w.Tick)-t.incoming(),
+		t.c.FreeStorage()-t.incoming(),
 		(t.capital-t.reserve())/price)
 	if amount > 0 {
 		t.place(item, "buy", price, amount)

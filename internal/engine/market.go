@@ -85,7 +85,7 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 				incoming += o.Amount
 			}
 		}
-		if amount+incoming > c.FreeStorage(w.Tick) {
+		if amount+incoming > c.FreeStorage() {
 			return nil, reject("no_storage")
 		}
 		if err := pay(c, price*amount); err != nil {

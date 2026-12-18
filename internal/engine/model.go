@@ -10,18 +10,25 @@ import (
 	"slices"
 )
 
+// Building times are seconds of round time (see World.Time). While a building
+// is constructing, Level is the level being built.
 type Building struct {
-	ID       int64  `json:"id"`
-	Kind     string `json:"kind"`
-	Level    int64  `json:"level"`
-	ReadyAt  int64  `json:"ready_at"`
-	Progress int64  `json:"progress"`
+	ID    int64  `json:"id"`
+	Kind  string `json:"kind"`
+	Level int64  `json:"level"`
+	// ReadyAt is when the current construction finishes or finished.
+	ReadyAt   int64 `json:"ready_at"`
+	StartedAt int64 `json:"started_at,omitempty"`
+	// Constructing is set until the completion at ReadyAt has been applied.
+	Constructing bool `json:"constructing,omitempty"`
+	// Progress counts unit-seconds of output toward the next whole unit.
+	Progress int64 `json:"progress"`
 	// Setting is the grade a test lab produces; empty means commodity.
 	Setting    string `json:"setting,omitempty"`
 	IdleReason string `json:"idle_reason,omitempty"`
 }
 
-func (b *Building) Operational(tick int64) bool { return tick >= b.ReadyAt }
+func (b *Building) Operational() bool { return !b.Constructing }
 
 type Company struct {
 	ID         int64            `json:"id"`
@@ -45,6 +52,8 @@ type Company struct {
 	// the last midnight; it is billed and reset then.
 	PowerUsed int64 `json:"power_used,omitempty"`
 	Stats     Stats `json:"stats"`
+	// Queue holds the constructions that start when a slot frees, in order.
+	Queue []QueuedConstruction `json:"queue,omitempty"`
 }
 
 // NPCEconomy ties an NPC corporation to the world outside the game: the money
@@ -112,11 +121,11 @@ func (c *Company) StoredUnits() int64 {
 	return sum
 }
 
-func (c *Company) FreeStorage(tick int64) int64 {
+func (c *Company) FreeStorage() int64 {
 	if c.IsNPC {
 		return NPCStorage
 	}
-	return max(0, c.Capacity("warehouse", tick)-c.StoredUnits())
+	return max(0, c.Capacity("warehouse")-c.StoredUnits())
 }
 
 func (c *Company) Building(id int64) *Building {
@@ -128,12 +137,12 @@ func (c *Company) Building(id int64) *Building {
 	return nil
 }
 
-func (c *Company) Capacity(kind string, tick int64) int64 {
+func (c *Company) Capacity(kind string) int64 {
 	spec := Buildings[kind]
 	var sum int64
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
-		if b.Kind == kind && b.Operational(tick) {
+		if b.Kind == kind && b.Operational() {
 			sum += spec.Capacity * b.Level
 		}
 	}
@@ -189,15 +198,24 @@ type Action struct {
 }
 
 type World struct {
-	RoundSeed   string     `json:"round_seed"`
-	TicksPerDay int64      `json:"ticks_per_day"`
-	Tick        int64      `json:"tick"`
-	NextID      int64      `json:"next_id"`
-	Companies   []Company  `json:"companies"`
-	Market      Market     `json:"market"`
-	Offers      []Offer    `json:"offers,omitempty"`
-	Contracts   []Contract `json:"contracts,omitempty"`
+	RoundSeed   string `json:"round_seed"`
+	TicksPerDay int64  `json:"ticks_per_day"`
+	Tick        int64  `json:"tick"`
+	// Time is the second of round time the state stands at: Tick times
+	// TickSeconds after a tick, later once instant actions were applied.
+	Time int64 `json:"time"`
+	// Speed is the round speed, see Speeds; 0 counts as 1.
+	Speed     int64      `json:"speed,omitempty"`
+	NextID    int64      `json:"next_id"`
+	Companies []Company  `json:"companies"`
+	Market    Market     `json:"market"`
+	Offers    []Offer    `json:"offers,omitempty"`
+	Contracts []Contract `json:"contracts,omitempty"`
 }
+
+func (w *World) TickSeconds() int64 { return DaySeconds / w.TicksPerDay }
+
+func (w *World) SpeedFactor() int64 { return max(1, w.Speed) }
 
 func (w *World) NewID() int64 {
 	id := w.NextID
@@ -228,6 +246,7 @@ func (w *World) Clone() *World {
 		c := &clone.Companies[i]
 		c.Inventory = cloneMap(c.Inventory)
 		c.Buildings = slices.Clone(c.Buildings)
+		c.Queue = slices.Clone(c.Queue)
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)

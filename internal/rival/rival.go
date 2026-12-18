@@ -94,7 +94,7 @@ func prepare(ctx context.Context, conn *sql.DB, job jobs.Job) (*Turn, error) {
 	if err != nil || r == nil || r.Status != "running" {
 		return nil, err
 	}
-	w, err := game.LoadState(ctx, conn, r.ID, r.CurrentTick)
+	w, err := game.State(ctx, conn, r)
 	if err != nil {
 		return nil, err
 	}
@@ -151,13 +151,13 @@ func priceRange(lo, hi int64) map[string]any {
 }
 
 func (t *Turn) freeOffice() int64 {
-	return max(0, t.Company.Capacity("office", t.World.Tick)-t.Company.Engineers)
+	return max(0, t.Company.Capacity("office")-t.Company.Engineers)
 }
 
 func (t *Turn) constructing() int {
 	n := 0
 	for _, b := range t.Company.Buildings {
-		if !b.Operational(t.World.Tick) {
+		if !b.Operational() {
 			n++
 		}
 	}
@@ -199,7 +199,7 @@ func (t *Turn) options() []any {
 		}
 		var upgradable []int64
 		for _, b := range c.Buildings {
-			if b.Operational(w.Tick) && b.Level < engine.MaxBuildingLevel &&
+			if b.Operational() && b.Level < engine.MaxBuildingLevel &&
 				engine.LevelCost(b.Kind, b.Level+1, c.Archetype) <= c.Capital {
 				upgradable = append(upgradable, b.ID)
 			}
@@ -232,7 +232,7 @@ func (t *Turn) options() []any {
 			}, "item", "amount", "price"))
 		}
 		lo, hi := priceBounds(w, item, "buy")
-		if n := min(c.FreeStorage(w.Tick), c.Capital/max(lo, 1)); n > 0 {
+		if n := min(c.FreeStorage(), c.Capital/max(lo, 1)); n > 0 {
 			shapes = append(shapes, shape("buy", map[string]any{
 				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, n), "price": priceRange(lo, hi),
 			}, "item", "amount", "price"))
@@ -351,17 +351,17 @@ func (t *Turn) Facts() string {
 		w.Tick/tpd+1, t.TotalTicks/tpd, minute/60, minute%60, 24/game.NPCTurnsPerDay)
 
 	fmt.Fprintf(&b, "\nYour company %s (%s). Capital %s cr. Engineers %d (office room for %d).\n",
-		c.Name, c.Archetype, cr(c.Capital), c.Engineers, c.Capacity("office", w.Tick))
+		c.Name, c.Archetype, cr(c.Capital), c.Engineers, c.Capacity("office"))
 	var power, staff int64
 	for _, bl := range c.Buildings {
-		if (bl.Kind == "fab" || bl.Kind == "test_lab") && bl.Operational(w.Tick) {
+		if (bl.Kind == "fab" || bl.Kind == "test_lab") && bl.Operational() {
 			spec := engine.Buildings[bl.Kind]
 			power += spec.PowerKW * bl.Level
 			staff += spec.Engineers * bl.Level
 		}
 	}
 	fmt.Fprintf(&b, "Running fabs and labs need %d kW of %d kW grid capacity and %d engineers. Storage %d of %d units used.\n",
-		power, c.Capacity("grid", w.Tick), staff, c.StoredUnits(), c.Capacity("warehouse", w.Tick))
+		power, c.Capacity("grid"), staff, c.StoredUnits(), c.Capacity("warehouse"))
 	k := engine.DailyCosts(w, c)
 	fmt.Fprintf(&b, "Due at the coming midnight: %s cr (salaries %s, power %s, maintenance %s, storage %s).\n",
 		cr(k.Total), cr(k.Salaries), cr(k.Power), cr(k.Maintenance), cr(k.Storage))
@@ -369,8 +369,8 @@ func (t *Turn) Facts() string {
 	for _, bl := range c.Buildings {
 		state := "ready"
 		switch {
-		case !bl.Operational(w.Tick):
-			state = fmt.Sprintf("under construction, ready in %d hours", (bl.ReadyAt-w.Tick)*24/tpd+1)
+		case !bl.Operational():
+			state = fmt.Sprintf("under construction, ready in %s", duration(bl.ReadyAt-w.Time))
 		case bl.IdleReason != "":
 			state = "idle: " + bl.IdleReason
 		case bl.Kind == "fab" || bl.Kind == "test_lab":
@@ -424,12 +424,22 @@ func (t *Turn) Facts() string {
 	return b.String()
 }
 
-func rules(archetype string) string {
+// duration writes seconds as whole minutes or hours and minutes, rounded up.
+func duration(seconds int64) string {
+	minutes := (max(0, seconds) + 59) / 60
+	if minutes < 60 {
+		return fmt.Sprintf("%d minutes", minutes)
+	}
+	return fmt.Sprintf("%d h %02d min", minutes/60, minutes%60)
+}
+
+func rules(archetype string, speed int64) string {
 	var b strings.Builder
 	b.WriteString("Rules:\n")
 	for _, kind := range engine.BuildingKinds {
 		s := engine.Buildings[kind]
-		fmt.Fprintf(&b, "- %s: costs %s cr, builds in %d hours", kind, cr(engine.LevelCost(kind, 1, archetype)), s.BuildHours)
+		fmt.Fprintf(&b, "- %s: costs %s cr, builds in %s", kind, cr(engine.LevelCost(kind, 1, archetype)),
+			duration(engine.LevelBuildSeconds(kind, 1, speed)))
 		switch kind {
 		case "office":
 			fmt.Fprintf(&b, ", room for %d engineers per level", s.Capacity)
@@ -450,7 +460,8 @@ func rules(archetype string) string {
 	}
 	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d.\n",
 		strings.Join(chips, " or "), engine.MinTestLabLevel["hbm"])
-	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes as long again per level. At most %d constructions at once.\n", engine.MaxConcurrentConstructions)
+	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes %d.%d times as long. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
+		engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay))
 	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
@@ -467,7 +478,7 @@ func (t *Turn) Request() llm.Request {
 	system := fmt.Sprintf("You run %s, a company in Bit Famine, a game about a memory chip shortage. "+
 		"Other companies, run by people and bots, compete with you. Win by scoring the most points at the end. %s "+
 		"Each turn, choose up to %d actions from the allowed ones, or none if waiting is best, and explain your plan in one or two sentences.\n\n%s",
-		t.Company.Name, styleHint(t.Company.Persona), MaxActions, rules(t.Company.Archetype))
+		t.Company.Name, styleHint(t.Company.Persona), MaxActions, rules(t.Company.Archetype, t.World.SpeedFactor()))
 	return llm.Request{
 		Messages: []llm.Message{
 			{Role: "system", Content: system},

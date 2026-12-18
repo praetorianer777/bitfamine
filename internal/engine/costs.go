@@ -10,11 +10,11 @@ type Costs struct {
 }
 
 // PowerDraw is the kW the company's running producers draw now.
-func (c *Company) PowerDraw(tick int64) int64 {
+func (c *Company) PowerDraw() int64 {
 	var sum int64
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
-		if isProducer(b.Kind) && b.Operational(tick) && b.IdleReason == "" {
+		if isProducer(b.Kind) && b.Operational() && b.IdleReason == "" {
 			sum += Buildings[b.Kind].PowerKW * b.Level
 		}
 	}
@@ -33,17 +33,17 @@ func DailyCosts(w *World, c *Company) Costs {
 func costs(w *World, c *Company, ticksLeft int64) Costs {
 	k := Costs{Salaries: c.Engineers * SalaryPerDay}
 	if !c.IsNPC {
-		used := c.PowerUsed + c.PowerDraw(w.Tick)*ticksLeft
+		used := c.PowerUsed + c.PowerDraw()*ticksLeft
 		k.Power = used * PowerCostPerKWDay / w.TicksPerDay
 		var value int64
 		for i := range c.Buildings {
 			b := &c.Buildings[i]
-			if b.Operational(w.Tick) {
+			if b.Operational() {
 				value += LevelCost(b.Kind, b.Level, c.Archetype)
 			}
 		}
 		k.Maintenance = value * MaintenanceBPSPerDay / 10_000
-		over := max(0, c.StoredUnits()-c.Capacity("warehouse", w.Tick))
+		over := max(0, c.StoredUnits()-c.Capacity("warehouse"))
 		k.Storage = over * StorageCostPerUnitDay
 	}
 	k.Total = k.Salaries + k.Power + k.Maintenance + k.Storage

@@ -238,7 +238,7 @@ func TestShortfallsCostPenaltiesAndBreakTheContract(t *testing.T) {
 
 func TestFullStorageOfTheBuyerCostsTheSellerNothing(t *testing.T) {
 	w, k := signed(t, nil)
-	w.Company(2).Inventory[Wafer] = w.Company(2).Capacity("warehouse", w.Tick) - 5
+	w.Company(2).Inventory[Wafer] = w.Company(2).Capacity("warehouse") - 5
 	w, _ = toMidnight(t, w)
 	k = w.Contract(k.ID)
 	if k.Delivered != 5 || k.Penalties != 0 || k.Shortfalls != 0 {

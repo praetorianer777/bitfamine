@@ -75,7 +75,7 @@ func Demand(w *World, item string) int64 {
 
 func demandMilli(w *World, item string) int64 {
 	s := w.Market.Segments[item]
-	scaled := s.Demand * playerCompanies(w) / ReferenceCompanies
+	scaled := s.Demand * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
 	return scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
 }
 
@@ -85,7 +85,7 @@ func OutsideSupply(w *World, item string) int64 {
 }
 
 func outsideMilli(w *World, item string) int64 {
-	return w.Market.Segments[item].Outside * playerCompanies(w) / ReferenceCompanies
+	return w.Market.Segments[item].Outside * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
 }
 
 // FairPrice is the price the world's quote moves toward: the base price scaled by

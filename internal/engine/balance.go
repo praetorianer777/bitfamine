@@ -36,8 +36,20 @@ const (
 	HireCost                   = 300 * Credit
 	SalaryPerDay               = 50 * Credit
 	MaxConcurrentConstructions = 2
+	MaxQueuedConstructions     = 5
 	MaxBuildingLevel           = 5
+	// BuildTimeGrowthPercent is how much longer each level takes than the one
+	// before.
+	BuildTimeGrowthPercent = 180
+	// CancelRefundPercent is what cancelling a running construction pays back.
+	CancelRefundPercent = 75
 )
+
+// Speeds are the round speeds an admin can pick. A round's speed divides
+// construction times and multiplies production and world demand.
+var Speeds = []int64{1, 2, 5, 10}
+
+const DaySeconds = 24 * 60 * 60
 
 const (
 	// PowerCostPerKWDay is charged for the power running producers draw,
@@ -54,8 +66,9 @@ const (
 var StartBuildings = []string{"office", "warehouse", "grid"}
 
 type BuildingSpec struct {
-	Cost         int64 `json:"cost"`
-	BuildHours   int64 `json:"build_hours"`
+	Cost int64 `json:"cost"`
+	// BuildMinutes is the construction time of level 1 at speed 1.
+	BuildMinutes int64 `json:"build_minutes"`
 	PowerKW      int64 `json:"power_kw"`
 	Engineers    int64 `json:"engineers"`
 	OutputPerDay int64 `json:"output_per_day"`
@@ -66,12 +79,12 @@ type BuildingSpec struct {
 var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab"}
 
 var Buildings = map[string]BuildingSpec{
-	"office":    {Cost: 2_000 * Credit, BuildHours: 12, Capacity: 10},
-	"warehouse": {Cost: 1_500 * Credit, BuildHours: 8, Capacity: 10_000},
-	"grid":      {Cost: 2_000 * Credit, BuildHours: 12, Capacity: 2_000},
-	"fab": {Cost: 6_000 * Credit, BuildHours: 24, PowerKW: 1_000, Engineers: 2,
+	"office":    {Cost: 2_000 * Credit, BuildMinutes: 10, Capacity: 10},
+	"warehouse": {Cost: 1_500 * Credit, BuildMinutes: 10, Capacity: 10_000},
+	"grid":      {Cost: 2_000 * Credit, BuildMinutes: 15, Capacity: 2_000},
+	"fab": {Cost: 6_000 * Credit, BuildMinutes: 60, PowerKW: 1_000, Engineers: 2,
 		OutputPerDay: 100},
-	"test_lab": {Cost: 3_000 * Credit, BuildHours: 12, PowerKW: 500, Engineers: 1,
+	"test_lab": {Cost: 3_000 * Credit, BuildMinutes: 30, PowerKW: 500, Engineers: 1,
 		OutputPerDay: 60},
 }
 
@@ -94,9 +107,14 @@ func LevelCost(kind string, level int64, archetype string) int64 {
 	return cost
 }
 
-func LevelBuildTicks(kind string, level, ticksPerDay int64) int64 {
-	hours := Buildings[kind].BuildHours * level
-	return max(1, hours*ticksPerDay/24)
+// LevelBuildSeconds is how long bringing a building of `kind` up to `level`
+// takes in a round of the given speed.
+func LevelBuildSeconds(kind string, level, speed int64) int64 {
+	seconds := Buildings[kind].BuildMinutes * 60
+	for range level - 1 {
+		seconds = seconds * BuildTimeGrowthPercent / 100
+	}
+	return max(1, seconds/max(1, speed))
 }
 
 func ChipsPerWaferFor(grade, archetype string) int64 {

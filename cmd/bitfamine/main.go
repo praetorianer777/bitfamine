@@ -126,7 +126,7 @@ func cmdInvite(ctx context.Context, settings config.Settings, args []string) err
 }
 
 var roundUsage = `usage:
-  bitfamine round create NAME [-tick-minutes 15] [-days 35]
+  bitfamine round create NAME [-tick-minutes 15] [-days 35] [-speed 1]
   bitfamine round list
   bitfamine round start|pause|resume|finish|delete ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
@@ -162,13 +162,14 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 		flags := flag.NewFlagSet("round create", flag.ExitOnError)
 		tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
 		days := flags.Int64("days", 35, "length of the round in game days")
+		speed := flags.Int64("speed", 1, "round speed, one of 1, 2, 5, 10: divides construction times, multiplies production and demand")
 		if len(args) == 0 {
 			fmt.Fprint(os.Stderr, roundUsage)
 			os.Exit(2)
 		}
 		name := args[0]
 		flags.Parse(args[1:])
-		id, err := game.CreateRound(ctx, conn, name, *tickMinutes, *days, "", now)
+		id, err := game.CreateRoundWithSpeed(ctx, conn, name, *tickMinutes, *days, *speed, "", now)
 		if err != nil {
 			return err
 		}

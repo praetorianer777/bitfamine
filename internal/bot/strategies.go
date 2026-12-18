@@ -40,7 +40,7 @@ func (t *turn) bestGrade(level int64) string {
 // the current one, so labs do not flap between two grades of similar value.
 func (t *turn) tune() {
 	for _, b := range t.c.Buildings {
-		if b.Kind != "test_lab" || !b.Operational(t.w.Tick) {
+		if b.Kind != "test_lab" || !b.Operational() {
 			continue
 		}
 		current := cmp.Or(b.Setting, "commodity")
@@ -87,9 +87,24 @@ func foundry(t *turn) {
 	}
 }
 
+// glut tells whether the chips on hand or in open sell orders exceed half a
+// day of the labs' output: the market takes no more, so more labs would only
+// cost salaries.
+func (t *turn) glut(labUse int64) bool {
+	var unsold, daily int64
+	for _, grade := range engine.Grades {
+		unsold += t.c.Amount(engine.Chip(grade))
+		for _, o := range t.orders(engine.Chip(grade), "sell") {
+			unsold += o.Amount
+		}
+		daily = max(daily, labUse*engine.ChipsPerWaferFor(grade, t.c.Archetype))
+	}
+	return unsold*2 > daily
+}
+
 // assembler buys wafers for a day of work, tests them into chips and adds labs
 // while the chips from a wafer, less the lab's upkeep, fetch 10% more than the
-// wafer costs.
+// wafer costs and the chips still sell.
 func assembler(t *turn) {
 	t.keepStorage()
 	t.tune()
@@ -97,7 +112,7 @@ func assembler(t *turn) {
 	t.buy(engine.Wafer, labUse)
 	t.sellChips(labUse)
 	grade := t.bestGrade(1)
-	if (t.chipValue(grade)-t.upkeep("test_lab"))*10 > engine.WorldAsk(t.w, engine.Wafer)*11 {
+	if !t.glut(labUse) && (t.chipValue(grade)-t.upkeep("test_lab"))*10 > engine.WorldAsk(t.w, engine.Wafer)*11 {
 		t.grow("test_lab", grade)
 	}
 }
@@ -128,7 +143,7 @@ func trader(t *turn) {
 		held[item] += t.c.Amount(item)
 		wealth += held[item] * engine.WorldBid(t.w, item)
 	}
-	space := t.c.Capacity("warehouse", t.w.Tick) / n
+	space := t.c.Capacity("warehouse") / n
 
 	for _, item := range engine.Items {
 		bid := engine.WorldBid(t.w, item) + 1
@@ -164,7 +179,7 @@ func (t *turn) quote(item, side string, price, amount int64) {
 		}
 	}
 	if side == "buy" {
-		amount = min(amount, t.c.FreeStorage(t.w.Tick)-t.incoming(), t.capital/price)
+		amount = min(amount, t.c.FreeStorage()-t.incoming(), t.capital/price)
 	}
 	if amount > 0 {
 		t.place(item, side, price, amount)

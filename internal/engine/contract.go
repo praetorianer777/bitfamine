@@ -350,7 +350,7 @@ func deliverContracts(w *World, events *[]Event) {
 		// Only the seller's stock counts against the seller: units that do not
 		// fit into the buyer's storage are not delivered, but cost no penalty.
 		available := min(t.UnitsPerDay, seller.Amount(t.Item))
-		units := min(available, buyer.FreeStorage(w.Tick))
+		units := min(available, buyer.FreeStorage())
 		if units > 0 {
 			seller.Add(t.Item, -units)
 			buyer.Add(t.Item, units)
