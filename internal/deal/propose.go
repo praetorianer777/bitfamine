@@ -83,6 +83,9 @@ func (p Proposal) Draft(me int64) engine.Terms {
 		t.Seller, t.Buyer = me, p.Partner.ID
 		t.PrepayBPS = max(l.MinPrepayBPS, 1_000)
 		t.PenaltyPerUnit = l.MaxPenaltyPerUnit / 2
+		if !p.Partner.IsNPC {
+			t.UnitsPerDay = max(1, min(t.UnitsPerDay, p.Partner.Capital/4/max(1, t.Price*t.Days)))
+		}
 	} else {
 		t.Seller, t.Buyer = p.Partner.ID, me
 		if stock := p.Partner.Amount(l.Item); stock > 0 {
@@ -109,9 +112,9 @@ func (p Proposal) Describe() string {
 			p.Partner.Reputation, cr(l.Price), l.MaxUnitsPerDay, l.MaxDays, cr(l.MaxPenaltyPerUnit), l.MinPrepayBPS/100)
 	}
 	return fmt.Sprintf("offer %q (buy %s from %s, reputation %d, holds %d): at most %s cr per unit, at most %d a day, at most %d days, "+
-		"penalty at least %s cr, prepayment at most %d %%", p.Key(), itemNames[l.Item], p.Partner.Name,
+		"penalty at least %s cr, prepayment at most %d %%%s", p.Key(), itemNames[l.Item], p.Partner.Name,
 		p.Partner.Reputation, p.Partner.Amount(l.Item), cr(l.Price), l.MaxUnitsPerDay, l.MaxDays,
-		cr(l.MinPenaltyPerUnit), l.MaxPrepayBPS/100)
+		cr(l.MinPenaltyPerUnit), l.MaxPrepayBPS/100, budget(l))
 }
 
 // Shape is the schema of an offer under this proposal. extra adds properties
@@ -183,4 +186,11 @@ func Find(ps []Proposal, key string) (Proposal, bool) {
 var itemKeys = map[string]string{
 	engine.Wafer: "wafer", engine.Chip("commodity"): "commodity", engine.Chip("server"): "server",
 	engine.Chip("hbm"): "hbm",
+}
+
+func budget(l Limits) string {
+	if l.MaxValue <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(", all deliveries together at most %s cr", cr(l.MaxValue))
 }
