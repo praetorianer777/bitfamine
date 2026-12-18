@@ -53,7 +53,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	clearMarket(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
-		payroll(w, &events)
+		payDay(w, &events)
 		dailyMarket(w)
 	}
 	return w, events
@@ -296,6 +296,9 @@ func produce(w *World, c *Company, events *[]Event) {
 			} else {
 				reason = runTestLab(w, c, b)
 			}
+			if reason == "" {
+				c.PowerUsed += needPower
+			}
 		}
 		if reason != b.IdleReason {
 			b.IdleReason = reason
@@ -372,17 +375,4 @@ func runTestLab(w *World, c *Company, b *Building) string {
 		count(&c.Stats.Produced, Chip(grade), wafers*perWafer)
 	}
 	return reason
-}
-
-func payroll(w *World, events *[]Event) {
-	for i := range w.Companies {
-		c := &w.Companies[i]
-		amount := c.Engineers * SalaryPerDay
-		c.Capital -= amount
-		c.Stats.Salaries += amount
-		emit(events, w, "payroll", c.ID, map[string]any{"amount": amount})
-		if c.Capital < 0 {
-			emit(events, w, "overdrawn", c.ID, map[string]any{"capital": c.Capital})
-		}
-	}
 }

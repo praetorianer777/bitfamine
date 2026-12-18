@@ -123,7 +123,7 @@ Installed modules wear out: 2 % fail per day and need replacing. This makes the 
 | Storage | free up to the warehouse capacity; above it 0.05 cr per unit a day | midnight |
 | Interest | see §8 | midnight |
 
-A fab at level 1 thus costs about 45 credits a day without engineers, and a full data center hall about 640. Daily costs are listed in the day report and on the dashboard.
+A running fab at level 1 thus costs about 230 credits a day without engineers (200 for power, 30 for maintenance), and a full data center hall about 640. Daily costs are listed in the day report and on the dashboard.
 
 ## 7. Contracts
 

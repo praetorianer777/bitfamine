@@ -124,6 +124,13 @@ export type RoundView = {
     tested_capacity: number;
     chips: Record<string, number>;
   };
+  costs: {
+    salaries: number;
+    power: number;
+    maintenance: number;
+    storage: number;
+    total: number;
+  };
   since: {
     from_tick: number;
     capital: number;

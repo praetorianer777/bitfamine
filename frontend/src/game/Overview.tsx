@@ -230,6 +230,12 @@ export function Hints({
 
   if (view.company.capital < 0) {
     hints.push({ key: "overdrawn", tone: "bad", text: t("dashboard.hintOverdrawn") });
+  } else if (view.costs.total > view.company.capital) {
+    hints.push({
+      key: "costs",
+      tone: "bad",
+      text: t("dashboard.hintCosts", { total: credits(view.costs.total) }),
+    });
   }
   const has = (kind: string) => view.buildings.some((b) => b.kind === kind);
   if (!has("fab") && !has("test_lab")) {

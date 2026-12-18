@@ -39,6 +39,18 @@ const (
 	MaxBuildingLevel           = 5
 )
 
+const (
+	// PowerCostPerKWDay is charged for the power running producers draw,
+	// averaged over the day; grid capacity itself is free.
+	PowerCostPerKWDay = 20
+	// MaintenanceBPSPerDay is charged on the level cost of every finished
+	// building, idle or not.
+	MaintenanceBPSPerDay = 50
+	// StorageCostPerUnitDay is charged per unit stored above the warehouse
+	// capacity.
+	StorageCostPerUnitDay = 5
+)
+
 var StartBuildings = []string{"office", "warehouse", "grid"}
 
 type BuildingSpec struct {

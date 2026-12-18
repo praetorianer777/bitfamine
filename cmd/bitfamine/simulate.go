@@ -84,11 +84,13 @@ func printStandings(w *engine.World, day int64) {
 	credits := func(cents int64) string { return fmt.Sprintf("%.0f", float64(cents)/engine.Credit) }
 	fmt.Printf("day %d\n", day)
 	out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(out, "rank\tcompany\tscore\tvalue\tcapital\tbuildings\tengineers\ttitles\t")
+	fmt.Fprintln(out, "rank\tcompany\tscore\tvalue\tcapital\tsalaries\tupkeep\tbuildings\tengineers\ttitles\t")
 	for _, s := range score.Compute(w).Standings {
 		c := w.Company(s.CompanyID)
-		fmt.Fprintf(out, "%d\t%s\t%d\t%s\t%s\t%d\t%d\t%s\t\n", s.Rank, c.Name, s.Score,
-			credits(s.Value), credits(c.Capital), len(c.Buildings), c.Engineers, strings.Join(s.Titles, " "))
+		upkeep := c.Stats.Power + c.Stats.Maintenance + c.Stats.Storage
+		fmt.Fprintf(out, "%d\t%s\t%d\t%s\t%s\t%s\t%s\t%d\t%d\t%s\t\n", s.Rank, c.Name, s.Score,
+			credits(s.Value), credits(c.Capital), credits(c.Stats.Salaries), credits(upkeep),
+			len(c.Buildings), c.Engineers, strings.Join(s.Titles, " "))
 	}
 	out.Flush()
 	var prices []string

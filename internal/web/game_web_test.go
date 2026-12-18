@@ -330,6 +330,11 @@ func TestSinceLastVisit(t *testing.T) {
 	if production["wafers"] != 100.0 || production["wafer_capacity"] != 100.0 {
 		t.Fatalf("production %v", production)
 	}
+	costs := view["costs"].(map[string]any)
+	if costs["power"].(float64) <= 0 || costs["maintenance"].(float64) <= 0 ||
+		costs["total"] != costs["salaries"].(float64)+costs["power"].(float64)+costs["maintenance"].(float64)+costs["storage"].(float64) {
+		t.Fatalf("costs %v", costs)
+	}
 
 	path := fmt.Sprintf("/api/rounds/%d/seen", round)
 	if status, _ := c.do("POST", path, map[string]any{"tick": 1_000_000}); status != 200 {
