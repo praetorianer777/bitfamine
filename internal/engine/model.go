@@ -33,6 +33,9 @@ type Company struct {
 	Inventory  map[string]int64 `json:"inventory"`
 	Buildings  []Building       `json:"buildings"`
 	IsNPC      bool             `json:"is_npc"`
+	// Strategy names the bot that plays the company; empty for people. The
+	// engine ignores it, see package bot.
+	Strategy string `json:"strategy,omitempty"`
 }
 
 func (c *Company) Amount(item string) int64 { return c.Inventory[item] }

@@ -233,3 +233,34 @@ func TestRoundAdminNeedsAdmin(t *testing.T) {
 		t.Fatalf("start answered %d", status)
 	}
 }
+
+func TestAdminAddsBots(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	path := fmt.Sprintf("/api/admin/rounds/%d/bots", round)
+	if status, body := c.do("POST", path, map[string]any{"strategy": "trader"}); status != 201 {
+		t.Fatalf("add bot: %d %v", status, body)
+	}
+	if status, body := c.do("POST", path, map[string]any{"strategy": "chess"}); status != 400 || body["error"] != "invalid_strategy" {
+		t.Fatalf("unknown strategy: %d %v", status, body)
+	}
+	_, list := c.do("GET", "/api/admin/rounds", nil)
+	if rounds := list["rounds"].([]any); rounds[0].(map[string]any)["players"] != 1.0 {
+		t.Fatalf("players %v", rounds[0])
+	}
+	if strategies := list["strategies"].([]any); len(strategies) == 0 {
+		t.Fatal("no strategies listed")
+	}
+
+	c.join(round, "Root Silicon", "fab_startup")
+	companies := c.view(round)["companies"].([]any)
+	if len(companies) != 2 || companies[0].(map[string]any)["bot"] != true || companies[1].(map[string]any)["bot"] != false {
+		t.Fatalf("companies %v", companies)
+	}
+
+	c.login("alice", false)
+	if status, _ := c.do("POST", path, map[string]any{"strategy": "trader"}); status != 403 {
+		t.Fatalf("non-admin added a bot: %d", status)
+	}
+}

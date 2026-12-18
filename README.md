@@ -26,6 +26,15 @@ bitfamine round list
 bitfamine round start 1          # the clock starts; ticks run in the background
 bitfamine round pause 1          # and: resume 1
 bitfamine round advance 1 -count 10   # run ticks ahead of the clock, for testing
+bitfamine round add-bot 1 -strategy trader   # while the round is open
+```
+
+Bots play with fixed strategies (`integrated`, `foundry`, `assembler`, `trader`) and
+queue their actions like players. To play a whole round with bots only, without a
+database:
+
+```sh
+bitfamine simulate -days 35 -bots integrated,foundry,assembler,trader
 ```
 
 ## Development

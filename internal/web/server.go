@@ -59,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/rounds", s.admin(s.adminListRounds))
 	mux.HandleFunc("POST /api/admin/rounds", s.admin(s.adminCreateRound))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/{op}", s.admin(s.adminRoundOperation))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/bots", s.admin(s.adminAddBot))
 	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
 	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

@@ -130,6 +130,7 @@ export const en = {
     logTime: "Day {day}, {time}",
     rivalsTitle: "Rivals",
     rivalsEmpty: "You are alone. For now.",
+    bot: "Bot",
     you: "you",
   },
   adminRounds: {
@@ -147,6 +148,16 @@ export const en = {
       "Runs ticks immediately, ahead of the clock (for testing). The clock continues from the new tick.",
     empty: "No rounds yet.",
     tick: "tick {tick} of {total}",
+    addBot: "Add bot",
+    botStrategy: "Bot strategy",
+    botName: "Company name (optional)",
+    botHint: "Bots play with fixed strategies, so a round can be tested without people.",
+    strategies: {
+      integrated: "Integrated: fabs and test labs",
+      foundry: "Foundry: sells wafers",
+      assembler: "Assembler: buys wafers, sells chips",
+      trader: "Trader: makes a market",
+    },
   },
   game: {
     status: {
@@ -271,6 +282,7 @@ export const en = {
     note_too_long: "The note is too long (at most 100 characters).",
     invalid_company_name: "Company names are 3–40 characters long.",
     invalid_archetype: "Unknown archetype.",
+    invalid_strategy: "Unknown bot strategy.",
     round_not_open: "This round is not open (any more).",
     already_joined: "You already play in this round.",
     round_full: "This round is full.",

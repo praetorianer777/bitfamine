@@ -239,7 +239,9 @@ function Rivals({ view }: { view: RoundView }) {
         <ul className="space-y-1 text-sm">
           {rivals.map((c) => (
             <li key={c.id} className="flex justify-between gap-2">
-              <span className="font-medium">{c.name}</span>
+              <span className="font-medium">
+                {c.name} {c.bot && <Badge>{t("dashboard.bot")}</Badge>}
+              </span>
               <span className="text-muted">{d.archetype(c.archetype)}</span>
             </li>
           ))}

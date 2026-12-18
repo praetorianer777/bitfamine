@@ -70,6 +70,7 @@ type companyRef struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
 	Archetype string `json:"archetype"`
+	Bot       bool   `json:"bot"`
 }
 
 type rules struct {
@@ -157,7 +158,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	for _, other := range w.Companies {
 		view.Companies = append(view.Companies,
-			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype})
+			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype,
+				Bot: other.Strategy != ""})
 	}
 
 	fee := int64(engine.TradeFeeBPS)

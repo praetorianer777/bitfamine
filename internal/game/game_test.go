@@ -394,3 +394,58 @@ func TestAdvanceRoundRebasesTheClock(t *testing.T) {
 		t.Fatalf("clock ran %d one tick later", ran)
 	}
 }
+
+func TestBotsPlayThroughTheActionQueue(t *testing.T) {
+	conn, _ := open(t)
+	id := newRound(t, conn)
+	if _, err := game.AddBot(ctx, conn, id, "", "chess", t0); code(err) != "invalid_strategy" {
+		t.Fatalf("unknown strategy: %v", err)
+	}
+	human, err := game.JoinRound(ctx, conn, id, account(t, conn, "alice"), "Alice Chips", "broker", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundry, err := game.AddBot(ctx, conn, id, "", "foundry", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AddBot(ctx, conn, id, "Alice chips", "trader", t0); code(err) != "company_name_taken" {
+		t.Fatalf("duplicate name: %v", err)
+	}
+	if n, err := game.CountCompanies(ctx, conn, id); err != nil || n != 2 {
+		t.Fatalf("companies %d, %v", n, err)
+	}
+	if err := game.StartRound(ctx, conn, id, t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AddBot(ctx, conn, id, "", "trader", t0); code(err) != "round_not_open" {
+		t.Fatalf("bot after start: %v", err)
+	}
+	dueTicks(t, conn, at(200), 1_000)
+
+	state, err := game.LoadState(ctx, conn, id, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot := state.Company(foundry)
+	if bot.Name != "foundry bot 2" || bot.Strategy != "foundry" {
+		t.Fatalf("bot company %q plays %q", bot.Name, bot.Strategy)
+	}
+	if len(bot.Buildings) <= len(engine.StartBuildings) || len(state.Company(human).Buildings) != len(engine.StartBuildings) {
+		t.Fatalf("buildings: bot %d, human %d", len(bot.Buildings), len(state.Company(human).Buildings))
+	}
+	var stored int
+	if err := conn.QueryRow("SELECT COUNT(*) FROM game_action WHERE company_id = ? AND applied_tick IS NOT NULL",
+		foundry).Scan(&stored); err != nil || stored == 0 {
+		t.Fatalf("stored bot actions %d, %v", stored, err)
+	}
+	replayed, err := game.Replay(ctx, conn, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := json.Marshal(replayed)
+	b, _ := json.Marshal(state)
+	if string(a) != string(b) {
+		t.Fatal("the replay differs from the stored state")
+	}
+}

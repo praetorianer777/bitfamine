@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
+	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 )
@@ -41,7 +42,7 @@ type roundSummary struct {
 func (s *Server) summarize(r *http.Request, rounds []game.Round, accountID int64) ([]roundSummary, error) {
 	out := make([]roundSummary, 0, len(rounds))
 	for _, round := range rounds {
-		players, err := game.CountPlayers(r.Context(), s.DB, round.ID)
+		players, err := game.CountCompanies(r.Context(), s.DB, round.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -241,7 +242,9 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rounds": summaries, "now": s.now().Unix()})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(),
+	})
 }
 
 func (s *Server) adminCreateRound(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
@@ -260,6 +263,28 @@ func (s *Server) adminCreateRound(w http.ResponseWriter, r *http.Request, _ *aut
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+func (s *Server) adminAddBot(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body struct {
+		Name     string `json:"name"`
+		Strategy string `json:"strategy"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	companyID, err := game.AddBot(r.Context(), s.DB, id, body.Name, body.Strategy, s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": companyID})
 }
 
 func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
