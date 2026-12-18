@@ -115,11 +115,18 @@ func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
 	return capital, goods
 }
 
+// Compute ranks the companies of people and bots. NPC corporations are part
+// of the world, not competitors: they get no rank and no titles (see #42).
 func Compute(w *engine.World) Result {
-	standings := make([]Standing, len(w.Companies))
-	var bestValue, hbmSold int64
+	var companies []*engine.Company
 	for i := range w.Companies {
-		c := &w.Companies[i]
+		if !w.Companies[i].IsNPC {
+			companies = append(companies, &w.Companies[i])
+		}
+	}
+	standings := make([]Standing, len(companies))
+	var bestValue, hbmSold int64
+	for i, c := range companies {
 		capital, goods := assets(w, c)
 		s := Standing{
 			CompanyID: c.ID, Name: c.Name, Archetype: c.Archetype, Bot: c.Strategy != "",
@@ -133,7 +140,7 @@ func Compute(w *engine.World) Result {
 	}
 	for i := range standings {
 		s := &standings[i]
-		c := &w.Companies[i]
+		c := companies[i]
 		if s.Value > 0 {
 			s.ValuePoints = ValuePoints * s.Value / bestValue
 		}
@@ -148,15 +155,15 @@ func Compute(w *engine.World) Result {
 	var awards []Award
 	for _, t := range titles {
 		award := Award{Title: t.name}
-		for i := range w.Companies {
-			figure := t.figure(w.Companies[i].Stats)
+		for _, c := range companies {
+			figure := t.figure(c.Stats)
 			if figure <= 0 || figure < award.Figure {
 				continue
 			}
 			if figure > award.Figure {
 				award.Figure, award.CompanyIDs = figure, nil
 			}
-			award.CompanyIDs = append(award.CompanyIDs, w.Companies[i].ID)
+			award.CompanyIDs = append(award.CompanyIDs, c.ID)
 		}
 		if len(award.CompanyIDs) != 1 {
 			continue

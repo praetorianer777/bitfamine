@@ -23,6 +23,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
 )
 
 const (
@@ -259,13 +260,17 @@ func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetyp
 	if err != nil {
 		return 0, err
 	}
-	if len(w.Companies) >= MaxPlayers {
-		return 0, refuse("round_full")
-	}
+	players := 0
 	for _, c := range w.Companies {
 		if strings.EqualFold(c.Name, name) {
 			return 0, refuse("company_name_taken")
 		}
+		if !c.IsNPC {
+			players++
+		}
+	}
+	if players >= MaxPlayers {
+		return 0, refuse("round_full")
 	}
 	company, err := engine.FoundCompany(w, name, archetype, false)
 	if err != nil {
@@ -273,6 +278,144 @@ func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetyp
 	}
 	company.Strategy = strategy
 	return company.ID, saveState(ctx, tx, roundID, w, now, true)
+}
+
+// NPC describes an NPC corporation to add to a round.
+type NPC struct {
+	Name      string
+	Persona   string
+	Capital   int64
+	Inventory map[string]int64
+	Economy   engine.NPCEconomy
+}
+
+// AddNPC adds an NPC corporation to an open round and returns its id. NPCs do
+// not take a player's place.
+func AddNPC(ctx context.Context, conn *sql.DB, roundID int64, npc NPC, now time.Time) (int64, error) {
+	var companyID int64
+	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		r, err := GetRound(ctx, tx, roundID)
+		if err != nil {
+			return err
+		}
+		if r == nil || r.Status != "open" {
+			return refuse("round_not_open")
+		}
+		w, err := LoadState(ctx, tx, roundID, 0)
+		if err != nil {
+			return err
+		}
+		for _, c := range w.Companies {
+			if c.Persona == npc.Persona && c.IsNPC {
+				return refuse("npc_already_added")
+			}
+			if strings.EqualFold(c.Name, npc.Name) {
+				return refuse("company_name_taken")
+			}
+		}
+		company := engine.FoundNPC(w, npc.Name, npc.Capital, npc.Inventory, npc.Economy)
+		company.Persona = npc.Persona
+		companyID = company.ID
+		return saveState(ctx, tx, roundID, w, now, true)
+	})
+	return companyID, err
+}
+
+// NPCTurnsPerDay is how often each NPC corporation decides per game day.
+const NPCTurnsPerDay = 6
+
+// NPCTurnDue reports whether the NPC decides after the given tick. Turns are
+// staggered by company id, so the NPCs do not all ask the LLM at once.
+func NPCTurnDue(ticksPerDay, tick, companyID int64) bool {
+	every := max(1, ticksPerDay/NPCTurnsPerDay)
+	return (tick+companyID*every/4)%every == 0
+}
+
+// NPCTurnJob is the job kind of an NPC corporation's turn; package npc
+// handles it.
+const NPCTurnJob = "npc_turn"
+
+func enqueueNPCTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
+	every := max(1, w.TicksPerDay/NPCTurnsPerDay)
+	for _, c := range w.Companies {
+		if !c.IsNPC || !NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
+			continue
+		}
+		payload, err := json.Marshal(map[string]int64{"tick": w.Tick})
+		if err != nil {
+			return err
+		}
+		// Past half a turn the world has moved on; the default policy decides.
+		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{
+			RoundID: roundID, Kind: NPCTurnJob, SubjectID: c.ID, Priority: jobs.High,
+			Payload: payload, DeadlineTick: w.Tick + max(1, every/2),
+		}, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// QueueNPCActions queues an NPC corporation's actions for the next tick and
+// links them to the job that chose them. It does nothing once the round has
+// stopped running.
+func QueueNPCActions(ctx context.Context, conn *sql.DB, roundID, companyID, jobID int64, actions []engine.Action, now time.Time) error {
+	return db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		r, err := GetRound(ctx, tx, roundID)
+		if err != nil || r == nil || r.Status != "running" {
+			return err
+		}
+		var job any
+		if jobID != 0 {
+			job = jobID
+		}
+		for _, a := range actions {
+			params, err := json.Marshal(a.Params)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO game_action
+				(round_id, company_id, kind, params_json, submitted_at, job_id) VALUES (?, ?, ?, ?, ?, ?)`,
+				roundID, companyID, a.Kind, params, now.Unix(), job); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// LastEventTick returns the tick of the company's latest event of that kind,
+// or -1 if there is none.
+func LastEventTick(ctx context.Context, q db.Querier, roundID, companyID int64, kind string) (int64, error) {
+	var tick sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT max(tick) FROM game_event
+		WHERE round_id = ? AND company_id = ? AND kind = ?`, roundID, companyID, kind).Scan(&tick)
+	if err != nil || !tick.Valid {
+		return -1, err
+	}
+	return tick.Int64, nil
+}
+
+// PublicEvents returns the round's latest public events of the given kind,
+// newest first.
+func PublicEvents(ctx context.Context, q db.Querier, roundID int64, kind string, limit int) ([]StoredEvent, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, tick, kind, company_id, payload_json, public FROM game_event
+		WHERE round_id = ? AND public = 1 AND kind = ? ORDER BY tick DESC, id DESC LIMIT ?`, roundID, kind, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := []StoredEvent{}
+	for rows.Next() {
+		var e StoredEvent
+		var payload []byte
+		if err := rows.Scan(&e.ID, &e.Tick, &e.Kind, &e.CompanyID, &payload, &e.Public); err != nil {
+			return nil, err
+		}
+		e.Payload = payload
+		events = append(events, e)
+	}
+	return events, rows.Err()
 }
 
 func StartRound(ctx context.Context, conn *sql.DB, roundID int64, now time.Time) error {
@@ -326,10 +469,12 @@ func CompanyForAccount(ctx context.Context, q db.Querier, roundID, accountID int
 	return id, err
 }
 
-// CountCompanies counts the companies in the round, people's and bots'.
+// CountCompanies counts the companies in the round, people's and bots'; NPC
+// corporations do not take a place.
 func CountCompanies(ctx context.Context, q db.Querier, roundID int64) (int, error) {
 	var n sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT json_array_length(state_json, '$.companies')
+	err := q.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM json_each(state_json, '$.companies')
+			WHERE NOT json_extract(value, '$.is_npc'))
 		FROM world_state WHERE round_id = ? ORDER BY tick DESC LIMIT 1`, roundID).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
@@ -527,6 +672,8 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		status := "running"
 		if next.Tick >= r.TotalTicks {
 			status = "finished"
+		} else if err := enqueueNPCTurns(ctx, tx, roundID, next, now); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE round SET current_tick = ?, status = ? WHERE id = ?",
 			next.Tick, status, roundID); err != nil {
@@ -648,6 +795,13 @@ func EventsFor(ctx context.Context, q db.Querier, roundID, companyID int64, incl
 // and then moves started_at so the regular clock continues from the new tick
 // instead of idling until wall-clock time catches up.
 func AdvanceRound(ctx context.Context, conn *sql.DB, roundID int64, count int, now time.Time) (int64, error) {
+	return AdvanceRoundWith(ctx, conn, roundID, count, now, nil)
+}
+
+// AdvanceRoundWith is AdvanceRound, calling between after every tick: with
+// the job queue's Drain, NPCs decide every turn even when ticks run faster
+// than the LLM answers.
+func AdvanceRoundWith(ctx context.Context, conn *sql.DB, roundID int64, count int, now time.Time, between func(context.Context) error) (int64, error) {
 	var current int64
 	for range count {
 		tick, ran, err := RunTick(ctx, conn, roundID, now, -1)
@@ -661,6 +815,11 @@ func AdvanceRound(ctx context.Context, conn *sql.DB, roundID int64, count int, n
 			break
 		}
 		current = tick
+		if between != nil {
+			if err := between(ctx); err != nil {
+				return current, err
+			}
+		}
 	}
 	r, err := GetRound(ctx, conn, roundID)
 	if err != nil || r == nil {

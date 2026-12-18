@@ -137,6 +137,11 @@ export const de: Messages = {
     logEmpty: "Bisher ist nichts passiert.",
     logTime: "T{day} {time}",
     rivalsTitle: "Konkurrenz",
+    npc: "KI-Konzern",
+    newsTitle: "Branchenticker",
+    newsEmpty: "Noch keine Wortmeldungen der Konzerne.",
+    newsWire: "Agenturmeldung",
+    newsQuote: "„{text}“",
     rivalsEmpty: "Du bist allein. Noch.",
     bot: "Bot",
     you: "du",
@@ -218,6 +223,13 @@ export const de: Messages = {
     empty: "Noch keine Runden.",
     tick: "Tick {tick} von {total}",
     addBot: "Bot hinzufügen",
+    addNPC: "KI-Konzern hinzufügen",
+    npcPersona: "KI-Konzern",
+    npcHint:
+      "KI-Konzerne kaufen und verkaufen an der Börse und melden sich öffentlich zu Wort. Ist ein LLM angebunden, entscheidet es für sie, sonst feste Regeln. Sie belegen keinen Spielerplatz.",
+    waitNPCs: "KI-Konzerne abwarten",
+    waitNPCsHint:
+      "Wartet nach jedem Tick, bis die KI-Konzerne entschieden haben. Mit LLM dauert das pro Zug etwa eine Sekunde, also besser in kleinen Schritten vorspulen.",
     botStrategy: "Bot-Strategie",
     botName: "Firmenname (optional)",
     botHint:
@@ -241,6 +253,7 @@ export const de: Messages = {
       module_assembler: "Modulbauer",
       broker: "Broker",
       data_center: "Rechenzentrum",
+      corporation: "Konzern",
     },
     buildingInfo: {
       office: "Platz für {capacity} Engineers.",
@@ -392,6 +405,8 @@ export const de: Messages = {
     invalid_company_name: "Firmennamen haben 3–40 Zeichen.",
     invalid_archetype: "Unbekannter Archetyp.",
     invalid_strategy: "Unbekannte Bot-Strategie.",
+    invalid_persona: "Unbekannter KI-Konzern.",
+    npc_already_added: "Dieser KI-Konzern ist schon in der Runde.",
     round_not_open: "Diese Runde ist nicht (mehr) offen.",
     round_not_finished: "Das Ergebnis gibt es, sobald die Runde beendet ist.",
     already_joined: "Du spielst in dieser Runde schon mit.",

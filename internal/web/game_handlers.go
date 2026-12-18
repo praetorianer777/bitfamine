@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
@@ -145,6 +147,11 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
+	news, err := game.PublicEvents(ctx, s.DB, round.ID, "statement", 12)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	view := buildView(state, companyID)
 	seen, err := game.LastSeen(ctx, s.DB, round.ID, account.ID)
 	if err != nil {
@@ -166,12 +173,19 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 			view.Since = buildSince(then, state, companyID, counts)
 		}
 	}
+	players := 0
+	for _, c := range state.Companies {
+		if !c.IsNPC {
+			players++
+		}
+	}
 	view.Round = roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
-		MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: companyID}
+		MaxPlayers: game.MaxPlayers, Players: players, CompanyID: companyID}
 	view.Now = s.now().Unix()
 	view.NextTickAt = round.NextTickAt()
 	view.Queued = queued
 	view.Events = events
+	view.News = news
 	writeJSON(w, http.StatusOK, view)
 }
 
@@ -325,8 +339,16 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 		s.fail(w, r, err)
 		return
 	}
+	type persona struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	}
+	personas := []persona{}
+	for _, p := range npc.Personas() {
+		personas = append(personas, persona{p.Key, p.Name})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(),
+		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(), "personas": personas,
 	})
 }
 
@@ -370,6 +392,27 @@ func (s *Server) adminAddBot(w http.ResponseWriter, r *http.Request, _ *auth.Acc
 	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": companyID})
 }
 
+func (s *Server) adminAddNPC(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body struct {
+		Persona string `json:"persona"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	companyID, err := npc.Add(r.Context(), s.DB, id, body.Persona, s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": companyID})
+}
+
 func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
 	id, ok := pathID(r, "id")
 	if !ok {
@@ -388,12 +431,19 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 	case "advance":
 		var body struct {
 			Count int `json:"count"`
+			// WaitNPCs lets every NPC turn finish before the next tick, so NPCs
+			// keep deciding with the LLM while ticks run ahead of the clock.
+			WaitNPCs bool `json:"wait_npcs"`
 		}
 		if readJSON(r, &body) != nil || body.Count < 1 || body.Count > maxAdvanceTicks {
 			writeError(w, http.StatusBadRequest, "invalid_count")
 			return
 		}
-		_, err = game.AdvanceRound(ctx, s.DB, id, body.Count, now)
+		var between func(context.Context) error
+		if body.WaitNPCs && s.Jobs != nil {
+			between = s.Jobs.Drain
+		}
+		_, err = game.AdvanceRoundWith(ctx, s.DB, id, body.Count, now, between)
 	default:
 		writeError(w, http.StatusNotFound, "not_found")
 		return

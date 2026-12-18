@@ -18,6 +18,9 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db/dbtest"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
 
@@ -40,7 +43,8 @@ func newClient(t *testing.T) *client {
 			"index.html":      {Data: []byte("<!doctype html><div id=root></div>")},
 			"assets/app-1.js": {Data: []byte("console.log(1)")},
 		},
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Jobs: &jobs.Queue{DB: conn, Handlers: map[string]jobs.Handler{game.NPCTurnJob: npc.Handler()}},
 	}
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)

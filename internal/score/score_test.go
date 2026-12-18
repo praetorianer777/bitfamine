@@ -96,3 +96,18 @@ func TestNegativeValueScoresNothing(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+func TestNPCsAreNotRanked(t *testing.T) {
+	w := world(t, "fab_startup")
+	npc := engine.FoundNPC(w, "Omnivore Compute", 1_000_000*engine.Credit, nil, engine.NPCEconomy{})
+	npc.Stats.Trades = 99
+	r := Compute(w)
+	if len(r.Standings) != 1 || r.Standings[0].CompanyID != 1 || r.Standings[0].ValuePoints != ValuePoints {
+		t.Errorf("standings %+v", r.Standings)
+	}
+	for _, a := range r.Awards {
+		if a.CompanyIDs[0] == npc.ID {
+			t.Errorf("the NPC won %s", a.Title)
+		}
+	}
+}

@@ -3,6 +3,8 @@ package engine
 import (
 	"errors"
 	"slices"
+	"strings"
+	"unicode/utf8"
 )
 
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
@@ -15,6 +17,7 @@ var actions = map[string]handler{
 	"configure":    configure,
 	"place_order":  placeOrder,
 	"cancel_order": cancelOrder,
+	"announce":     announce,
 }
 
 // ActionKinds lists every action a company can queue.
@@ -49,6 +52,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	}
 	clearMarket(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
+		npcDay(w)
 		payroll(w, &events)
 		dailyMarket(w)
 	}
@@ -96,7 +100,45 @@ func applyAction(w *World, action Action, events *[]Event) {
 	if err != nil {
 		panic(err)
 	}
+	if action.Kind == "announce" {
+		*events = append(*events, Event{Tick: w.Tick, Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
+		return
+	}
 	emit(events, w, action.Kind+"_done", c.ID, payload)
+}
+
+// announce publishes a statement by an NPC corporation. wire marks a
+// statement written from a template because the LLM was not available.
+func announce(_ *World, c *Company, p Params) (map[string]any, error) {
+	if !c.IsNPC {
+		return nil, reject("npc_only")
+	}
+	text, _ := p["text"].(string)
+	text = strings.TrimSpace(text)
+	if text == "" || utf8.RuneCountInString(text) > MaxStatement {
+		return nil, reject("invalid_text")
+	}
+	wire, _ := p["wire"].(bool)
+	return map[string]any{"name": c.Name, "text": text, "wire": wire}, nil
+}
+
+func npcDay(w *World) {
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.NPC == nil {
+			continue
+		}
+		c.Capital += c.NPC.Income
+		for _, item := range Items {
+			change := c.NPC.Daily[item]
+			if change < 0 {
+				change = -min(-change, c.Amount(item))
+			}
+			if change != 0 {
+				c.Add(item, change)
+			}
+		}
+	}
 }
 
 func checkConstructionSlot(w *World, c *Company) error {

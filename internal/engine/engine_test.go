@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -366,5 +367,57 @@ func TestStatsCountProductionInvestmentAndSalaries(t *testing.T) {
 	}
 	if s.Produced[Wafer] != w.Company(1).Amount(Wafer) || s.Produced[Wafer] == 0 {
 		t.Fatalf("produced %v, stock %d", s.Produced, w.Company(1).Amount(Wafer))
+	}
+}
+
+func TestNPCCorporations(t *testing.T) {
+	w := NewWorld("seed", 4)
+	player, _ := FoundCompany(w, "Player", "fab_startup", false)
+	playerID := player.ID
+	npc := FoundNPC(w, "Omnivore Compute", 1000*Credit, map[string]int64{Chip("hbm"): 50, Wafer: 5},
+		NPCEconomy{Income: 200 * Credit, Daily: map[string]int64{Chip("hbm"): -30, Wafer: -10, Chip("server"): 7}})
+	npcID := npc.ID
+	if npc.Archetype != NPCArchetype || npc.Engineers != 0 || len(npc.Buildings) != 0 {
+		t.Fatalf("npc %+v", npc)
+	}
+
+	w, events := Step(w, []Action{
+		{CompanyID: npcID, Kind: "announce", Params: Params{"text": "  We need more HBM.  ", "wire": true}},
+		{CompanyID: playerID, Kind: "announce", Params: Params{"text": "Hello"}},
+		{CompanyID: npcID, Kind: "announce", Params: Params{"text": strings.Repeat("x", MaxStatement+1)}},
+		{CompanyID: npcID, Kind: "place_order", Params: Params{"item": Chip("hbm"), "side": "buy", "price": 1, "amount": 100_000}},
+	})
+	var statement *Event
+	var rejections []string
+	for i, e := range events {
+		switch e.Kind {
+		case "statement":
+			statement = &events[i]
+		case "action_rejected":
+			rejections = append(rejections, e.Payload["reason"].(string))
+		}
+	}
+	if statement == nil || !statement.Public || statement.Payload["text"] != "We need more HBM." ||
+		statement.Payload["name"] != "Omnivore Compute" || statement.Payload["wire"] != true {
+		t.Errorf("statement %+v", statement)
+	}
+	if !slices.Equal(rejections, []string{"npc_only", "invalid_text"}) {
+		t.Errorf("rejections %v; an NPC buy needs no warehouse", rejections)
+	}
+
+	before := w.Clone()
+	for w.Tick%w.TicksPerDay != 0 {
+		w, _ = Step(w, nil)
+	}
+	c := w.Company(npcID)
+	if c.Amount(Chip("hbm")) != 20 || c.Amount(Wafer) != 0 || c.Amount(Chip("server")) != 7 {
+		t.Errorf("inventory after a day %v", c.Inventory)
+	}
+	if got := c.Capital - before.Company(npcID).Capital; got != 200*Credit {
+		t.Errorf("capital changed by %d, want the income", got)
+	}
+	c.NPC.Daily[Wafer] = 99
+	if before.Company(npcID).NPC == c.NPC || before.Company(npcID).NPC.Daily[Wafer] != -10 {
+		t.Error("Clone shares the NPC economy")
 	}
 }

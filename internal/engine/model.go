@@ -36,7 +36,22 @@ type Company struct {
 	// Strategy names the bot that plays the company; empty for people. The
 	// engine ignores it, see package bot.
 	Strategy string `json:"strategy,omitempty"`
-	Stats    Stats  `json:"stats"`
+	// Persona names the character that plays an NPC corporation, see package
+	// npc. The engine ignores it.
+	Persona string `json:"persona,omitempty"`
+	// NPC is set for NPC corporations only.
+	NPC   *NPCEconomy `json:"npc,omitempty"`
+	Stats Stats       `json:"stats"`
+}
+
+// NPCEconomy ties an NPC corporation to the world outside the game: the money
+// it earns there and the goods it uses up or makes there every day. It is
+// what turns an NPC into lasting demand or supply instead of a stockpile.
+type NPCEconomy struct {
+	Income int64 `json:"income"`
+	// Daily changes the stock per item at the end of each day: negative uses
+	// goods up (as far as there are any), positive makes them.
+	Daily map[string]int64 `json:"daily"`
 }
 
 // Stats are running totals over the round, kept for scoring and titles.
@@ -86,6 +101,9 @@ func (c *Company) StoredUnits() int64 {
 }
 
 func (c *Company) FreeStorage(tick int64) int64 {
+	if c.IsNPC {
+		return NPCStorage
+	}
 	return max(0, c.Capacity("warehouse", tick)-c.StoredUnits())
 }
 
@@ -196,6 +214,11 @@ func (w *World) Clone() *World {
 		c.Buildings = slices.Clone(c.Buildings)
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
+		if c.NPC != nil {
+			economy := *c.NPC
+			economy.Daily = cloneMap(economy.Daily)
+			c.NPC = &economy
+		}
 	}
 	clone.Market = Market{
 		Prices:       cloneMap(w.Market.Prices),
@@ -244,4 +267,25 @@ func FoundCompany(w *World, name, archetype string, isNPC bool) (*Company, error
 	}
 	w.Companies = append(w.Companies, company)
 	return &w.Companies[len(w.Companies)-1], nil
+}
+
+// FoundNPC adds an NPC corporation. It owns no buildings and has no staff:
+// it only trades, and its economy supplies or consumes goods.
+func FoundNPC(w *World, name string, capital int64, inventory map[string]int64, economy NPCEconomy) *Company {
+	economy.Daily = cloneMap(economy.Daily)
+	company := Company{
+		ID:         int64(len(w.Companies)) + 1,
+		Name:       name,
+		Archetype:  NPCArchetype,
+		Capital:    capital,
+		Reputation: StartReputation,
+		Inventory:  maps.Clone(inventory),
+		IsNPC:      true,
+		NPC:        &economy,
+	}
+	if company.Inventory == nil {
+		company.Inventory = map[string]int64{}
+	}
+	w.Companies = append(w.Companies, company)
+	return &w.Companies[len(w.Companies)-1]
 }

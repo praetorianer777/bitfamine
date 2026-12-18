@@ -18,6 +18,16 @@ var Items = []string{Wafer, Chip("commodity"), Chip("server"), Chip("hbm")}
 
 var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
 
+// NPCArchetype marks NPC corporations; players cannot pick it.
+const NPCArchetype = "corporation"
+
+const (
+	// NPCStorage is the free storage of an NPC corporation: as good as endless.
+	NPCStorage = 1 << 40
+	// MaxStatement is the longest public statement in runes.
+	MaxStatement = 280
+)
+
 const (
 	StartCapital    = 10_000 * Credit
 	StartEngineers  = 5
