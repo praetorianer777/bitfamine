@@ -190,8 +190,9 @@ Each step emits events for both parties, so the dashboard shows deliveries, paym
     - the most prepayment they pay or want
   - The LLM answers each offer with accept, reject or counter, the new terms and a message in character. The schema bounds every term to the envelope, so a deal outside the envelope cannot be expressed.
   - Without the LLM, the bot rule answers within the same envelope.
-  - The corporations also make offers of their own on their turns.
-- **Qwen players** see open offers and their contracts in their situation. They can offer, accept, reject and counter as actions of their turn, and the engine checks those like a person's.
+  - The corporations also make offers of their own on their turns: at most one a day, to player companies only. They never open a second negotiation with a partner about an item while one is open or a contract about it runs, and they skip partners without a free contract slot. The LLM picks a partner and the terms within the envelope, or places an order instead. Without the LLM, the corporation sends the rule's draft: its ideal price, five days, its most units a day, a 10 % prepayment and a penalty of half the price.
+- **Qwen players** see their contracts and their open offers in their situation. On each turn they may offer one contract to any company, NPC corporations included, within the envelope their books allow, next to their other actions. They answer offers to them like the corporations do, through the LLM between turns, and the engine checks everything like a person's.
+- An offer to a party without a free contract slot is rejected by rule, since accepting it would be refused.
 
 ### 7.5 Reputation
 

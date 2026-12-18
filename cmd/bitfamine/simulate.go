@@ -102,5 +102,14 @@ func printStandings(w *engine.World, day int64) {
 	for _, item := range engine.Items {
 		prices = append(prices, fmt.Sprintf("%s %.2f", item, float64(w.Market.Prices[item])/engine.Credit))
 	}
-	fmt.Printf("prices: %s\n\n", strings.Join(prices, ", "))
+	fmt.Printf("prices: %s\n", strings.Join(prices, ", "))
+	status := map[string]int{}
+	var penalties int64
+	for _, k := range w.Contracts {
+		status[k.Status]++
+		penalties += k.Penalties
+	}
+	fmt.Printf("contracts: %d open offers, %d active, %d fulfilled, %d broken, %d cancelled, penalties %.2f\n\n",
+		len(w.Offers), status[engine.ContractActive], status[engine.ContractFulfilled], status[engine.ContractBroken],
+		status[engine.ContractCancelled], float64(penalties)/engine.Credit)
 }

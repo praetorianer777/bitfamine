@@ -72,7 +72,7 @@ func AnswerOffers(w *engine.World, c *engine.Company) []engine.Action {
 			continue
 		}
 		env := deal.ForCompany(w, c, w.Company(o.From))
-		actions = append(actions, deal.Actions(o, c.ID, deal.Answer(o, c.ID, env, BotRounds))...)
+		actions = append(actions, deal.Actions(o, c.ID, deal.Answer(w, o, c.ID, env, BotRounds))...)
 	}
 	return actions
 }

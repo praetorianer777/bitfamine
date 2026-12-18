@@ -112,10 +112,11 @@ type Decision struct {
 }
 
 // Answer decides by rule. maxRounds is the last round of a thread in which it
-// still counters.
-func Answer(o engine.Offer, me int64, env Envelope, maxRounds int64) Decision {
+// still counters. It rejects when either party has no contract slot left,
+// since an acceptance would be refused.
+func Answer(w *engine.World, o engine.Offer, me int64, env Envelope, maxRounds int64) Decision {
 	l, ok := env.Find(o.Terms.Item, Side(o.Terms, me))
-	if !ok {
+	if !ok || !Signable(w, o.Terms) {
 		return Decision{Kind: "reject"}
 	}
 	if l.Fits(o.Terms) == "" {
@@ -126,6 +127,16 @@ func Answer(o engine.Offer, me int64, env Envelope, maxRounds int64) Decision {
 		return Decision{Kind: "reject"}
 	}
 	return Decision{Kind: "counter", Terms: counter}
+}
+
+// Signable says whether both parties have a contract slot left.
+func Signable(w *engine.World, t engine.Terms) bool {
+	for _, id := range []int64{t.Seller, t.Buyer} {
+		if c := w.Company(id); c == nil || w.FreeContractSlots(c) == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // Actions turns the decision on the offer into the actions of company me.

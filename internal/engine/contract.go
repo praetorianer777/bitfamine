@@ -122,6 +122,11 @@ func contractSlots(c *Company) int64 {
 	return ContractSlots
 }
 
+// FreeContractSlots says how many more contracts the company may sign.
+func (w *World) FreeContractSlots(c *Company) int64 {
+	return max(0, contractSlots(c)-w.ActiveContracts(c.ID))
+}
+
 // termsParams reads the terms of an offer by c. side says whether c sells or
 // buys; to is the other company.
 func termsParams(w *World, c *Company, p Params) (Terms, error) {
@@ -247,7 +252,7 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	t := o.Terms
 	seller, buyer := w.Company(t.Seller), w.Company(t.Buyer)
 	for _, party := range []*Company{seller, buyer} {
-		if w.ActiveContracts(party.ID) >= contractSlots(party) {
+		if w.FreeContractSlots(party) == 0 {
 			if party.ID == c.ID {
 				return nil, reject("no_contract_slot")
 			}

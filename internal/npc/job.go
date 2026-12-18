@@ -91,6 +91,13 @@ func prepare(ctx context.Context, conn *sql.DB, job jobs.Job) (*Turn, error) {
 	memory, names, said := remember(w, events)
 	t := Plan(p, w, c, canSpeak, memory, names)
 	t.LastStatement = said
+	offered, err := game.LastEventTick(ctx, conn, r.ID, c.ID, "offer_contract_done")
+	if err != nil {
+		return nil, err
+	}
+	if offered < 0 || w.Tick-offered >= w.TicksPerDay {
+		t.Propose()
+	}
 	return t, nil
 }
 

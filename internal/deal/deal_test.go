@@ -40,12 +40,12 @@ func TestRuleAcceptsWithinAndCountersToward(t *testing.T) {
 	if !ok || l.Price != engine.WorldBid(w, hbm)*10_500/10_000 || l.MaxUnitsPerDay != 100 {
 		t.Fatalf("limits %+v", l)
 	}
-	if d := Answer(offer(w, l.Price), 1, env, 3); d.Kind != "accept" {
+	if d := Answer(w, offer(w, l.Price), 1, env, 3); d.Kind != "accept" {
 		t.Errorf("at the floor: %+v", d)
 	}
 	low := offer(w, l.Price/2)
 	low.Terms.UnitsPerDay = 500
-	d := Answer(low, 1, env, 3)
+	d := Answer(w, low, 1, env, 3)
 	if d.Kind != "counter" || d.Terms.Price < l.Price || d.Terms.Price > l.Ideal || d.Terms.UnitsPerDay != 100 {
 		t.Fatalf("counter %+v", d)
 	}
@@ -53,12 +53,12 @@ func TestRuleAcceptsWithinAndCountersToward(t *testing.T) {
 		t.Errorf("the counter does not fit its own limits: %s", l.Fits(d.Terms))
 	}
 	low.Round = 3
-	if d := Answer(low, 1, env, 3); d.Kind != "reject" {
+	if d := Answer(w, low, 1, env, 3); d.Kind != "reject" {
 		t.Errorf("round 3: %+v", d)
 	}
 	other := offer(w, l.Price)
 	other.Terms.Item = wafer
-	if d := Answer(other, 1, env, 3); d.Kind != "reject" {
+	if d := Answer(w, other, 1, env, 3); d.Kind != "reject" {
 		t.Errorf("an item it does not hold: %+v", d)
 	}
 }
