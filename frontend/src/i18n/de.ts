@@ -216,6 +216,12 @@ export const de: Messages = {
     tickMinutes: "Minuten pro Tick",
     days: "Tage",
     start: "Starten",
+    startNow:
+      "Sofort starten (sonst bleibt die Runde offen, bis du sie startest; Spieler können nur in offenen Runden beitreten)",
+    finish: "Beenden",
+    finishConfirm: "Runde „{name}“ jetzt beenden und werten?",
+    delete: "Löschen",
+    deleteConfirm: "Runde „{name}“ mit allen Firmen und Daten endgültig löschen?",
     pause: "Pausieren",
     resume: "Fortsetzen",
     advance: "Ticks ausführen",

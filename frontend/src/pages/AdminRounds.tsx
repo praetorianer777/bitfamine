@@ -218,6 +218,17 @@ function RoundRow({
     await reload();
   }
 
+  async function finish() {
+    if (!window.confirm(t("adminRounds.finishConfirm", { name: round.name }))) return;
+    await operate("finish");
+  }
+
+  async function remove() {
+    if (!window.confirm(t("adminRounds.deleteConfirm", { name: round.name }))) return;
+    await run(() => api.delete(`/api/admin/rounds/${round.id}`));
+    await reload();
+  }
+
   const n = Number.parseInt(count, 10);
   return (
     <li className="space-y-3 py-4 first:pt-0 last:pb-0">
@@ -288,6 +299,14 @@ function RoundRow({
             {t("adminRounds.resume")}
           </Button>
         )}
+        {(round.status === "running" || round.status === "paused") && (
+          <Button variant="secondary" busy={busy} onClick={finish}>
+            {t("adminRounds.finish")}
+          </Button>
+        )}
+        <Button variant="danger" busy={busy} onClick={remove}>
+          {t("adminRounds.delete")}
+        </Button>
       </div>
       {round.status === "open" && round.players < round.max_players && (
         <AddBot round={round} strategies={strategies} reload={reload} />
@@ -309,6 +328,7 @@ export function AdminRounds() {
   const [name, setName] = useState("");
   const [tickMinutes, setTickMinutes] = useState("15");
   const [days, setDays] = useState("35");
+  const [startNow, setStartNow] = useState(false);
   const { busy, error, run } = useAction();
 
   async function submit(event: FormEvent) {
@@ -318,6 +338,7 @@ export function AdminRounds() {
         name,
         tick_minutes: Number.parseInt(tickMinutes, 10) || 0,
         days: Number.parseInt(days, 10) || 0,
+        start: startNow,
       }),
     );
     if (result) {
@@ -357,6 +378,15 @@ export function AdminRounds() {
           <Button type="submit" busy={busy}>
             {t("adminRounds.create")}
           </Button>
+          <label className="flex items-center gap-2 text-sm text-muted sm:col-span-4">
+            <input
+              type="checkbox"
+              checked={startNow}
+              onChange={(e) => setStartNow(e.target.checked)}
+              className="accent-accent"
+            />
+            {t("adminRounds.startNow")}
+          </label>
         </form>
         {error && (
           <div className="mt-3">

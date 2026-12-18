@@ -471,6 +471,38 @@ func StartRound(ctx context.Context, conn *sql.DB, roundID int64, now time.Time)
 	return nil
 }
 
+// FinishRound ends a running or paused round now: its current tick becomes the
+// last, so the results score the state as it stands. Open LLM work for the round
+// is dropped.
+func FinishRound(ctx context.Context, conn *sql.DB, roundID int64) error {
+	return db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE round SET status = 'finished', total_ticks = current_tick
+			WHERE id = ? AND status IN ('running', 'paused')`, roundID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return refuse("round_not_running")
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE llm_job SET status = 'failed', last_error = 'round finished'
+			WHERE round_id = ? AND status IN ('pending', 'running')`, roundID)
+		return err
+	})
+}
+
+// DeleteRound removes a round with everything in it: companies, states,
+// actions, events and its LLM log.
+func DeleteRound(ctx context.Context, conn *sql.DB, roundID int64) error {
+	res, err := conn.ExecContext(ctx, "DELETE FROM round WHERE id = ?", roundID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return refuse("not_found")
+	}
+	return nil
+}
+
 // SetPaused pauses or resumes a running round. Resuming moves started_at forward
 // by the paused time, so the scheduler does not catch up on ticks that were
 // skipped on purpose.

@@ -211,6 +211,12 @@ export const en = {
     tickMinutes: "Minutes per tick",
     days: "Days",
     start: "Start",
+    startNow:
+      "Start right away (otherwise the round stays open until you start it; players can only join open rounds)",
+    finish: "Finish",
+    finishConfirm: 'Finish and score the round "{name}" now?',
+    delete: "Delete",
+    deleteConfirm: 'Delete the round "{name}" with all its companies and data for good?',
     pause: "Pause",
     resume: "Resume",
     advance: "Run ticks",
