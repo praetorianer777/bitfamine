@@ -1,8 +1,9 @@
-import { Cpu, LogOut, Menu, X } from "lucide-react";
+import { Cpu, LogOut, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { isLocale, locales, useI18n } from "../i18n";
 import { useSession } from "../session";
+import { applyTheme, storedTheme, type Theme, themes } from "../theme";
 import { cx } from "./ui";
 
 function LanguageSwitch() {
@@ -26,6 +27,30 @@ function LanguageSwitch() {
         </button>
       ))}
     </fieldset>
+  );
+}
+
+const themeIcons = { system: Monitor, dark: Moon, light: Sun };
+
+function ThemeSwitch() {
+  const { t, label } = useI18n();
+  const [theme, setTheme] = useState<Theme>(storedTheme);
+  const next = themes[(themes.indexOf(theme) + 1) % themes.length] ?? "system";
+  const Icon = themeIcons[theme];
+  const name = label(`nav.themes.${theme}`);
+  return (
+    <button
+      type="button"
+      className="rounded p-1.5 text-muted hover:text-accent"
+      onClick={() => {
+        applyTheme(next);
+        setTheme(next);
+      }}
+      title={`${t("nav.theme")}: ${name}`}
+      aria-label={`${t("nav.theme")}: ${name}`}
+    >
+      <Icon className="size-4" />
+    </button>
   );
 }
 
@@ -53,7 +78,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 border-b border-rule bg-paper/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5">
-            <Cpu className="size-6 text-accent drop-shadow-[0_0_6px_rgb(34_211_238/0.8)]" />
+            <Cpu className="size-6 text-accent drop-shadow-[0_0_6px_var(--color-accent)]" />
             <span className="font-display text-lg font-extrabold uppercase tracking-[0.2em] text-glow">
               {t("app.name")}
             </span>
@@ -109,7 +134,8 @@ export function Layout() {
                 </button>
               </>
             )}
-            <div className={cx(open && "pt-2")}>
+            <div className={cx("flex items-center gap-1", open && "pt-2")}>
+              <ThemeSwitch />
               <LanguageSwitch />
             </div>
           </nav>

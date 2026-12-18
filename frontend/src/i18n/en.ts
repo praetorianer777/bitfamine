@@ -10,6 +10,8 @@ export const en = {
     invites: "Invites",
     logout: "Log out",
     menu: "Menu",
+    theme: "Theme",
+    themes: { system: "like the system", dark: "dark", light: "light" },
     language: "Language",
   },
   login: {
