@@ -74,7 +74,7 @@ The world bid and ask are a spread of 5 % around the quoted price, as today. The
 
 ### 4.3 Outside supply
 
-The world also produces: foreign fabs supply 60 % of each segment's demand at round start. When the quoted price falls below their cost (70 % of the reference price), they cut output by 10 % a day. When it rises above 120 %, they expand by 5 % a day. This puts a soft floor and a soft ceiling under prices. Events can disable outside supply, for example a fab fire or export controls. That is how the famine of the title happens.
+The world also produces: foreign fabs supply 90 % of each segment's demand at round start, so prices start a little above their base. When the quoted price falls below their cost (70 % of the reference price), they cut output by 10 % a day. When it rises above 120 %, they expand by 5 % a day. This puts a soft floor and a soft ceiling under prices. Events can disable outside supply, for example a fab fire or export controls. That is how the famine of the title happens.
 
 ### 4.4 Cycles and events
 
