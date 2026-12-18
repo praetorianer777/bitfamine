@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -21,16 +22,20 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 	days := flags.Int64("days", 35, "length of the round in game days")
 	tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
 	every := flags.Int64("every", 7, "print the standings every this many days")
+	speed := flags.Int64("speed", 1, "round speed, one of 1, 2, 5, 10")
 	bots := flags.String("bots", strings.Join(bot.Names(), ","),
 		"comma-separated strategies, one company each: "+strings.Join(bot.Names(), ", "))
 	npcs := flags.String("npcs", "", "comma-separated NPC corporations, played by their default policy: "+
 		strings.Join(npc.Keys(), ", ")+", or all")
 	flags.Parse(args)
-	if *tickMinutes < 1 || (24*60)%*tickMinutes != 0 || *days < 1 || *every < 1 {
-		return fmt.Errorf("invalid -days, -tick-minutes or -every")
+	if *tickMinutes < 1 || (24*60)%*tickMinutes != 0 || *days < 1 || *every < 1 || !slices.Contains(engine.Speeds, *speed) {
+		return fmt.Errorf("invalid -days, -tick-minutes, -every or -speed")
 	}
 
+	// There is no wall clock here: everyone acts at the ticks, so round time
+	// is the tick times its length and constructions finish in between.
 	w := engine.NewWorld("simulation", 24*60 / *tickMinutes)
+	w.Speed = *speed
 	for i, name := range strings.Split(*bots, ",") {
 		s, ok := bot.Lookup(strings.TrimSpace(name))
 		if !ok {

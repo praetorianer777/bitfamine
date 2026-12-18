@@ -15,7 +15,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
-import { Buildings } from "../game/Buildings";
+import { Buildings, Constructions } from "../game/Buildings";
+import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
@@ -34,15 +35,6 @@ const tabIcons: Record<Tab, LucideIcon> = {
   market: Landmark,
   company: Users,
 };
-
-function useClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
 
 function Countdown({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
   const { t } = useI18n();
@@ -365,7 +357,7 @@ function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
 
 export function Round() {
   const { id = "" } = useParams();
-  const { t, error: describeError } = useI18n();
+  const { t, label, error: describeError } = useI18n();
   const path = `/api/rounds/${encodeURIComponent(id)}`;
   const view = useApi<RoundView>(path, 15);
   const [fetchedAt, setFetchedAt] = useState(() => Date.now());
@@ -392,14 +384,29 @@ export function Round() {
   const act = useCallback<Act>(
     async (kind, params) => {
       setNotice(null);
-      const result = await action.run(() => api.post(`${path}/actions`, { kind, params }));
+      const result = await action.run(() =>
+        api.post<{ instant: boolean }>(`${path}/actions`, { kind, params }),
+      );
       if (!result) return false;
-      setNotice(t("dashboard.queued", { action: d.action(kind, params) }));
+      const text = d.action(kind, params);
+      setNotice(t(result.instant ? "dashboard.applied" : "dashboard.queued", { action: text }));
       await view.reload();
       return true;
     },
     [action.run, path, t, d, view.reload],
   );
+
+  // Reload right after the next construction finishes, so it shows as ready
+  // without waiting for the next poll.
+  const nextReady = view.data?.buildings
+    .filter((b) => !b.ready)
+    .reduce((soonest, b) => Math.min(soonest, b.seconds_left), Number.POSITIVE_INFINITY);
+  const running = view.data?.round.status === "running";
+  useEffect(() => {
+    if (!running || nextReady === undefined || !Number.isFinite(nextReady)) return;
+    const timer = window.setTimeout(() => void view.reload(), (nextReady + 1) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [running, nextReady, view.reload]);
 
   const withdraw = useCallback(
     async (actionId: number) => {
@@ -441,7 +448,7 @@ export function Round() {
       {(notice || action.error) && (
         <div className="sticky top-44 z-10">
           {action.error ? (
-            <Alert>{describeError(action.error)}</Alert>
+            <Alert>{label(`errors.${action.error}`, d.reason(action.error))}</Alert>
           ) : (
             <Alert tone="good">{notice}</Alert>
           )}
@@ -459,14 +466,15 @@ export function Round() {
           }
           side={
             <>
-              {queue}
+              <Constructions view={data} act={act} fetchedAt={fetchedAt} />
+              {data.queued.length > 0 && queue}
               <Log view={data} limit={8} />
             </>
           }
         />
       )}
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
-      {tab === "plant" && <Buildings view={data} act={act} />}
+      {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
       {tab === "company" && (
         <Columns

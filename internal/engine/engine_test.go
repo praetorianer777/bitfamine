@@ -138,22 +138,31 @@ func TestFabStartupBuildsCheaperFab(t *testing.T) {
 	}
 }
 
+// The fab is ordered 100 s into the round and takes an hour, so it finishes
+// 100 s into tick 5 and produces for the remaining 800 s of that tick only.
 func TestConstructionTakesTimeAndThenProduces(t *testing.T) {
-	w, _ := run(newTestWorld(t), 1, map[int64][]Action{1: {act(1, "build", Params{"kind": "fab"})}})
-	fab := w.Company(1).Buildings[len(w.Company(1).Buildings)-1]
-	if fab.ReadyAt != 1+tpd {
-		t.Fatalf("ready at %d", fab.ReadyAt)
+	w, _, err := Apply(newTestWorld(t), act(1, "build", Params{"kind": "fab"}), 100)
+	if err != nil {
+		t.Fatal(err)
 	}
-	w, events := run(w, tpd-1, nil)
-	if slices.Contains(kinds(events, 1), "building_completed") || w.Company(1).Amount(Wafer) != 0 {
+	fab := w.Company(1).Buildings[len(w.Company(1).Buildings)-1]
+	if fab.ReadyAt != 100+3600 || fab.StartedAt != 100 || !fab.Constructing {
+		t.Fatalf("fab %+v", fab)
+	}
+	w, events := run(w, 4, nil)
+	if slices.Contains(kinds(events, 1), "building_completed") {
 		t.Fatal("fab finished early")
 	}
-	w, events = run(w, 1+tpd, nil)
-	if !slices.Contains(kinds(events, 1), "building_completed") {
-		t.Fatal("fab never completed")
+	w, events = run(w, 1, nil)
+	if !slices.Contains(kinds(events, 1), "building_completed") || events[0].Tick != 5 {
+		t.Fatalf("events %v", events)
 	}
 	perDay := Buildings["fab"].OutputPerDay
-	if got := w.Company(1).Amount(Wafer); got != (tpd+1)*perDay/tpd {
+	if got := w.Company(1).Building(fab.ID).Progress; got != perDay*800 {
+		t.Fatalf("progress %d after 800 s", got)
+	}
+	w, _ = run(w, tpd, nil)
+	if got := w.Company(1).Amount(Wafer); got != perDay*(w.Time-fab.ReadyAt)/DaySeconds {
 		t.Fatalf("wafers %d", got)
 	}
 }
@@ -197,10 +206,13 @@ func TestConstructionSlotsAreLimited(t *testing.T) {
 	for range 3 {
 		actions = append(actions, act(1, "build", Params{"kind": "warehouse"}))
 	}
-	_, events := Step(newTestWorld(t), actions)
-	want := []string{"build_done", "build_done", "action_rejected"}
+	w, events := Step(newTestWorld(t), actions)
+	want := []string{"build_done", "build_done", "build_done"}
 	if got := kinds(events, anyCompany); !slices.Equal(got, want) {
 		t.Fatalf("events %v", got)
+	}
+	if events[2].Payload["queued"] != true || len(w.Company(1).Queue) != 1 || w.Company(1).Constructions() != 2 {
+		t.Fatalf("third build %v, queue %v", events[2].Payload, w.Company(1).Queue)
 	}
 }
 
@@ -322,7 +334,7 @@ func TestEngineersLimitProduction(t *testing.T) {
 func TestFullWarehouseStopsFab(t *testing.T) {
 	w := readyCompany(newTestWorld(t), 1, "fab")
 	c := w.Company(1)
-	c.Add(Chip("server"), c.FreeStorage(w.Tick))
+	c.Add(Chip("server"), c.FreeStorage())
 	wafers := c.Amount(Wafer)
 	w, _ = run(w, tpd, nil)
 	if fab := firstOfKind(t, w.Company(1), "fab"); fab.IdleReason != "storage_full" {

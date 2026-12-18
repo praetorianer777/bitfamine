@@ -274,8 +274,8 @@ Earlier drafts chose Python with server-rendered HTMX pages. We switched before 
 
 ### 7.4 Tick sequence
 
-1. Lock the round and load the state.
-2. Apply finished player actions (construction, hiring, transfers).
+1. Lock the round and load the state: the last snapshot plus the instant orders given since, applied at their stored seconds.
+2. Complete the constructions due by the end of the tick, in time order, and start queued ones as slots free.
 3. Apply LLM results that arrived since the last tick (NPC actions, events, verdicts), after validation.
 4. Production: fabs → wafers/chips, yields, power check.
 5. Market clearing: match orders, update prices.

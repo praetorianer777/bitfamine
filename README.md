@@ -21,7 +21,7 @@ docker compose exec bitfamine bitfamine invite --admin --note "me"
 Open the printed link to create the first (admin) account. Admins can create more invites under *Invites* and manage rounds under *Rounds (admin)*: create a round, let players found their companies, then start it. Rounds can also be managed from the command line:
 
 ```sh
-bitfamine round create "Round 1" -tick-minutes 15 -days 35
+bitfamine round create "Round 1" -tick-minutes 15 -days 35 -speed 1   # speed 2, 5 or 10 for faster rounds
 bitfamine round list
 bitfamine round start 1          # the clock starts; ticks run in the background
 bitfamine round pause 1          # and: resume 1

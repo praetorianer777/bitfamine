@@ -10,13 +10,17 @@ import (
 // roundView is everything the company dashboard shows, computed on the server so
 // the frontend never duplicates game rules.
 type roundView struct {
-	Round      roundSummary        `json:"round"`
-	Now        int64               `json:"now"`
+	Round roundSummary `json:"round"`
+	Now   int64        `json:"now"`
+	// RoundTime is the second of round time the view shows; ready_at and
+	// started_at of buildings count on the same clock.
+	RoundTime  int64               `json:"round_time"`
 	NextTickAt *int64              `json:"next_tick_at"`
 	Day        int64               `json:"day"`
 	Company    companyView         `json:"company"`
 	Load       loadView            `json:"load"`
 	Buildings  []buildingView      `json:"buildings"`
+	BuildQueue []queuedView        `json:"build_queue"`
 	Options    []buildOption       `json:"build_options"`
 	Market     []marketRow         `json:"market"`
 	Orders     []engine.Order      `json:"orders"`
@@ -85,7 +89,7 @@ type loadView struct {
 type buildingView struct {
 	engine.Building
 	Ready         bool     `json:"ready"`
-	TicksLeft     int64    `json:"ticks_left"`
+	SecondsLeft   int64    `json:"seconds_left"`
 	Producer      bool     `json:"producer"`
 	UpgradeCost   *int64   `json:"upgrade_cost"`
 	AllowedGrades []string `json:"allowed_grades"`
@@ -93,13 +97,25 @@ type buildingView struct {
 	OutputPerDay int64 `json:"output_per_day"`
 	// ChipsPerDay is what a test lab turns its wafers into, at its grade.
 	ChipsPerDay int64 `json:"chips_per_day"`
-	// BuildTicks is how long the current level took or takes to build.
-	BuildTicks int64 `json:"build_ticks"`
+	// BuildSeconds is how long the current level took or takes to build.
+	BuildSeconds int64 `json:"build_seconds"`
+	// Refund is what cancelling the running construction pays back.
+	Refund *int64 `json:"refund"`
+}
+
+// queuedView is a construction in the build queue with what it will cost and
+// take when it starts.
+type queuedView struct {
+	engine.QueuedConstruction
+	Level        int64 `json:"level"`
+	Cost         int64 `json:"cost"`
+	BuildSeconds int64 `json:"build_seconds"`
 }
 
 type buildOption struct {
 	Kind string `json:"kind"`
 	engine.BuildingSpec
+	BuildSeconds int64 `json:"build_seconds"`
 }
 
 type marketRow struct {
@@ -122,6 +138,9 @@ type companyRef struct {
 
 type rules struct {
 	HireCost          int64            `json:"hire_cost"`
+	MaxQueue          int              `json:"max_queue"`
+	RefundPercent     int64            `json:"refund_percent"`
+	Speed             int64            `json:"speed"`
 	SalaryPerDay      int64            `json:"salary_per_day"`
 	MaxConstructions  int              `json:"max_constructions"`
 	MaxBuildingLevel  int64            `json:"max_building_level"`
@@ -147,22 +166,23 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 
 	view.Load = loadView{
-		Power:   c.Capacity("grid", w.Tick),
-		Office:  c.Capacity("office", w.Tick),
+		Power:   c.Capacity("grid"),
+		Office:  c.Capacity("office"),
 		Stored:  c.StoredUnits(),
-		Storage: c.Capacity("warehouse", w.Tick),
+		Storage: c.Capacity("warehouse"),
 	}
+	speed := w.SpeedFactor()
 	for _, b := range c.Buildings {
 		producer := b.Kind == "fab" || b.Kind == "test_lab"
-		if producer && b.Operational(w.Tick) {
+		if producer && b.Operational() {
 			spec := engine.Buildings[b.Kind]
 			view.Load.PowerNeeded += spec.PowerKW * b.Level
 			view.Load.EngineersNeeded += spec.Engineers * b.Level
 		}
 		row := buildingView{
 			Building:      b,
-			Ready:         b.Operational(w.Tick),
-			TicksLeft:     max(0, b.ReadyAt-w.Tick),
+			Ready:         b.Operational(),
+			SecondsLeft:   max(0, b.ReadyAt-w.Time),
 			Producer:      producer,
 			AllowedGrades: []string{},
 		}
@@ -171,7 +191,11 @@ func buildView(w *engine.World, companyID int64) roundView {
 			row.UpgradeCost = &cost
 		}
 		row.OutputPerDay = engine.Buildings[b.Kind].OutputPerDay * b.Level
-		row.BuildTicks = engine.LevelBuildTicks(b.Kind, b.Level, w.TicksPerDay)
+		row.BuildSeconds = engine.LevelBuildSeconds(b.Kind, b.Level, speed)
+		if b.Constructing {
+			refund := engine.LevelCost(b.Kind, b.Level, c.Archetype) * engine.CancelRefundPercent / 100
+			row.Refund = &refund
+		}
 		running := row.Ready && b.IdleReason == ""
 		switch b.Kind {
 		case "fab":
@@ -198,10 +222,24 @@ func buildView(w *engine.World, companyID int64) roundView {
 		view.Buildings = append(view.Buildings, row)
 	}
 
+	view.BuildQueue = []queuedView{}
+	planned := map[int64]int64{}
+	for _, q := range c.Queue {
+		level := int64(1)
+		if b := c.Building(q.BuildingID); b != nil {
+			planned[b.ID]++
+			level = b.Level + planned[b.ID]
+		}
+		view.BuildQueue = append(view.BuildQueue, queuedView{QueuedConstruction: q, Level: level,
+			Cost:         engine.LevelCost(q.Kind, level, c.Archetype),
+			BuildSeconds: engine.LevelBuildSeconds(q.Kind, level, speed)})
+	}
+
 	for _, kind := range engine.BuildingKinds {
 		spec := engine.Buildings[kind]
 		spec.Cost = engine.LevelCost(kind, 1, c.Archetype)
-		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec})
+		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec,
+			BuildSeconds: engine.LevelBuildSeconds(kind, 1, speed)})
 	}
 
 	for _, item := range engine.Items {
@@ -239,6 +277,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	view.Rules = rules{
 		HireCost:          engine.HireCost,
+		MaxQueue:          engine.MaxQueuedConstructions,
+		RefundPercent:     engine.CancelRefundPercent,
+		Speed:             speed,
 		SalaryPerDay:      engine.SalaryPerDay,
 		MaxConstructions:  engine.MaxConcurrentConstructions,
 		MaxBuildingLevel:  engine.MaxBuildingLevel,

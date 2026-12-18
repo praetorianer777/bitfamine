@@ -14,6 +14,7 @@ type RoundList = {
   strategies: string[];
   personas: Persona[];
   llm_styles: string[];
+  speeds: number[];
   llm_on: boolean;
 };
 
@@ -239,6 +240,7 @@ function RoundRow({
             #{round.id} · {t("rounds.players", { players: round.players, max: round.max_players })}{" "}
             · {t("adminRounds.tick", { tick: round.current_tick, total: round.total_ticks })} ·{" "}
             {t("rounds.tickEvery", { minutes: round.tick_minutes })}
+            {round.speed > 1 && ` · ${t("rounds.speed", { speed: round.speed })}`}
           </span>
         </div>
         <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
@@ -328,6 +330,7 @@ export function AdminRounds() {
   const [name, setName] = useState("");
   const [tickMinutes, setTickMinutes] = useState("15");
   const [days, setDays] = useState("35");
+  const [speed, setSpeed] = useState("1");
   const [startNow, setStartNow] = useState(false);
   const { busy, error, run } = useAction();
 
@@ -338,6 +341,7 @@ export function AdminRounds() {
         name,
         tick_minutes: Number.parseInt(tickMinutes, 10) || 0,
         days: Number.parseInt(days, 10) || 0,
+        speed: Number.parseInt(speed, 10),
         start: startNow,
       }),
     );
@@ -351,7 +355,10 @@ export function AdminRounds() {
     <>
       <h1 className="text-2xl font-bold sm:text-3xl">{t("adminRounds.title")}</h1>
       <Card title={t("adminRounds.create")}>
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+        <form
+          onSubmit={submit}
+          className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end"
+        >
           <Field label={t("adminRounds.name")}>
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
           </Field>
@@ -375,10 +382,20 @@ export function AdminRounds() {
               required
             />
           </Field>
+          <Field label={t("adminRounds.speed")}>
+            <Select value={speed} onChange={(e) => setSpeed(e.target.value)}>
+              {(list.data?.speeds ?? [1]).map((s) => (
+                <option key={s} value={s}>
+                  {s}×
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Button type="submit" busy={busy}>
             {t("adminRounds.create")}
           </Button>
-          <label className="flex items-center gap-2 text-sm text-muted sm:col-span-4">
+          <p className="text-xs text-muted sm:col-span-5">{t("adminRounds.speedHint")}</p>
+          <label className="flex items-center gap-2 text-sm text-muted sm:col-span-5">
             <input
               type="checkbox"
               checked={startNow}

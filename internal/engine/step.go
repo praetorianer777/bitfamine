@@ -10,14 +10,16 @@ import (
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
 
 var actions = map[string]handler{
-	"build":        build,
-	"upgrade":      upgrade,
-	"hire":         hire,
-	"fire":         fire,
-	"configure":    configure,
-	"place_order":  placeOrder,
-	"cancel_order": cancelOrder,
-	"announce":     announce,
+	"build":               build,
+	"upgrade":             upgrade,
+	"cancel_construction": cancelConstruction,
+	"cancel_queued":       cancelQueued,
+	"hire":                hire,
+	"fire":                fire,
+	"configure":           configure,
+	"place_order":         placeOrder,
+	"cancel_order":        cancelOrder,
+	"announce":            announce,
 }
 
 // ActionKinds lists every action a company can queue.
@@ -37,13 +39,14 @@ func IsActionKind(kind string) bool {
 
 // Step advances the world by one tick. It never changes `state` and uses no
 // clock or randomness, so replaying the stored actions from a stored state
-// reproduces the game exactly.
+// reproduces the game exactly. The queued actions apply at the end of the tick,
+// after the constructions due by then.
 func Step(state *World, queued []Action) (*World, []Event) {
 	w := state.Clone()
 	w.Tick++
 	var events []Event
 
-	completeConstructions(w, &events)
+	advance(w, w.Tick*w.TickSeconds(), &events)
 	for _, action := range queued {
 		applyAction(w, action, &events)
 	}
@@ -56,55 +59,62 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		payroll(w, &events)
 		dailyMarket(w)
 	}
+	for i := range w.Companies {
+		startQueued(w, &w.Companies[i], &events)
+	}
 	return w, events
 }
 
-func emit(events *[]Event, w *World, kind string, companyID int64, payload map[string]any) {
-	*events = append(*events, Event{Tick: w.Tick, Kind: kind, CompanyID: companyID, Payload: payload})
+// eventTick is the tick an event belongs to: one that happens between two
+// ticks counts toward the next.
+func (w *World) eventTick() int64 {
+	if w.Time > w.Tick*w.TickSeconds() {
+		return w.Tick + 1
+	}
+	return w.Tick
 }
 
-func completeConstructions(w *World, events *[]Event) {
-	for i := range w.Companies {
-		c := &w.Companies[i]
-		for j := range c.Buildings {
-			b := &c.Buildings[j]
-			if b.ReadyAt == w.Tick {
-				emit(events, w, "building_completed", c.ID, map[string]any{
-					"building_id": b.ID, "kind": b.Kind, "level": b.Level,
-				})
-			}
-		}
-	}
+func emit(events *[]Event, w *World, kind string, companyID int64, payload map[string]any) {
+	*events = append(*events, Event{Tick: w.eventTick(), Kind: kind, CompanyID: companyID, Payload: payload})
 }
 
 func applyAction(w *World, action Action, events *[]Event) {
-	c := w.Company(action.CompanyID)
-	if c == nil {
+	if w.Company(action.CompanyID) == nil {
 		return
-	}
-	run, ok := actions[action.Kind]
-	var payload map[string]any
-	var err error
-	if ok {
-		payload, err = run(w, c, action.Params)
-	} else {
-		err = reject("unknown_action")
 	}
 	var rejection *Rejection
-	if errors.As(err, &rejection) {
-		emit(events, w, "action_rejected", c.ID, map[string]any{
+	if err := perform(w, action, events); errors.As(err, &rejection) {
+		emit(events, w, "action_rejected", action.CompanyID, map[string]any{
 			"action": action.Kind, "reason": rejection.Reason,
 		})
-		return
-	}
-	if err != nil {
+	} else if err != nil {
 		panic(err)
 	}
+}
+
+// perform runs the action and emits its event, or returns why it was refused.
+// A construction slot it frees, or money it brings in, starts queued
+// constructions right away.
+func perform(w *World, action Action, events *[]Event) error {
+	c := w.Company(action.CompanyID)
+	if c == nil {
+		return reject("unknown_company")
+	}
+	run, ok := actions[action.Kind]
+	if !ok {
+		return reject("unknown_action")
+	}
+	payload, err := run(w, c, action.Params)
+	if err != nil {
+		return err
+	}
 	if action.Kind == "announce" {
-		*events = append(*events, Event{Tick: w.Tick, Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
-		return
+		*events = append(*events, Event{Tick: w.eventTick(), Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
+		return nil
 	}
 	emit(events, w, action.Kind+"_done", c.ID, payload)
+	startQueued(w, c, events)
+	return nil
 }
 
 // announce publishes a statement by an NPC corporation. wire marks a
@@ -141,91 +151,12 @@ func npcDay(w *World) {
 	}
 }
 
-func checkConstructionSlot(w *World, c *Company) error {
-	busy := 0
-	for i := range c.Buildings {
-		if !c.Buildings[i].Operational(w.Tick) {
-			busy++
-		}
-	}
-	if busy >= MaxConcurrentConstructions {
-		return reject("too_many_constructions")
-	}
-	return nil
-}
-
-func build(w *World, c *Company, p Params) (map[string]any, error) {
-	kind, err := choiceParam(p, "kind", BuildingKinds)
-	if err != nil {
-		return nil, err
-	}
-	setting := ""
-	if kind == "test_lab" {
-		setting = "commodity"
-		if _, given := p["grade"]; given {
-			if setting, err = choiceParam(p, "grade", Grades); err != nil {
-				return nil, err
-			}
-		}
-		if MinTestLabLevel[setting] > 1 {
-			return nil, reject("level_too_low")
-		}
-	}
-	if err := checkConstructionSlot(w, c); err != nil {
-		return nil, err
-	}
-	cost := LevelCost(kind, 1, c.Archetype)
-	if err := pay(c, cost); err != nil {
-		return nil, err
-	}
-	c.Stats.Invested += cost
-	b := Building{
-		ID:      w.NewID(),
-		Kind:    kind,
-		Level:   1,
-		ReadyAt: w.Tick + LevelBuildTicks(kind, 1, w.TicksPerDay),
-		Setting: setting,
-	}
-	c.Buildings = append(c.Buildings, b)
-	return map[string]any{"building_id": b.ID, "kind": kind, "ready_at": b.ReadyAt}, nil
-}
-
-func upgrade(w *World, c *Company, p Params) (map[string]any, error) {
-	id, err := intParam(p, "building_id", 1, 1<<31)
-	if err != nil {
-		return nil, err
-	}
-	b := c.Building(id)
-	if b == nil {
-		return nil, reject("invalid_building_id")
-	}
-	if !b.Operational(w.Tick) {
-		return nil, reject("building_busy")
-	}
-	if b.Level >= MaxBuildingLevel {
-		return nil, reject("max_level")
-	}
-	if err := checkConstructionSlot(w, c); err != nil {
-		return nil, err
-	}
-	level := b.Level + 1
-	cost := LevelCost(b.Kind, level, c.Archetype)
-	if err := pay(c, cost); err != nil {
-		return nil, err
-	}
-	c.Stats.Invested += cost
-	b.Level = level
-	b.Progress = 0
-	b.ReadyAt = w.Tick + LevelBuildTicks(b.Kind, level, w.TicksPerDay)
-	return map[string]any{"building_id": b.ID, "level": level, "ready_at": b.ReadyAt}, nil
-}
-
 func hire(w *World, c *Company, p Params) (map[string]any, error) {
 	count, err := intParam(p, "count", 1, 100)
 	if err != nil {
 		return nil, err
 	}
-	if c.Engineers+count > c.Capacity("office", w.Tick) {
+	if c.Engineers+count > c.Capacity("office") {
 		return nil, reject("no_office_space")
 	}
 	if err := pay(c, count*HireCost); err != nil {
@@ -270,13 +201,13 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 func isProducer(kind string) bool { return kind == "fab" || kind == "test_lab" }
 
 func produce(w *World, c *Company, events *[]Event) {
-	power := c.Capacity("grid", w.Tick)
+	power := c.Capacity("grid")
 	engineers := c.Engineers
 	// Buildings are appended in id order, so this already is the stable order in
 	// which producers claim power and engineers.
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
-		if !isProducer(b.Kind) || !b.Operational(w.Tick) {
+		if !isProducer(b.Kind) || !b.Operational() {
 			continue
 		}
 		spec := Buildings[b.Kind]
@@ -316,11 +247,13 @@ func produce(w *World, c *Company, events *[]Event) {
 
 // takeDailyQuota advances the building's accumulator and returns the whole units
 // due this tick. Most ticks owe zero units; callers keep the previous idle reason
-// then, or it would flap between running and idle every few ticks.
+// then, or it would flap between running and idle every few ticks. A building
+// that finished during the tick counts only the seconds since.
 func takeDailyQuota(w *World, b *Building) int64 {
-	b.Progress += Buildings[b.Kind].OutputPerDay * b.Level
-	due := b.Progress / w.TicksPerDay
-	b.Progress %= w.TicksPerDay
+	seconds := max(0, min(w.TickSeconds(), w.Time-b.ReadyAt))
+	b.Progress += Buildings[b.Kind].OutputPerDay * b.Level * w.SpeedFactor() * seconds
+	due := b.Progress / DaySeconds
+	b.Progress %= DaySeconds
 	return due
 }
 
@@ -336,7 +269,7 @@ func runFab(w *World, c *Company, b *Building) string {
 	if due == 0 {
 		return carriedReason(b)
 	}
-	made := min(due, c.FreeStorage(w.Tick))
+	made := min(due, c.FreeStorage())
 	if made > 0 {
 		c.Add(Wafer, made)
 		count(&c.Stats.Produced, Wafer, made)
@@ -362,7 +295,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 	if wafers < due {
 		reason = "no_wafers"
 	}
-	if room := c.FreeStorage(w.Tick) / (perWafer - 1); wafers > room {
+	if room := c.FreeStorage() / (perWafer - 1); wafers > room {
 		wafers = room
 		reason = "storage_full"
 	}

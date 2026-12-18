@@ -183,7 +183,8 @@ func TestTickAppliesActionsAndStoresEvents(t *testing.T) {
 	conn, _ := open(t)
 	id := started(t, conn)
 	game.SubmitAction(ctx, conn, id, 1, "build", engine.Params{"kind": "fab"}, t0)
-	game.SubmitAction(ctx, conn, id, 2, "hire", engine.Params{"count": 999}, t0)
+	game.SubmitAction(ctx, conn, id, 2, "place_order", engine.Params{
+		"item": engine.Wafer, "side": "sell", "price": 2_000, "amount": 5}, t0)
 	tickNo, ran, err := game.RunTick(ctx, conn, id, at(1), -1)
 	if err != nil || !ran || tickNo != 1 {
 		t.Fatalf("tick %d ran %v err %v", tickNo, ran, err)
@@ -228,20 +229,26 @@ func TestSubmitActionValidation(t *testing.T) {
 	if _, err := game.SubmitAction(ctx, conn, id, 1, "build", big, t0); code(err) != "params_too_large" {
 		t.Errorf("large params: %v", err)
 	}
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 999}, t0); code(err) != "invalid_count" {
+		t.Errorf("instant refusal: %v", err)
+	}
 	for range game.MaxPendingActions {
-		if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0); err != nil {
+		if _, err := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0); code(err) != "too_many_pending" {
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0); code(err) != "too_many_pending" {
 		t.Errorf("queue limit: %v", err)
+	}
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0); err != nil {
+		t.Errorf("instant actions do not wait in the queue: %v", err)
 	}
 }
 
 func TestWithdrawAction(t *testing.T) {
 	conn, _ := open(t)
 	id := started(t, conn)
-	action, _ := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0)
+	action, _ := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0)
 	if err := game.WithdrawAction(ctx, conn, id, 2, action); code(err) != "not_found" {
 		t.Fatalf("foreign withdraw: %v", err)
 	}
@@ -447,5 +454,118 @@ func TestBotsPlayThroughTheActionQueue(t *testing.T) {
 	b, _ := json.Marshal(state)
 	if string(a) != string(b) {
 		t.Fatal("the replay differs from the stored state")
+	}
+}
+
+func building(t *testing.T, w *engine.World, company int64, kind string) *engine.Building {
+	t.Helper()
+	c := w.Company(company)
+	for i := len(c.Buildings) - 1; i >= 0; i-- {
+		if c.Buildings[i].Kind == kind {
+			return &c.Buildings[i]
+		}
+	}
+	t.Fatalf("company %d has no %s", company, kind)
+	return nil
+}
+
+func current(t *testing.T, conn *sql.DB, id int64) *engine.World {
+	t.Helper()
+	w, err := game.State(ctx, conn, mustRound(t, conn, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func submit(t *testing.T, conn *sql.DB, id, company int64, kind string, params engine.Params, now time.Time) {
+	t.Helper()
+	if _, err := game.SubmitAction(ctx, conn, id, company, kind, params, now); err != nil {
+		t.Fatalf("%s: %v", kind, err)
+	}
+}
+
+func TestInstantActionsApplyAtTheirSecondAndReplay(t *testing.T) {
+	conn, _ := open(t)
+	id := started(t, conn)
+	submit(t, conn, id, 1, "build", engine.Params{"kind": "fab"}, t0.Add(100*time.Second))
+	w := current(t, conn, id)
+	fab := building(t, w, 1, "fab")
+	if !fab.Constructing || fab.StartedAt != 100 || fab.ReadyAt != 3700 || w.Tick != 0 {
+		t.Fatalf("fab %+v at tick %d", fab, w.Tick)
+	}
+	if pending, _ := game.PendingActions(ctx, conn, id, 1); len(pending) != 0 {
+		t.Fatalf("an instant action waits: %v", pending)
+	}
+	submit(t, conn, id, 1, "build", engine.Params{"kind": "warehouse"}, t0.Add(200*time.Second))
+	submit(t, conn, id, 1, "build", engine.Params{"kind": "office"}, t0.Add(300*time.Second))
+	if q := current(t, conn, id).Company(1).Queue; len(q) != 1 || q[0].Kind != "office" {
+		t.Fatalf("queue %+v", q)
+	}
+
+	dueTicks(t, conn, at(1), game.MaxCatchUpTicks)
+	if office := building(t, current(t, conn, id), 1, "office"); office.StartedAt != 800 {
+		t.Fatalf("office %+v, want it started when the warehouse finished", office)
+	}
+	before := current(t, conn, id).Company(1).Capital
+	submit(t, conn, id, 1, "cancel_construction", engine.Params{"building_id": fab.ID}, at(1).Add(5*time.Minute))
+	refund := engine.LevelCost("fab", 1, "fab_startup") * engine.CancelRefundPercent / 100
+	if got := current(t, conn, id).Company(1).Capital; got != before+refund {
+		t.Fatalf("capital %d, want %d", got, before+refund)
+	}
+	submit(t, conn, id, 2, "hire", engine.Params{"count": 1}, at(2).Add(30*time.Second))
+	if r := mustRound(t, conn, id); r.CurrentTick != 2 {
+		t.Fatalf("the overdue tick did not run first: tick %d", r.CurrentTick)
+	}
+	var tick, second int64
+	if err := conn.QueryRow(`SELECT applied_tick, at FROM game_action WHERE company_id = 2 AND kind = 'hire'`).
+		Scan(&tick, &second); err != nil || tick != 2 || second != 2*900+30 {
+		t.Fatalf("stored hire at tick %d second %d: %v", tick, second, err)
+	}
+
+	submit(t, conn, id, 2, "build", engine.Params{"kind": "warehouse"}, at(2).Add(time.Minute))
+	live, err := game.LiveState(ctx, conn, mustRound(t, conn, id), at(2).Add(12*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if building(t, live, 2, "warehouse").Constructing || !building(t, current(t, conn, id), 2, "warehouse").Constructing {
+		t.Fatal("the live state does not show the finished warehouse, or the stored one already does")
+	}
+
+	dueTicks(t, conn, at(40), game.MaxCatchUpTicks)
+	replayed, err := game.Replay(ctx, conn, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := json.Marshal(replayed)
+	b, _ := json.Marshal(current(t, conn, id))
+	if string(a) != string(b) {
+		t.Fatalf("replay differs:\n%s\n%s", a, b)
+	}
+}
+
+func TestInstantActionsNeedARunningRound(t *testing.T) {
+	conn, _ := open(t)
+	id := started(t, conn)
+	game.SetPaused(ctx, conn, id, true, t0)
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0); code(err) != "round_not_running" {
+		t.Fatalf("hire in a paused round: %v", err)
+	}
+}
+
+func TestRoundSpeed(t *testing.T) {
+	conn, _ := open(t)
+	if _, err := game.CreateRoundWithSpeed(ctx, conn, "Fast", 15, 2, 3, "", t0); code(err) != "invalid_speed" {
+		t.Fatalf("speed 3: %v", err)
+	}
+	id, err := game.CreateRoundWithSpeed(ctx, conn, "Fast", 15, 2, 10, "", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	game.JoinRound(ctx, conn, id, account(t, conn, "alice"), "Alice Fabs", "fab_startup", t0)
+	game.StartRound(ctx, conn, id, t0)
+	submit(t, conn, id, 1, "build", engine.Params{"kind": "fab"}, t0)
+	if r, fab := mustRound(t, conn, id), building(t, current(t, conn, id), 1, "fab"); r.Speed != 10 || fab.ReadyAt != 360 {
+		t.Fatalf("speed %d, fab ready at %d", r.Speed, fab.ReadyAt)
 	}
 }

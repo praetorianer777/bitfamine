@@ -1,5 +1,6 @@
 import {
   Building2,
+  Construction,
   Factory,
   FlaskConical,
   Hammer,
@@ -12,7 +13,8 @@ import {
 import { useState } from "react";
 import { Badge, Bar, Button, Card, cx, Select } from "../components/ui";
 import { useI18n } from "../i18n";
-import { formatDuration, useDescribe } from "./describe";
+import { useRoundClock } from "./clock";
+import { formatCountdown, formatDuration, useDescribe } from "./describe";
 import type { Building, BuildOption, Params, RoundView } from "./types";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
@@ -42,11 +44,88 @@ function Levels({ level, max }: { level: number; max: number }) {
   );
 }
 
-function BuildingCard({ b, view, act }: { b: Building; view: RoundView; act: Act }) {
+/** Whether a new construction would wait in the build queue instead of starting now. */
+function wouldQueue(view: RoundView, building?: Building): boolean {
+  const busy = view.buildings.filter((b) => !b.ready).length;
+  return (
+    view.build_queue.length > 0 ||
+    busy >= view.rules.max_constructions ||
+    (building !== undefined && !building.ready)
+  );
+}
+
+function queueFull(view: RoundView): boolean {
+  return view.build_queue.length >= view.rules.max_queue;
+}
+
+/** Shows when a second of round time is reached: to the second today, else with the date. */
+function useFinishTime() {
+  const { locale, dateTime } = useI18n();
+  return (unixSeconds: number) => {
+    const date = new Date(unixSeconds * 1000);
+    return date.toDateString() === new Date().toDateString()
+      ? date.toLocaleTimeString(locale)
+      : dateTime(unixSeconds);
+  };
+}
+
+function Timer({ b, view, fetchedAt }: { b: Building; view: RoundView; fetchedAt: number }) {
+  const { t } = useI18n();
+  const clock = useRoundClock(view, fetchedAt);
+  const finish = useFinishTime();
+  const left = clock.left(b.ready_at);
+  return (
+    <div className="space-y-1">
+      <Bar value={b.build_seconds - left} max={b.build_seconds} tone="hot" />
+      <p className="flex flex-wrap justify-between gap-x-3 font-mono text-xs text-muted">
+        <span className="text-hot">
+          {left > 0
+            ? t("dashboard.readyIn", { time: formatCountdown(left) })
+            : t("dashboard.finishing")}
+        </span>
+        <span>{t("dashboard.finishAt", { time: finish(clock.wall(b.ready_at)) })}</span>
+      </p>
+    </div>
+  );
+}
+
+function CancelButton({ b, act }: { b: Building; act: Act }) {
+  const { t, credits } = useI18n();
+  const d = useDescribe();
+  if (b.refund === null) return null;
+  const refund = credits(b.refund);
+  return (
+    <Button
+      size="sm"
+      variant="danger"
+      onClick={() => {
+        if (
+          window.confirm(t("dashboard.cancelConfirm", { building: d.building(b.kind), refund }))
+        ) {
+          void act("cancel_construction", { building_id: b.id });
+        }
+      }}
+    >
+      <X className="size-3.5" />
+      {t("dashboard.cancelBuild", { refund })}
+    </Button>
+  );
+}
+
+function BuildingCard({
+  b,
+  view,
+  act,
+  fetchedAt,
+}: {
+  b: Building;
+  view: RoundView;
+  act: Act;
+  fetchedAt: number;
+}) {
   const { t, credits, number } = useI18n();
   const d = useDescribe(view.buildings);
   const [grade, setGrade] = useState(b.setting || "commodity");
-  const tickSeconds = view.round.tick_minutes * 60;
   const Icon = buildingIcons[b.kind] ?? Building2;
   const current = b.setting || "commodity";
 
@@ -69,6 +148,11 @@ function BuildingCard({ b, view, act }: { b: Building; view: RoundView; act: Act
     });
   }
 
+  const planned = view.build_queue.filter((q) => q.building_id === b.id).length;
+  const nextLevel = b.level + 1 + planned;
+  const upgradeCost = b.upgrade_cost === null ? null : b.upgrade_cost * 2 ** planned;
+  const queues = wouldQueue(view, b);
+
   return (
     <li
       className={cx(
@@ -86,14 +170,7 @@ function BuildingCard({ b, view, act }: { b: Building; view: RoundView; act: Act
         </div>
         {status}
       </div>
-      {!b.ready && (
-        <div className="space-y-1">
-          <Bar value={b.build_ticks - b.ticks_left} max={b.build_ticks} tone="hot" />
-          <p className="font-mono text-xs text-muted">
-            {t("dashboard.readyIn", { time: formatDuration(b.ticks_left * tickSeconds) })}
-          </p>
-        </div>
-      )}
+      {!b.ready && <Timer b={b} view={view} fetchedAt={fetchedAt} />}
       {output && <p className="text-sm text-muted">{output}</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2">
         {b.kind === "test_lab" && b.ready && (
@@ -121,18 +198,22 @@ function BuildingCard({ b, view, act }: { b: Building; view: RoundView; act: Act
             )}
           </>
         )}
-        {b.ready && b.upgrade_cost !== null && (
+        {upgradeCost !== null && nextLevel <= view.rules.max_building_level && (
           <Button
             size="sm"
             variant="ghost"
-            disabled={b.upgrade_cost > view.company.capital}
+            disabled={queues ? queueFull(view) : upgradeCost > view.company.capital}
             onClick={() => act("upgrade", { building_id: b.id })}
-            title={t("dashboard.upgradeHint")}
+            title={t(queues ? "dashboard.queueHint" : "dashboard.upgradeHint")}
           >
             <Hammer className="size-3.5" />
-            {t("dashboard.upgrade", { level: b.level + 1, cost: credits(b.upgrade_cost) })}
+            {t(queues ? "dashboard.upgradeQueued" : "dashboard.upgrade", {
+              level: nextLevel,
+              cost: credits(upgradeCost),
+            })}
           </Button>
         )}
+        {!b.ready && <CancelButton b={b} act={act} />}
       </div>
     </li>
   );
@@ -144,9 +225,10 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   const [grade, setGrade] = useState("server");
   const grades = view.rules.grades.filter((g) => (view.rules.min_test_lab_level[g] ?? 1) <= 1);
   const Icon = buildingIcons[option.kind] ?? Building2;
-  const facts = [t("dashboard.buildHours", { hours: option.build_hours })];
+  const facts = [formatDuration(option.build_seconds)];
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
   if (option.engineers) facts.push(t("dashboard.engineersShort", { count: option.engineers }));
+  const queues = wouldQueue(view);
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-rule bg-paper/70 p-4 transition hover:border-accent/50">
@@ -181,7 +263,8 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
       <Button
         className="mt-auto"
         variant="secondary"
-        disabled={option.cost > view.company.capital}
+        disabled={queues ? queueFull(view) : option.cost > view.company.capital}
+        title={queues ? t("dashboard.queueHint") : undefined}
         onClick={() =>
           act(
             "build",
@@ -189,36 +272,121 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
           )
         }
       >
-        {t("dashboard.build")}
+        {queues ? t("dashboard.buildQueued") : t("dashboard.build")}
       </Button>
     </div>
   );
 }
 
-export function Buildings({ view, act }: { view: RoundView; act: Act }) {
+/** Running constructions with their countdowns, then the build queue. */
+export function Constructions({
+  view,
+  act,
+  fetchedAt,
+}: {
+  view: RoundView;
+  act: Act;
+  fetchedAt: number;
+}) {
+  const { t, credits } = useI18n();
+  const d = useDescribe(view.buildings);
+  const running = view.buildings.filter((b) => !b.ready).sort((a, z) => a.ready_at - z.ready_at);
+  const busy = running.length;
+  return (
+    <Card
+      title={t("dashboard.constructionsTitle")}
+      icon={<Construction className="size-4" />}
+      actions={
+        <Badge tone={busy >= view.rules.max_constructions ? "warn" : "neutral"}>
+          {t("dashboard.slots", { busy, max: view.rules.max_constructions })}
+        </Badge>
+      }
+    >
+      {running.length === 0 && view.build_queue.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.constructionsEmpty")}</p>
+      ) : (
+        <ol className="space-y-3 text-sm">
+          {running.map((b) => (
+            <li key={b.id} className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {d.buildingName(b.id)} · {t("dashboard.level", { level: b.level })}
+                </span>
+                <CancelButton b={b} act={act} />
+              </div>
+              <Timer b={b} view={view} fetchedAt={fetchedAt} />
+            </li>
+          ))}
+          {view.build_queue.map((q, i) => (
+            <li
+              key={q.id}
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2"
+            >
+              <span className="space-y-0.5">
+                <span className="block">
+                  <span className="font-mono text-xs text-muted">{i + 1}. </span>
+                  {q.building_id ? d.buildingName(q.building_id) : d.building(q.kind)} ·{" "}
+                  {t("dashboard.level", { level: q.level })}
+                </span>
+                <span className="block font-mono text-xs text-muted">
+                  {credits(q.cost)} · {formatDuration(q.build_seconds)}
+                </span>
+                {q.waiting && (
+                  <span className="block text-xs text-warn">
+                    {t("dashboard.queueWaiting", { reason: d.reason(q.waiting) })}
+                  </span>
+                )}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => act("cancel_queued", { queue_id: q.id })}
+              >
+                <X className="size-3.5" />
+                {t("dashboard.unqueue")}
+              </Button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        {t("dashboard.buildHint", {
+          count: view.rules.max_constructions,
+          queue: view.rules.max_queue,
+          refund: view.rules.refund_percent,
+        })}
+      </p>
+    </Card>
+  );
+}
+
+export function Buildings({
+  view,
+  act,
+  fetchedAt,
+}: {
+  view: RoundView;
+  act: Act;
+  fetchedAt: number;
+}) {
   const { t } = useI18n();
   const [showBuild, setShowBuild] = useState(false);
-  const busy = view.buildings.filter((b) => !b.ready).length;
   return (
     <>
+      <Constructions view={view} act={act} fetchedAt={fetchedAt} />
       <Card
         title={t("dashboard.buildTitle")}
         icon={<Plus className="size-4" />}
         actions={
-          <div className="flex items-center gap-3">
-            <Badge tone={busy >= view.rules.max_constructions ? "warn" : "neutral"}>
-              {t("dashboard.slots", { busy, max: view.rules.max_constructions })}
-            </Badge>
-            <Button
-              size="sm"
-              variant={showBuild ? "ghost" : "primary"}
-              onClick={() => setShowBuild(!showBuild)}
-              aria-expanded={showBuild}
-            >
-              {showBuild ? <X className="size-4" /> : <Plus className="size-4" />}
-              {showBuild ? t("dashboard.close") : t("dashboard.openCatalog")}
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant={showBuild ? "ghost" : "primary"}
+            onClick={() => setShowBuild(!showBuild)}
+            aria-expanded={showBuild}
+          >
+            {showBuild ? <X className="size-4" /> : <Plus className="size-4" />}
+            {showBuild ? t("dashboard.close") : t("dashboard.openCatalog")}
+          </Button>
         }
       >
         {showBuild ? (
@@ -228,15 +396,13 @@ export function Buildings({ view, act }: { view: RoundView; act: Act }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted">
-            {t("dashboard.buildHint", { count: view.rules.max_constructions })}
-          </p>
+          <p className="text-sm text-muted">{t("dashboard.catalogHint")}</p>
         )}
       </Card>
       <Card title={t("dashboard.buildingsTitle")} icon={<Factory className="size-4" />}>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {view.buildings.map((b) => (
-            <BuildingCard key={b.id} b={b} view={view} act={act} />
+            <BuildingCard key={b.id} b={b} view={view} act={act} fetchedAt={fetchedAt} />
           ))}
         </ul>
       </Card>

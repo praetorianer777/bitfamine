@@ -111,38 +111,61 @@ func TestRoundNeedsMembership(t *testing.T) {
 	}
 }
 
-func TestActionIsQueuedThenApplied(t *testing.T) {
+func TestBuildTakesEffectAtOnceAndOrdersAtTheTick(t *testing.T) {
 	c := newClient(t)
 	c.login("alice", false)
 	round := c.newRound()
 	c.join(round, "Acme Memory", "fab_startup")
-	if status, body := c.act(round, "build", map[string]any{"kind": "fab", "ignored": "x"}); status != 201 {
+	if status, body := c.act(round, "build", map[string]any{"kind": "fab"}); status != 400 || body["error"] != "round_not_running" {
+		t.Fatalf("build before the start: %d %v", status, body)
+	}
+	ctx := context.Background()
+	game.StartRound(ctx, c.conn, round, time.Now())
+
+	status, body := c.act(round, "build", map[string]any{"kind": "fab", "ignored": "x"})
+	if status != 201 || body["instant"] != true {
+		t.Fatalf("%d %v", status, body)
+	}
+	view := c.view(round)
+	capital := view["company"].(map[string]any)["capital"]
+	if capital != float64(engine.StartCapital-engine.LevelCost("fab", 1, "fab_startup")) {
+		t.Fatalf("capital %v", capital)
+	}
+	buildings := view["buildings"].([]any)
+	fab := buildings[len(buildings)-1].(map[string]any)
+	if fab["kind"] != "fab" || fab["ready"] != false || fab["seconds_left"].(float64) < 3590 || fab["refund"] == nil {
+		t.Fatalf("fab %v", fab)
+	}
+	if events := view["events"].([]any); len(events) == 0 || events[0].(map[string]any)["kind"] != "build_done" {
+		t.Fatalf("events %v", events)
+	}
+	if status, body := c.act(round, "build", map[string]any{"kind": "office"}); status != 201 {
+		t.Fatalf("%d %v", status, body)
+	}
+	if status, body := c.act(round, "build", map[string]any{"kind": "grid"}); status != 201 {
+		t.Fatalf("%d %v", status, body)
+	}
+	queue := c.view(round)["build_queue"].([]any)
+	if len(queue) != 1 || queue[0].(map[string]any)["kind"] != "grid" || queue[0].(map[string]any)["cost"] == nil {
+		t.Fatalf("build queue %v", queue)
+	}
+
+	order := map[string]any{"item": engine.Wafer, "side": "buy", "price": 2_000, "amount": 5, "ignored": "x"}
+	if status, body := c.act(round, "place_order", order); status != 201 || body["instant"] != false {
 		t.Fatalf("%d %v", status, body)
 	}
 	queued := c.view(round)["queued"].([]any)
 	if len(queued) != 1 {
 		t.Fatalf("queued %v", queued)
 	}
-	if params := queued[0].(map[string]any)["params"].(map[string]any); len(params) != 1 || params["kind"] != "fab" {
+	if params := queued[0].(map[string]any)["params"].(map[string]any); len(params) != 4 || params["ignored"] != nil {
 		t.Fatalf("params %v", params)
 	}
-
-	ctx := context.Background()
-	game.StartRound(ctx, c.conn, round, time.Now())
 	if _, _, err := game.RunTick(ctx, c.conn, round, time.Now(), -1); err != nil {
 		t.Fatal(err)
 	}
-	view := c.view(round)
-	if len(view["queued"].([]any)) != 0 {
-		t.Fatal("action still queued")
-	}
-	capital := view["company"].(map[string]any)["capital"]
-	if capital != float64(engine.StartCapital-engine.LevelCost("fab", 1, "fab_startup")) {
-		t.Fatalf("capital %v", capital)
-	}
-	events := view["events"].([]any)
-	if len(events) == 0 || events[0].(map[string]any)["kind"] != "build_done" {
-		t.Fatalf("events %v", events)
+	if queued := c.view(round)["queued"].([]any); len(queued) != 0 {
+		t.Fatalf("still queued %v", queued)
 	}
 }
 
@@ -172,7 +195,7 @@ func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
 	round := c.newRound()
 	c.login("bob", false)
 	c.join(round, "Bob Co", "broker")
-	_, body := c.act(round, "hire", map[string]any{"count": 1})
+	_, body := c.act(round, "cancel_order", map[string]any{"order_id": 1})
 	bobs := int64(body["id"].(float64))
 
 	c.login("alice", false)
@@ -181,7 +204,7 @@ func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
 	if status, _ := c.do("DELETE", path, map[string]any{}); status != 404 {
 		t.Fatalf("withdrawing bob's action answered %d", status)
 	}
-	_, body = c.act(round, "hire", map[string]any{"count": 2})
+	_, body = c.act(round, "cancel_order", map[string]any{"order_id": 2})
 	own := fmt.Sprintf("/api/rounds/%d/actions/%d", round, int64(body["id"].(float64)))
 	if status, _ := c.do("DELETE", own, map[string]any{}); status != 200 {
 		t.Fatalf("withdrawing own action answered %d", status)
