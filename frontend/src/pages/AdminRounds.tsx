@@ -1,14 +1,80 @@
 import { type FormEvent, useState } from "react";
 import { api } from "../api";
-import { Alert, Badge, Button, Card, Field, Input, Loading } from "../components/ui";
+import { Alert, Badge, Button, Card, Field, Input, Loading, Select } from "../components/ui";
 import type { RoundSummary } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
 
-type RoundList = { rounds: RoundSummary[]; now: number };
+type RoundList = { rounds: RoundSummary[]; now: number; strategies: string[] };
 
-function RoundRow({ round, reload }: { round: RoundSummary; reload: () => Promise<void> }) {
+function AddBot({
+  round,
+  strategies,
+  reload,
+}: {
+  round: RoundSummary;
+  strategies: string[];
+  reload: () => Promise<void>;
+}) {
+  const { t, label, error: describeError } = useI18n();
+  const [strategy, setStrategy] = useState(strategies[0] ?? "");
+  const [name, setName] = useState("");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = await run(() =>
+      api.post(`/api/admin/rounds/${round.id}/bots`, { strategy, name }),
+    );
+    if (result) {
+      setName("");
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.botHint")}
+    >
+      <Select
+        value={strategy}
+        onChange={(e) => setStrategy(e.target.value)}
+        aria-label={t("adminRounds.botStrategy")}
+      >
+        {strategies.map((s) => (
+          <option key={s} value={s}>
+            {label(`adminRounds.strategies.${s}`)}
+          </option>
+        ))}
+      </Select>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={40}
+        placeholder={t("adminRounds.botName")}
+        aria-label={t("adminRounds.botName")}
+        className="w-56"
+      />
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addBot")}
+      </Button>
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
+
+function RoundRow({
+  round,
+  strategies,
+  reload,
+}: {
+  round: RoundSummary;
+  strategies: string[];
+  reload: () => Promise<void>;
+}) {
   const { t, label, error: describeError } = useI18n();
   const [count, setCount] = useState("10");
   const { busy, error, run } = useAction();
@@ -69,6 +135,9 @@ function RoundRow({ round, reload }: { round: RoundSummary; reload: () => Promis
           </Button>
         )}
       </div>
+      {round.status === "open" && round.players < round.max_players && (
+        <AddBot round={round} strategies={strategies} reload={reload} />
+      )}
       {error && <Alert>{describeError(error)}</Alert>}
     </li>
   );
@@ -141,7 +210,12 @@ export function AdminRounds() {
         {list.data?.rounds.length === 0 && <p className="text-muted">{t("adminRounds.empty")}</p>}
         <ul className="divide-y divide-rule/70">
           {list.data?.rounds.map((round) => (
-            <RoundRow key={round.id} round={round} reload={list.reload} />
+            <RoundRow
+              key={round.id}
+              round={round}
+              strategies={list.data?.strategies ?? []}
+              reload={list.reload}
+            />
           ))}
         </ul>
         <p className="mt-4 text-xs text-muted">{t("adminRounds.advanceHint")}</p>

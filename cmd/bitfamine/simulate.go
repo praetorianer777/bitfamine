@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/config"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+)
+
+func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
+	flags := flag.NewFlagSet("simulate", flag.ExitOnError)
+	days := flags.Int64("days", 35, "length of the round in game days")
+	tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
+	every := flags.Int64("every", 7, "print the standings every this many days")
+	bots := flags.String("bots", strings.Join(bot.Names(), ","),
+		"comma-separated strategies, one company each: "+strings.Join(bot.Names(), ", "))
+	flags.Parse(args)
+	if *tickMinutes < 1 || (24*60)%*tickMinutes != 0 || *days < 1 || *every < 1 {
+		return fmt.Errorf("invalid -days, -tick-minutes or -every")
+	}
+
+	w := engine.NewWorld("simulation", 24*60 / *tickMinutes)
+	for i, name := range strings.Split(*bots, ",") {
+		s, ok := bot.Lookup(strings.TrimSpace(name))
+		if !ok {
+			return fmt.Errorf("unknown strategy %q", name)
+		}
+		c, err := engine.FoundCompany(w, fmt.Sprintf("%s %d", s.Name, i+1), s.Archetype, false)
+		if err != nil {
+			return err
+		}
+		c.Strategy = s.Name
+	}
+
+	rejected := map[string]int{}
+	bot.Simulate(w, *days*w.TicksPerDay, func(w *engine.World, events []engine.Event) {
+		for _, e := range events {
+			if e.Kind == "action_rejected" {
+				rejected[fmt.Sprint(e.Payload["action"], ": ", e.Payload["reason"])]++
+			}
+		}
+		day := w.Tick / w.TicksPerDay
+		if w.Tick%w.TicksPerDay == 0 && (day%*every == 0 || day == *days) {
+			printStandings(w, day)
+		}
+	})
+	for reason, n := range rejected {
+		fmt.Printf("rejected %s: %d\n", reason, n)
+	}
+	return nil
+}
+
+func printStandings(w *engine.World, day int64) {
+	credits := func(cents int64) string { return fmt.Sprintf("%.0f", float64(cents)/engine.Credit) }
+	fmt.Printf("day %d\n", day)
+	out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(out, "company\tcapital\tvalue\tbuildings\tengineers\t")
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		fmt.Fprintf(out, "%s\t%s\t%s\t%d\t%d\t\n", c.Name, credits(c.Capital),
+			credits(bot.Value(w, c)), len(c.Buildings), c.Engineers)
+	}
+	out.Flush()
+	var prices []string
+	for _, item := range engine.Items {
+		prices = append(prices, fmt.Sprintf("%s %.2f", item, float64(w.Market.Prices[item])/engine.Credit))
+	}
+	fmt.Printf("prices: %s\n\n", strings.Join(prices, ", "))
+}

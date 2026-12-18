@@ -13,11 +13,13 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/praetorianer777/bitfamine/frontend"
 	"github.com/praetorianer777/bitfamine/internal/auth"
+	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/game"
@@ -31,7 +33,8 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
-  round        manage rounds: create, list, start, pause, resume, advance
+  round        manage rounds: create, list, start, pause, resume, advance, add-bot
+  simulate     play a whole round with bots only, without a database
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
 `
 
@@ -53,6 +56,7 @@ func main() {
 		"migrate":     cmdMigrate,
 		"invite":      cmdInvite,
 		"round":       cmdRound,
+		"simulate":    cmdSimulate,
 		"healthcheck": cmdHealthcheck,
 	}
 	run, ok := commands[os.Args[1]]
@@ -117,11 +121,12 @@ func cmdInvite(ctx context.Context, settings config.Settings, args []string) err
 	return nil
 }
 
-const roundUsage = `usage:
+var roundUsage = `usage:
   bitfamine round create NAME [-tick-minutes 15] [-days 35]
   bitfamine round list
   bitfamine round start|pause|resume ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
+  bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
 `
 
 func cmdRound(ctx context.Context, settings config.Settings, args []string) error {
@@ -189,6 +194,17 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 			return err
 		}
 		fmt.Printf("round %d is at tick %d\n", id, tick)
+		return nil
+	case "add-bot":
+		flags := flag.NewFlagSet("round add-bot", flag.ExitOnError)
+		strategy := flags.String("strategy", "", "the bot's strategy")
+		name := flags.String("name", "", "company name; generated when empty")
+		flags.Parse(args[1:])
+		company, err := game.AddBot(ctx, conn, id, *name, *strategy, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("added company %d to round %d\n", company, id)
 		return nil
 	}
 	fmt.Fprint(os.Stderr, roundUsage)

@@ -78,7 +78,7 @@ export type GameEvent = {
   public: boolean;
 };
 
-export type CompanyRef = { id: number; name: string; archetype: string };
+export type CompanyRef = { id: number; name: string; archetype: string; bot?: boolean };
 
 export type RoundView = {
   round: RoundSummary;

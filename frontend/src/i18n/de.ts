@@ -135,6 +135,7 @@ export const de: Messages = {
     logTime: "Tag {day}, {time}",
     rivalsTitle: "Konkurrenz",
     rivalsEmpty: "Du bist allein. Noch.",
+    bot: "Bot",
     you: "du",
   },
   adminRounds: {
@@ -152,6 +153,17 @@ export const de: Messages = {
       "Führt Ticks sofort aus, vor der Uhr (zum Testen). Die Uhr läuft danach ab dem neuen Tick weiter.",
     empty: "Noch keine Runden.",
     tick: "Tick {tick} von {total}",
+    addBot: "Bot hinzufügen",
+    botStrategy: "Bot-Strategie",
+    botName: "Firmenname (optional)",
+    botHint:
+      "Bots spielen nach festen Strategien, damit sich eine Runde ohne Menschen testen lässt.",
+    strategies: {
+      integrated: "Integriert: Fabs und Testlabore",
+      foundry: "Foundry: verkauft Wafer",
+      assembler: "Montage: kauft Wafer, verkauft Chips",
+      trader: "Händler: stellt Kurse",
+    },
   },
   game: {
     status: {
@@ -276,6 +288,7 @@ export const de: Messages = {
     note_too_long: "Die Notiz ist zu lang (höchstens 100 Zeichen).",
     invalid_company_name: "Firmennamen haben 3–40 Zeichen.",
     invalid_archetype: "Unbekannter Archetyp.",
+    invalid_strategy: "Unbekannte Bot-Strategie.",
     round_not_open: "Diese Runde ist nicht (mehr) offen.",
     already_joined: "Du spielst in dieser Runde schon mit.",
     round_full: "Diese Runde ist voll.",

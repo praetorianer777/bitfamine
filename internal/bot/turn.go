@@ -1,0 +1,226 @@
+package bot
+
+import (
+	"math"
+	"slices"
+
+	"github.com/praetorianer777/bitfamine/internal/engine"
+)
+
+// turn collects one company's actions for one tick. It keeps its own view of
+// money, buildings and staff, so that later decisions in the same turn see the
+// effect of earlier ones before the engine has applied them.
+type turn struct {
+	w         *engine.World
+	c         *engine.Company
+	capital   int64
+	planned   []engine.Building
+	hired     int64
+	cancelled []int64
+	actions   []engine.Action
+}
+
+func newTurn(w *engine.World, c *engine.Company) *turn {
+	return &turn{w: w, c: c, capital: c.Capital, planned: slices.Clone(c.Buildings)}
+}
+
+func (t *turn) do(kind string, p engine.Params) {
+	t.actions = append(t.actions, engine.Action{CompanyID: t.c.ID, Kind: kind, Params: p})
+}
+
+func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
+
+// reserve is the money a bot never spends: three days of salaries and a buffer.
+func (t *turn) reserve() int64 {
+	return t.engineers()*engine.SalaryPerDay*3 + 1_000*engine.Credit
+}
+
+func (t *turn) levels(kind string) int64 {
+	var sum int64
+	for _, b := range t.planned {
+		if b.Kind == kind {
+			sum += b.Level
+		}
+	}
+	return sum
+}
+
+func (t *turn) underway(kind string) bool {
+	for _, b := range t.planned {
+		if b.Kind == kind && !b.Operational(t.w.Tick) {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *turn) constructing() int {
+	n := 0
+	for _, b := range t.planned {
+		if !b.Operational(t.w.Tick) {
+			n++
+		}
+	}
+	return n
+}
+
+// demand sums what the producers, built or planned, need of power or staff.
+func (t *turn) demand(need func(engine.BuildingSpec) int64) int64 {
+	var sum int64
+	for _, b := range t.planned {
+		sum += need(engine.Buildings[b.Kind]) * b.Level
+	}
+	return sum
+}
+
+func power(s engine.BuildingSpec) int64     { return s.PowerKW }
+func engineers(s engine.BuildingSpec) int64 { return s.Engineers }
+
+func (t *turn) build(kind, grade string) bool {
+	if t.constructing() >= engine.MaxConcurrentConstructions {
+		return false
+	}
+	cost := engine.LevelCost(kind, 1, t.c.Archetype)
+	if t.capital-cost < t.reserve() {
+		return false
+	}
+	p := engine.Params{"kind": kind}
+	if grade != "" {
+		p["grade"] = grade
+	}
+	t.do("build", p)
+	t.capital -= cost
+	t.planned = append(t.planned,
+		engine.Building{Kind: kind, Level: 1, ReadyAt: math.MaxInt64, Setting: grade})
+	return true
+}
+
+func (t *turn) hire(count int64) bool {
+	room := t.c.Capacity("office", t.w.Tick) - t.engineers()
+	if room < count {
+		if !t.underway("office") {
+			t.build("office", "")
+		}
+		return false
+	}
+	cost := count * engine.HireCost
+	if t.capital-cost < t.reserve()+count*engine.SalaryPerDay*3 {
+		return false
+	}
+	t.do("hire", engine.Params{"count": count})
+	t.capital -= cost
+	t.hired += count
+	return true
+}
+
+// grow adds one producer, but first the grid and the staff it will need. It
+// reports whether the producer itself was ordered.
+func (t *turn) grow(kind, grade string) bool {
+	spec := engine.Buildings[kind]
+	gridCapacity := t.levels("grid") * engine.Buildings["grid"].Capacity
+	if t.demand(power)+spec.PowerKW > gridCapacity {
+		if !t.underway("grid") {
+			t.build("grid", "")
+		}
+		return false
+	}
+	if missing := t.demand(engineers) + spec.Engineers - t.engineers(); missing > 0 {
+		t.hire(missing)
+		return false
+	}
+	return t.build(kind, grade)
+}
+
+// keepStorage adds a warehouse once the stock fills 70% of the space.
+func (t *turn) keepStorage() {
+	capacity := t.levels("warehouse") * engine.Buildings["warehouse"].Capacity
+	if t.c.StoredUnits()*10 > capacity*7 && !t.underway("warehouse") {
+		t.build("warehouse", "")
+	}
+}
+
+func (t *turn) orders(item, side string) []engine.Order {
+	var own []engine.Order
+	for _, o := range t.w.Market.Orders {
+		if o.CompanyID == t.c.ID && o.Item == item && o.Side == side {
+			own = append(own, o)
+		}
+	}
+	return own
+}
+
+func (t *turn) cancel(o engine.Order) {
+	t.do("cancel_order", engine.Params{"order_id": o.ID})
+	t.cancelled = append(t.cancelled, o.ID)
+	if o.Side == "buy" {
+		t.capital += o.Price * o.Amount
+	}
+}
+
+// incoming counts the units the company's buy orders will still bring in, as the
+// engine does when it checks storage for a new buy order.
+func (t *turn) incoming() int64 {
+	var sum int64
+	for _, o := range t.w.Market.Orders {
+		if o.CompanyID == t.c.ID && o.Side == "buy" && !slices.Contains(t.cancelled, o.ID) {
+			sum += o.Amount
+		}
+	}
+	return sum
+}
+
+func (t *turn) place(item, side string, price, amount int64) {
+	t.do("place_order", engine.Params{"item": item, "side": side, "price": price, "amount": amount})
+	if side == "buy" {
+		t.capital -= price * amount
+	}
+}
+
+// sell offers the stock above keep at the world's bid, once at least batch units
+// are on hand and no earlier offer is still open.
+func (t *turn) sell(item string, keep, batch int64) {
+	price := engine.WorldBid(t.w, item)
+	stock := t.c.Amount(item)
+	open := false
+	for _, o := range t.orders(item, "sell") {
+		// An order below the bid is still filled at the bid; only one above it is
+		// stuck.
+		if o.Price > price {
+			t.cancel(o)
+			stock += o.Amount
+		} else {
+			open = true
+		}
+	}
+	if amount := stock - keep; !open && amount >= max(1, batch) {
+		t.place(item, "sell", price, amount)
+	}
+}
+
+// buy keeps about want units of item on hand, paying the world's ask. It tops up
+// once stock and open buy orders fall below half of want.
+func (t *turn) buy(item string, want int64) {
+	price := engine.WorldAsk(t.w, item)
+	have := t.c.Amount(item)
+	for _, o := range t.orders(item, "buy") {
+		if o.Price < price {
+			t.cancel(o)
+		} else {
+			have += o.Amount
+		}
+	}
+	if have*2 > want {
+		return
+	}
+	amount := min(want-have,
+		t.c.FreeStorage(t.w.Tick)-t.incoming(),
+		(t.capital-t.reserve())/price)
+	if amount > 0 {
+		t.place(item, "buy", price, amount)
+	}
+}
+
+// worthMaking tells whether the world still pays at least 70% of the base price.
+func (t *turn) worthMaking(item string) bool {
+	return engine.WorldBid(t.w, item)*10 >= engine.BasePrices[item]*7
+}

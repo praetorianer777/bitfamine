@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 )
@@ -196,45 +197,19 @@ func CreateRound(ctx context.Context, conn *sql.DB, name string, tickMinutes, da
 
 // JoinRound founds the account's company in an open round and returns its id.
 func JoinRound(ctx context.Context, conn *sql.DB, roundID, accountID int64, companyName, archetype string, now time.Time) (int64, error) {
-	companyName = strings.TrimSpace(companyName)
-	if n := utf8.RuneCountInString(companyName); n < 3 || n > 40 {
-		return 0, refuse("invalid_company_name")
-	}
 	if !slices.Contains(engine.Archetypes, archetype) {
 		return 0, refuse("invalid_archetype")
 	}
 	var companyID int64
 	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
-		r, err := GetRound(ctx, tx, roundID)
-		if err != nil {
-			return err
-		}
-		if r == nil || r.Status != "open" {
-			return refuse("round_not_open")
-		}
 		if id, err := CompanyForAccount(ctx, tx, roundID, accountID); err != nil {
 			return err
 		} else if id != 0 {
 			return refuse("already_joined")
 		}
-		w, err := LoadState(ctx, tx, roundID, 0)
+		var err error
+		companyID, err = foundCompany(ctx, tx, roundID, companyName, archetype, "", now)
 		if err != nil {
-			return err
-		}
-		if len(w.Companies) >= MaxPlayers {
-			return refuse("round_full")
-		}
-		for _, c := range w.Companies {
-			if strings.EqualFold(c.Name, companyName) {
-				return refuse("company_name_taken")
-			}
-		}
-		company, err := engine.FoundCompany(w, companyName, archetype, false)
-		if err != nil {
-			return err
-		}
-		companyID = company.ID
-		if err := saveState(ctx, tx, roundID, w, now, true); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO player (round_id, account_id, company_id, joined_at)
@@ -242,6 +217,62 @@ func JoinRound(ctx context.Context, conn *sql.DB, roundID, accountID int64, comp
 		return err
 	})
 	return companyID, err
+}
+
+// AddBot founds a company in an open round that the bot strategy plays, and
+// returns its id. An empty name becomes "<strategy> bot <company id>".
+func AddBot(ctx context.Context, conn *sql.DB, roundID int64, companyName, strategy string, now time.Time) (int64, error) {
+	s, ok := bot.Lookup(strategy)
+	if !ok {
+		return 0, refuse("invalid_strategy")
+	}
+	var companyID int64
+	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		name := companyName
+		if strings.TrimSpace(name) == "" {
+			n, err := CountCompanies(ctx, tx, roundID)
+			if err != nil {
+				return err
+			}
+			name = fmt.Sprintf("%s bot %d", strategy, n+1)
+		}
+		var err error
+		companyID, err = foundCompany(ctx, tx, roundID, name, s.Archetype, strategy, now)
+		return err
+	})
+	return companyID, err
+}
+
+func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetype, strategy string, now time.Time) (int64, error) {
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n < 3 || n > 40 {
+		return 0, refuse("invalid_company_name")
+	}
+	r, err := GetRound(ctx, tx, roundID)
+	if err != nil {
+		return 0, err
+	}
+	if r == nil || r.Status != "open" {
+		return 0, refuse("round_not_open")
+	}
+	w, err := LoadState(ctx, tx, roundID, 0)
+	if err != nil {
+		return 0, err
+	}
+	if len(w.Companies) >= MaxPlayers {
+		return 0, refuse("round_full")
+	}
+	for _, c := range w.Companies {
+		if strings.EqualFold(c.Name, name) {
+			return 0, refuse("company_name_taken")
+		}
+	}
+	company, err := engine.FoundCompany(w, name, archetype, false)
+	if err != nil {
+		return 0, err
+	}
+	company.Strategy = strategy
+	return company.ID, saveState(ctx, tx, roundID, w, now, true)
 }
 
 func StartRound(ctx context.Context, conn *sql.DB, roundID int64, now time.Time) error {
@@ -295,10 +326,15 @@ func CompanyForAccount(ctx context.Context, q db.Querier, roundID, accountID int
 	return id, err
 }
 
-func CountPlayers(ctx context.Context, q db.Querier, roundID int64) (int, error) {
-	var n int
-	err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM player WHERE round_id = ?", roundID).Scan(&n)
-	return n, err
+// CountCompanies counts the companies in the round, people's and bots'.
+func CountCompanies(ctx context.Context, q db.Querier, roundID int64) (int, error) {
+	var n sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT json_array_length(state_json, '$.companies')
+		FROM world_state WHERE round_id = ? ORDER BY tick DESC LIMIT 1`, roundID).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return int(n.Int64), err
 }
 
 // SubmitAction queues an action for the next tick. The engine validates its
@@ -422,6 +458,19 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		state, err := LoadState(ctx, tx, roundID, r.CurrentTick)
 		if err != nil {
 			return err
+		}
+		// Bot actions are queued like a player's, so the tick and a later replay
+		// apply them from the stored queue.
+		for _, a := range bot.Decide(state) {
+			params, err := json.Marshal(a.Params)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO game_action
+				(round_id, company_id, kind, params_json, submitted_at) VALUES (?, ?, ?, ?, ?)`,
+				roundID, a.CompanyID, a.Kind, params, now.Unix()); err != nil {
+				return err
+			}
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT id, company_id, kind, params_json FROM game_action
 			WHERE round_id = ? AND applied_tick IS NULL ORDER BY id`, roundID)
