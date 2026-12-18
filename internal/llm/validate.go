@@ -2,9 +2,11 @@ package llm
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -103,7 +105,15 @@ func validate(s map[string]any, v any, path string) error {
 		}
 	case map[string]any:
 		props, _ := s["properties"].(map[string]any)
-		for name, x := range v {
+		// Fields with a const go first, so a reply of another shape fails as a
+		// mismatch and firstMatch reports the shape it was meant to be; the rest
+		// go in name order, so the error is the same on every run.
+		names := slices.Sorted(maps.Keys(v))
+		slices.SortStableFunc(names, func(a, b string) int {
+			return cmp.Compare(hasConst(props, b), hasConst(props, a))
+		})
+		for _, name := range names {
+			x := v[name]
 			sub, known := props[name].(map[string]any)
 			if !known {
 				if extra, ok := s["additionalProperties"].(bool); ok && !extra {
@@ -140,6 +150,15 @@ func validate(s map[string]any, v any, path string) error {
 		}
 	}
 	return nil
+}
+
+func hasConst(props map[string]any, name string) int {
+	if sub, ok := props[name].(map[string]any); ok {
+		if _, ok := sub["const"]; ok {
+			return 1
+		}
+	}
+	return 0
 }
 
 func firstMatch(options []any, v any, path string, exactlyOne bool) error {
