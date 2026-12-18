@@ -84,14 +84,14 @@ func TestNPCEnvelopeFollowsPersonaAndReputation(t *testing.T) {
 	w := world(t)
 	n := NPC{Buys: []string{hbm}, MaxPayBPS: 15_000, Daily: map[string]int64{hbm: -800}}
 	partner := w.Company(1)
-	l, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	l, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	if l.Price != engine.WorldAsk(w, hbm)*15_000/10_000 || l.MaxUnitsPerDay != 800 {
 		t.Fatalf("limits %+v", l)
 	}
 	partner.Reputation = 100
-	trusted, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	trusted, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	partner.Reputation = 0
-	shady, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	shady, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	if !(shady.Price < l.Price && l.Price < trusted.Price) {
 		t.Errorf("reputation does not move the price: %d %d %d", shady.Price, l.Price, trusted.Price)
 	}

@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"slices"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
@@ -33,7 +34,19 @@ func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
 // buffer.
 func (t *turn) reserve() int64 {
 	daily := engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay
-	return daily*3 + 1_000*engine.Credit
+	return daily*3 + 1_000*engine.Credit + t.owed()
+}
+
+// owed is what the company still has to pay for deliveries of the contracts
+// it buys under, counted in full so the money is there at every midnight.
+func (t *turn) owed() int64 {
+	var sum int64
+	for _, k := range t.w.Contracts {
+		if k.Status == engine.ContractActive && k.Terms.Buyer == t.c.ID {
+			sum += max(0, k.Terms.UnitsPerDay*k.Terms.Days-k.Delivered) * k.Terms.Price
+		}
+	}
+	return sum
 }
 
 func (t *turn) levels(kind string) int64 {
@@ -182,6 +195,7 @@ func (t *turn) place(item, side string, price, amount int64) {
 func (t *turn) sell(item string, keep, batch int64) {
 	price := engine.WorldBid(t.w, item)
 	stock := t.c.Amount(item)
+	keep += deal.Due(t.w, t.c.ID, item)
 	open := false
 	for _, o := range t.orders(item, "sell") {
 		// An order below the bid is still filled at the bid; only one above it is
