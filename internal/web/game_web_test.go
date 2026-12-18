@@ -456,3 +456,49 @@ func TestAdminReadsTheLLMLog(t *testing.T) {
 		t.Errorf("a player read the LLM log: %d", status)
 	}
 }
+
+func TestAdminStartsFinishesAndDeletesRounds(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	status, created := c.do("POST", "/api/admin/rounds", map[string]any{"name": "Now", "tick_minutes": 15, "days": 2, "start": true})
+	if status != 201 {
+		t.Fatalf("create: %d %v", status, created)
+	}
+	id := int64(created["id"].(float64))
+	base := fmt.Sprintf("/api/admin/rounds/%d", id)
+	round := func() map[string]any {
+		_, list := c.do("GET", "/api/admin/rounds", nil)
+		for _, r := range list["rounds"].([]any) {
+			if r := r.(map[string]any); int64(r["id"].(float64)) == id {
+				return r
+			}
+		}
+		return nil
+	}
+	if r := round(); r["status"] != "running" {
+		t.Fatalf("not started: %v", r)
+	}
+	c.do("POST", base+"/advance", map[string]any{"count": 5})
+	if status, body := c.do("POST", base+"/finish", map[string]any{}); status != 200 {
+		t.Fatalf("finish: %d %v", status, body)
+	}
+	if r := round(); r["status"] != "finished" || r["total_ticks"] != 5.0 {
+		t.Fatalf("after finish: %v", r)
+	}
+	if status, body := c.do("POST", base+"/finish", map[string]any{}); status != 400 || body["error"] != "round_not_running" {
+		t.Fatalf("finish twice: %d %v", status, body)
+	}
+	if status, _ := c.do("GET", fmt.Sprintf("/api/rounds/%d/results", id), nil); status != 200 {
+		t.Fatalf("results: %d", status)
+	}
+	if status, _ := c.do("DELETE", base, map[string]any{}); status != 200 || round() != nil {
+		t.Fatalf("delete: %d", status)
+	}
+	if status, _ := c.do("DELETE", base, map[string]any{}); status != 404 {
+		t.Fatalf("delete twice: %d", status)
+	}
+	c.login("alice", false)
+	if status, _ := c.do("DELETE", "/api/admin/rounds/1", map[string]any{}); status != 403 {
+		t.Errorf("a player deleted a round: %d", status)
+	}
+}

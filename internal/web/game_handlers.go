@@ -360,12 +360,16 @@ func (s *Server) adminCreateRound(w http.ResponseWriter, r *http.Request, _ *aut
 		Name        string `json:"name"`
 		TickMinutes int64  `json:"tick_minutes"`
 		Days        int64  `json:"days"`
+		Start       bool   `json:"start"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	id, err := game.CreateRound(r.Context(), s.DB, body.Name, body.TickMinutes, body.Days, "", s.now())
+	if err == nil && body.Start {
+		err = game.StartRound(r.Context(), s.DB, id, s.now())
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -439,6 +443,19 @@ func (s *Server) adminAddNPC(w http.ResponseWriter, r *http.Request, _ *auth.Acc
 	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": companyID})
 }
 
+func (s *Server) adminDeleteRound(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if err := game.DeleteRound(r.Context(), s.DB, id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
 	id, ok := pathID(r, "id")
 	if !ok {
@@ -454,6 +471,8 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 		err = game.SetPaused(ctx, s.DB, id, true, now)
 	case "resume":
 		err = game.SetPaused(ctx, s.DB, id, false, now)
+	case "finish":
+		err = game.FinishRound(ctx, s.DB, id)
 	case "advance":
 		var body struct {
 			Count int `json:"count"`

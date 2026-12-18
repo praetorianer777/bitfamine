@@ -50,7 +50,7 @@ export function Card({
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "hot";
+  variant?: "primary" | "secondary" | "ghost" | "hot" | "danger";
   size?: "md" | "sm";
   busy?: boolean;
 };
@@ -77,6 +77,7 @@ export function Button({
         variant === "secondary" &&
           "border border-accent/40 text-accent hover:border-accent hover:bg-accent/10",
         variant === "ghost" && "px-2 py-1 text-muted hover:text-accent",
+        variant === "danger" && "border border-bad/40 text-bad hover:border-bad hover:bg-bad/10",
         className,
       )}
     >
