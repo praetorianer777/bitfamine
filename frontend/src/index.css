@@ -51,6 +51,7 @@
   h3 {
     font-family: var(--font-display);
     letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
   }
 
   ::selection {

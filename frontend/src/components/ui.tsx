@@ -34,9 +34,9 @@ export function Card({
       )}
     >
       {(title || actions) && (
-        <header className="mb-4 flex items-center justify-between gap-4">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {title && (
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-accent">
+            <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-accent">
               {icon}
               {title}
             </h2>

@@ -124,7 +124,9 @@ export function Home() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold">{t("home.welcome", { login: account?.login ?? "" })}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">
+          {t("home.welcome", { login: account?.login ?? "" })}
+        </h1>
         <p className="mt-2 max-w-2xl text-muted">{t("home.intro")}</p>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">

@@ -75,7 +75,7 @@ export function Results() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold">
+        <h1 className="text-2xl font-bold sm:text-3xl">
           {final
             ? t("results.title", { round: round.name })
             : t("results.preview", { round: round.name })}

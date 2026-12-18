@@ -93,7 +93,7 @@ function Node({
   return (
     <div
       className={cx(
-        "flex min-w-0 flex-1 items-center gap-3 rounded-md border bg-paper/70 p-3 md:flex-col md:items-start md:gap-1",
+        "flex min-w-0 flex-1 items-center gap-3 rounded-md border bg-paper/70 p-3 lg:flex-col lg:items-start lg:gap-1",
         tone === "bad" ? "border-bad/60 shadow-[0_0_14px_-4px_var(--color-bad)]" : "border-rule",
       )}
     >
@@ -119,13 +119,13 @@ function Connector({ active, blocked }: { active: boolean; blocked: boolean }) {
     <div
       aria-hidden
       className={cx(
-        "flex h-4 items-center md:h-auto md:w-8 md:shrink-0",
+        "flex h-4 items-center lg:h-auto lg:w-8 lg:shrink-0",
         blocked ? "text-bad" : active ? "text-accent" : "text-rule",
       )}
     >
-      <div className="mx-auto h-full w-0.5 bg-current md:hidden" />
-      <div className={cx("hidden h-0.5 flex-1 md:block", active ? "flow-line" : "bg-current")} />
-      <ArrowRight className="hidden size-3 shrink-0 md:block" />
+      <div className="mx-auto h-full w-0.5 bg-current lg:hidden" />
+      <div className={cx("hidden h-0.5 flex-1 lg:block", active ? "flow-line" : "bg-current")} />
+      <ArrowRight className="hidden size-3 shrink-0 lg:block" />
     </div>
   );
 }
@@ -147,7 +147,7 @@ export function Flow({ view }: { view: RoundView }) {
 
   return (
     <Card title={t("dashboard.flowTitle")} icon={<CircuitBoard className="size-4" />}>
-      <div className="flex flex-col items-stretch md:flex-row md:items-center">
+      <div className="flex flex-col items-stretch lg:flex-row lg:items-center">
         <Node
           icon={<Zap className="size-5" />}
           title={t("dashboard.power")}
