@@ -28,17 +28,17 @@ func sellLimits(w *engine.World, item string, floorBPS, units int64) Limits {
 		MaxExitBPS: 2_000}
 }
 
-func buyLimits(w *engine.World, item string, ceilingBPS, units int64) Limits {
+func buyLimits(w *engine.World, item string, ceilingBPS, units, budget int64) Limits {
 	ceiling := max(engine.MinPrice, bps(engine.WorldAsk(w, item), ceilingBPS))
 	return Limits{Item: item, Side: "buy", Price: ceiling, Ideal: min(ceiling, engine.WorldBid(w, item)),
 		MaxUnitsPerDay: max(1, units), MaxDays: EnvelopeDays, MinPenaltyPerUnit: ceiling / 4, MaxPrepayBPS: 2_000,
-		MaxExitBPS: 2_000}
+		MaxExitBPS: 2_000, MaxValue: budget}
 }
 
 // ForCompany is the envelope of a company that plays by its own books, a bot
 // or an LLM player: it sells what it holds a little above the world's bid and
 // buys a little below the world's ask, with at most a third of its capital
-// tied up in one contract.
+// tied up in one contract and no more a day than it can store.
 func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Envelope {
 	rep := reputationBPS(partner)
 	var env Envelope
@@ -47,8 +47,9 @@ func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Env
 			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), stock/4))
 		}
 		ceiling := bps(engine.WorldAsk(w, item), bps(9_500, rep))
-		if ceiling > 0 && c.Capital > 0 {
-			env = append(env, buyLimits(w, item, bps(9_500, rep), c.Capital/3/(ceiling*EnvelopeDays)))
+		budget := c.Capital / 3
+		if units := min(c.FreeStorage(), budget/max(1, ceiling)); units > 0 {
+			env = append(env, buyLimits(w, item, bps(9_500, rep), units, budget))
 		}
 	}
 	return env
@@ -70,7 +71,7 @@ func ForNPC(w *engine.World, n NPC, partner *engine.Company) Envelope {
 	rep := reputationBPS(partner)
 	var env Envelope
 	for _, item := range n.Buys {
-		env = append(env, buyLimits(w, item, bps(n.MaxPayBPS, rep), -n.Daily[item]))
+		env = append(env, buyLimits(w, item, bps(n.MaxPayBPS, rep), -n.Daily[item], 0))
 	}
 	for _, item := range n.Sells {
 		env = append(env, sellLimits(w, item, bps(n.MinSellBPS, 20_000-rep), n.Daily[item]))

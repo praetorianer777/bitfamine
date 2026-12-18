@@ -33,6 +33,9 @@ type Limits struct {
 	MinPrepayBPS, MaxPrepayBPS int64
 	// MaxExitBPS caps the exit fee as a share of the total value.
 	MaxExitBPS int64
+	// MaxValue caps a buyer's total value, all deliveries at the price; 0
+	// means no cap.
+	MaxValue int64
 }
 
 type Envelope []Limits
@@ -73,6 +76,8 @@ func (l Limits) Fits(t engine.Terms) string {
 		return "prepayment too high"
 	case l.Side == "sell" && t.PrepayBPS < l.MinPrepayBPS:
 		return "prepayment too low"
+	case l.MaxValue > 0 && t.Value() > l.MaxValue:
+		return "total value too high"
 	case t.ExitFee > t.Value()*l.MaxExitBPS/10_000:
 		return "exit fee too high"
 	}
@@ -90,6 +95,7 @@ func (l Limits) Clamp(t engine.Terms) engine.Terms {
 	}
 	t.UnitsPerDay = min(t.UnitsPerDay, l.MaxUnitsPerDay)
 	t.Days = min(t.Days, l.MaxDays)
+	t = l.fitBudget(t)
 	if l.Side == "buy" {
 		t.PenaltyPerUnit = max(t.PenaltyPerUnit, l.MinPenaltyPerUnit)
 		t.PrepayBPS = min(t.PrepayBPS, l.MaxPrepayBPS)
@@ -100,6 +106,20 @@ func (l Limits) Clamp(t engine.Terms) engine.Terms {
 	t.PenaltyPerUnit = min(t.PenaltyPerUnit, engine.MaxPenaltyPriceMultiple*t.Price)
 	t.BreachAfter = min(max(t.BreachAfter, 1), t.Days)
 	t.ExitFee = min(t.ExitFee, t.Value()*l.MaxExitBPS/10_000)
+	return t
+}
+
+// fitBudget shortens the term to the budget, and cuts the units only when a
+// single day is over it, so a counter keeps the partner's daily amount.
+func (l Limits) fitBudget(t engine.Terms) engine.Terms {
+	if l.MaxValue <= 0 || t.Price <= 0 || t.Value() <= l.MaxValue {
+		return t
+	}
+	perDay := t.UnitsPerDay * t.Price
+	t.Days = max(1, l.MaxValue/perDay)
+	if t.Value() > l.MaxValue {
+		t.UnitsPerDay = max(1, l.MaxValue/t.Price)
+	}
 	return t
 }
 

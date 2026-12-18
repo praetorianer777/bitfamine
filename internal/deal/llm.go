@@ -42,6 +42,10 @@ func (t *Talk) facts() string {
 			"an exit fee of at most %d %% of the total.\n",
 			cr(l.Price), cr(l.Ideal), l.MaxUnitsPerDay, l.MaxDays, cr(l.MinPenaltyPerUnit), l.MaxPrepayBPS/100,
 			l.MaxExitBPS/100)
+		if l.MaxValue > 0 {
+			fmt.Fprintf(&b, "All deliveries together (units a day times days times price) may cost at most %s cr; "+
+				"fewer days let you take more units a day.\n", cr(l.MaxValue))
+		}
 	}
 	if len(t.History) > 0 {
 		b.WriteString("Earlier in this negotiation, oldest first:\n")

@@ -156,3 +156,25 @@ func TestTalkParse(t *testing.T) {
 }
 
 func strconvF(v float64) string { return fmt.Sprintf("%.2f", v) }
+
+func TestBuyerBudgetCapsTheTotalNotTheDay(t *testing.T) {
+	w := world(t)
+	buyer := w.Company(2)
+	l, ok := ForCompany(w, buyer, w.Company(1)).Find(engine.Wafer, "buy")
+	if !ok || l.MaxValue != buyer.Capital/3 {
+		t.Fatalf("limits %+v", l)
+	}
+	short := engine.Terms{Seller: 1, Buyer: 2, Item: engine.Wafer, Days: 2, Price: l.Price, PenaltyPerUnit: l.MinPenaltyPerUnit, BreachAfter: 1}
+	short.UnitsPerDay = l.MaxValue / (2 * l.Price)
+	if why := l.Fits(short); why != "" {
+		t.Errorf("a short contract with many units a day does not fit: %s", why)
+	}
+	long := short
+	long.Days = 10
+	if l.Fits(long) == "" {
+		t.Error("ten days of it fit the budget")
+	}
+	if got := l.Clamp(long); got.UnitsPerDay != long.UnitsPerDay || got.Days > 2 || l.Fits(got) != "" {
+		t.Errorf("clamp did not shorten the term to the budget: %+v", got)
+	}
+}
