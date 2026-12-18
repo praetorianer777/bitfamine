@@ -1,0 +1,165 @@
+package rival
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/praetorianer777/bitfamine/internal/db/dbtest"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
+	"github.com/praetorianer777/bitfamine/internal/llm"
+	"github.com/praetorianer777/bitfamine/internal/score"
+)
+
+func company(t *testing.T) (*engine.World, *engine.Company) {
+	t.Helper()
+	w := engine.NewWorld("seed", 96)
+	c, err := engine.FoundCompany(w, "Qwen 1", "fab_startup", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Strategy, c.Persona = game.LLMStrategy, "hbm"
+	return w, c
+}
+
+func TestParseTurnsRepliesIntoActions(t *testing.T) {
+	w, c := company(t)
+	c.Add(engine.Wafer, 50)
+	turn := Plan(w, c, 3360, nil)
+	actions, err := turn.Parse(`{"plan":"Build a fab and sell wafers.","actions":[
+		{"action":"build","kind":"fab"},
+		{"action":"build","kind":"test_lab","grade":"server"},
+		{"action":"hire","count":2},
+		{"action":"sell","item":"wafer","amount":50,"price":19.5}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 4 || actions[1].Params["grade"] != "server" || actions[3].Kind != "place_order" ||
+		actions[3].Params["price"] != int64(1950) || actions[3].Params["item"] != engine.Wafer {
+		t.Fatalf("actions %+v", actions)
+	}
+	next, events := engine.Step(w, actions)
+	for _, e := range events {
+		if e.Kind == "action_rejected" {
+			t.Errorf("rejected %v", e.Payload)
+		}
+	}
+	if len(next.Company(c.ID).Buildings) != 5 {
+		t.Errorf("buildings %v", next.Company(c.ID).Buildings)
+	}
+
+	for reply, why := range map[string]string{
+		`{"plan":"x","actions":[{"action":"sell","item":"hbm","amount":1,"price":20}]}`:                                      "selling what it does not hold",
+		`{"plan":"x","actions":[{"action":"hire","count":99}]}`:                                                              "more engineers than the office holds",
+		`{"plan":"x","actions":[{"action":"upgrade","building_id":99999}]}`:                                                  "a building it does not own",
+		`{"plan":"x","actions":[{"action":"build","kind":"test_lab","grade":"hbm"}]}`:                                        "an HBM lab at level 1",
+		`{"plan":"x","actions":[{"action":"wait"},{"action":"wait"},{"action":"wait"},{"action":"wait"},{"action":"wait"}]}`: "too many actions",
+		`{"actions":[]}`: "no plan",
+	} {
+		if _, err := turn.Parse(reply); err == nil {
+			t.Errorf("accepted %s", why)
+		}
+	}
+	if actions, err := turn.Parse(`{"plan":"Wait for the fab.","actions":[]}`); err != nil || len(actions) != 0 {
+		t.Errorf("waiting: %v %v", actions, err)
+	}
+}
+
+func TestFactsAndRulesTellWhatMatters(t *testing.T) {
+	w, c := company(t)
+	turn := Plan(w, c, 3360, []string{"your build was rejected: not_enough_capital"})
+	req := turn.Request()
+	for _, want := range []string{"HBM share of the score", "fab: costs 4500.00 cr", "One wafer becomes 12 commodity or 7 server or 2 hbm chips",
+		"up to 600 points for company value"} {
+		if !strings.Contains(req.Messages[0].Content, want) {
+			t.Errorf("system prompt lacks %q", want)
+		}
+	}
+	for _, want := range []string{"Day 1 of 35", "Capital 10000.00 cr", "#", "office level 1", "rejected: not_enough_capital", "HBM: bid"} {
+		if !strings.Contains(req.Messages[1].Content, want) {
+			t.Errorf("facts lack %q:\n%s", want, req.Messages[1].Content)
+		}
+	}
+	var schema map[string]any
+	if err := json.Unmarshal(req.Schema, &schema); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFallbackPlaysTheArchetypeBot(t *testing.T) {
+	w, c := company(t)
+	if actions := Plan(w, c, 3360, nil).Fallback(); len(actions) == 0 || actions[0].CompanyID != c.ID {
+		t.Errorf("fallback %+v", actions)
+	}
+}
+
+type fakeLLM struct{ calls int }
+
+func (f *fakeLLM) Chat(_ context.Context, req llm.Request) (llm.Response, error) {
+	f.calls++
+	if !strings.Contains(req.Messages[1].Content, "fab level 1") {
+		return llm.Response{Content: `{"plan":"First a fab.","actions":[{"action":"build","kind":"fab"}]}`}, nil
+	}
+	return llm.Response{Content: `{"plan":"Wait.","actions":[]}`}, nil
+}
+
+func TestLLMPlayerIsRanked(t *testing.T) {
+	ctx := t.Context()
+	conn := dbtest.Open(t)
+	now := time.Unix(1_800_000_000, 0)
+	round, err := game.CreateRound(ctx, conn, "Rivals", 15, 2, "seed", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AddLLMPlayer(ctx, conn, round, "", "data_center", "hbm", now); !game.IsRefusal(err) {
+		t.Errorf("an archetype without a fallback bot was accepted: %v", err)
+	}
+	id, err := game.AddLLMPlayer(ctx, conn, round, "", "fab_startup", "hbm", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AddBot(ctx, conn, round, "", "integrated", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.StartRound(ctx, conn, round, now); err != nil {
+		t.Fatal(err)
+	}
+	model := &fakeLLM{}
+	queue := &jobs.Queue{DB: conn, LLM: model, MaxAttempts: 2, Now: func() time.Time { return now },
+		Handlers: map[string]jobs.Handler{game.PlayerTurnJob: Handler()}}
+	if _, err := game.AdvanceRoundWith(ctx, conn, round, 192, now, queue.Drain); err != nil {
+		t.Fatal(err)
+	}
+	if model.calls != 2*game.NPCTurnsPerDay {
+		t.Errorf("%d LLM calls, want %d", model.calls, 2*game.NPCTurnsPerDay)
+	}
+	r, _ := game.GetRound(ctx, conn, round)
+	w, err := game.LoadState(ctx, conn, round, r.CurrentTick)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.Company(id)
+	if c.Name != "Qwen 1" || c.Persona != "hbm" {
+		t.Errorf("company %s, style %s", c.Name, c.Persona)
+	}
+	fabs := 0
+	for _, b := range c.Buildings {
+		if b.Kind == "fab" {
+			fabs++
+		}
+	}
+	if fabs != 1 {
+		t.Errorf("%d fabs, want the one the LLM built", fabs)
+	}
+	ranked := false
+	for _, s := range score.Compute(w).Standings {
+		ranked = ranked || s.CompanyID == id
+	}
+	if !ranked {
+		t.Error("the LLM player is not ranked")
+	}
+}

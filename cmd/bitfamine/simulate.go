@@ -12,6 +12,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/npc"
+	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
@@ -60,7 +61,9 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 	rejected := map[string]int{}
 	for range *days * w.TicksPerDay {
 		var events []engine.Event
-		w, events = engine.Step(w, append(bot.Decide(w), npc.Decide(w)...))
+		actions := append(bot.Decide(w), npc.Decide(w)...)
+		actions = append(actions, rival.Decide(w, *days*w.TicksPerDay)...)
+		w, events = engine.Step(w, actions)
 		for _, e := range events {
 			if e.Kind == "action_rejected" {
 				rejected[fmt.Sprint(e.Payload["action"], ": ", e.Payload["reason"])]++

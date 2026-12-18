@@ -87,6 +87,7 @@ export type CompanyRef = {
   archetype: string;
   bot?: boolean;
   npc?: boolean;
+  llm?: boolean;
 };
 
 export type RoundView = {

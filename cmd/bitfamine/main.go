@@ -24,6 +24,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/npc"
+	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/scheduler"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
@@ -34,7 +35,7 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
-  round        manage rounds: create, list, start, pause, resume, advance, add-bot, add-npc
+  round        manage rounds: create, list, start, pause, resume, advance, add-bot, add-llm, add-npc
   simulate     play a whole round with bots and NPCs only, without a database
   llm          check the connection to the LLM server: llm ping
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
@@ -130,6 +131,7 @@ var roundUsage = `usage:
   bitfamine round start|pause|resume ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
   bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
+  bitfamine round add-llm ID [-archetype A] [-style S] [-name NAME]   styles: ` + strings.Join(rival.Styles(), ", ") + `
   bitfamine round add-npc ID -persona P                 personas: ` + strings.Join(npc.Keys(), ", ") + `, all
 `
 
@@ -209,6 +211,18 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 			return err
 		}
 		fmt.Printf("added company %d to round %d\n", company, id)
+		return nil
+	case "add-llm":
+		flags := flag.NewFlagSet("round add-llm", flag.ExitOnError)
+		archetype := flags.String("archetype", "fab_startup", "the company type")
+		style := flags.String("style", rival.Styles()[0], "the play style")
+		name := flags.String("name", "", "company name; generated when empty")
+		flags.Parse(args[1:])
+		company, err := game.AddLLMPlayer(ctx, conn, id, *name, *archetype, *style, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("added LLM player %d to round %d\n", company, id)
 		return nil
 	case "add-npc":
 		flags := flag.NewFlagSet("round add-npc", flag.ExitOnError)

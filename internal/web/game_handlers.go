@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
@@ -12,6 +13,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/npc"
+	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
@@ -349,6 +351,7 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(), "personas": personas,
+		"llm_styles": rival.Styles(), "llm_on": s.Jobs != nil && s.Jobs.LLM != nil,
 	})
 }
 
@@ -385,6 +388,29 @@ func (s *Server) adminAddBot(w http.ResponseWriter, r *http.Request, _ *auth.Acc
 		return
 	}
 	companyID, err := game.AddBot(r.Context(), s.DB, id, body.Name, body.Strategy, s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": companyID})
+}
+
+func (s *Server) adminAddLLMPlayer(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body struct {
+		Name      string `json:"name"`
+		Archetype string `json:"archetype"`
+		Style     string `json:"style"`
+	}
+	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	companyID, err := game.AddLLMPlayer(r.Context(), s.DB, id, body.Name, body.Archetype, body.Style, s.now())
 	if err != nil {
 		s.fail(w, r, err)
 		return

@@ -117,6 +117,7 @@ type companyRef struct {
 	Archetype string `json:"archetype"`
 	Bot       bool   `json:"bot"`
 	NPC       bool   `json:"npc"`
+	LLM       bool   `json:"llm"`
 }
 
 type rules struct {
@@ -224,7 +225,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 	for _, other := range w.Companies {
 		view.Companies = append(view.Companies,
 			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype,
-				Bot: other.Strategy != "", NPC: other.IsNPC})
+				Bot: other.Strategy != "" && other.Strategy != game.LLMStrategy, NPC: other.IsNPC,
+				LLM: other.Strategy == game.LLMStrategy})
 	}
 
 	fee := int64(engine.TradeFeeBPS)

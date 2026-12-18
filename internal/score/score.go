@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 )
 
@@ -30,6 +31,7 @@ type Standing struct {
 	Name      string `json:"name"`
 	Archetype string `json:"archetype"`
 	Bot       bool   `json:"bot"`
+	LLM       bool   `json:"llm"`
 	Score     int64  `json:"score"`
 	// Value is Capital + Goods + Buildings, in cents. Capital includes money held
 	// in buy orders, Goods includes goods held in sell orders.
@@ -129,7 +131,8 @@ func Compute(w *engine.World) Result {
 	for i, c := range companies {
 		capital, goods := assets(w, c)
 		s := Standing{
-			CompanyID: c.ID, Name: c.Name, Archetype: c.Archetype, Bot: c.Strategy != "",
+			CompanyID: c.ID, Name: c.Name, Archetype: c.Archetype, Bot: c.Strategy != "" && c.Strategy != bot.LLMStrategy,
+			LLM:     c.Strategy == bot.LLMStrategy,
 			Capital: capital, Goods: goods, Buildings: bookValue(c), Reputation: c.Reputation,
 			Titles: []string{},
 		}

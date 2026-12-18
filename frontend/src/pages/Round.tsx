@@ -343,6 +343,7 @@ function Rivals({ view }: { view: RoundView }) {
               <span className="flex items-center gap-2 font-medium">
                 {c.name} {c.bot && <Badge tone="hot">{t("dashboard.bot")}</Badge>}
                 {c.npc && <Badge tone="accent">{t("dashboard.npc")}</Badge>}
+                {c.llm && <Badge tone="accent">{t("dashboard.llm")}</Badge>}
               </span>
               <span className="text-muted">{d.archetype(c.archetype)}</span>
             </li>
