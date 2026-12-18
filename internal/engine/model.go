@@ -1,0 +1,221 @@
+// Package engine is the deterministic game simulation.
+//
+// The world state is plain data: Step copies it, changes the copy and returns it,
+// so a stored state plus the stored actions always reproduce the next state.
+package engine
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
+
+type Building struct {
+	ID       int64  `json:"id"`
+	Kind     string `json:"kind"`
+	Level    int64  `json:"level"`
+	ReadyAt  int64  `json:"ready_at"`
+	Progress int64  `json:"progress"`
+	// Setting is the grade a test lab produces; empty means commodity.
+	Setting    string `json:"setting,omitempty"`
+	IdleReason string `json:"idle_reason,omitempty"`
+}
+
+func (b *Building) Operational(tick int64) bool { return tick >= b.ReadyAt }
+
+type Company struct {
+	ID         int64            `json:"id"`
+	Name       string           `json:"name"`
+	Archetype  string           `json:"archetype"`
+	Capital    int64            `json:"capital"`
+	Engineers  int64            `json:"engineers"`
+	Reputation int64            `json:"reputation"`
+	Inventory  map[string]int64 `json:"inventory"`
+	Buildings  []Building       `json:"buildings"`
+	IsNPC      bool             `json:"is_npc"`
+}
+
+func (c *Company) Amount(item string) int64 { return c.Inventory[item] }
+
+// Add changes the stock of item; callers must have checked that it stays >= 0.
+func (c *Company) Add(item string, amount int64) {
+	total := c.Inventory[item] + amount
+	if total < 0 {
+		panic(fmt.Sprintf("inventory of %s would become negative", item))
+	}
+	if c.Inventory == nil {
+		c.Inventory = map[string]int64{}
+	}
+	if total == 0 {
+		delete(c.Inventory, item)
+	} else {
+		c.Inventory[item] = total
+	}
+}
+
+func (c *Company) StoredUnits() int64 {
+	var sum int64
+	for _, amount := range c.Inventory {
+		sum += amount
+	}
+	return sum
+}
+
+func (c *Company) FreeStorage(tick int64) int64 {
+	return max(0, c.Capacity("warehouse", tick)-c.StoredUnits())
+}
+
+func (c *Company) Building(id int64) *Building {
+	for i := range c.Buildings {
+		if c.Buildings[i].ID == id {
+			return &c.Buildings[i]
+		}
+	}
+	return nil
+}
+
+func (c *Company) Capacity(kind string, tick int64) int64 {
+	spec := Buildings[kind]
+	var sum int64
+	for i := range c.Buildings {
+		b := &c.Buildings[i]
+		if b.Kind == kind && b.Operational(tick) {
+			sum += spec.Capacity * b.Level
+		}
+	}
+	return sum
+}
+
+// Order is an open exchange order. Its goods (sell) or its money (buy) are held
+// in escrow until it is filled, cancelled or expires.
+type Order struct {
+	ID         int64  `json:"id"`
+	CompanyID  int64  `json:"company_id"`
+	Item       string `json:"item"`
+	Side       string `json:"side"`
+	Price      int64  `json:"price"`
+	Amount     int64  `json:"amount"`
+	PlacedTick int64  `json:"placed_tick"`
+	ExpiresAt  int64  `json:"expires_at"`
+}
+
+type Market struct {
+	Prices       map[string]int64 `json:"prices"`
+	WorldBuckets map[string]int64 `json:"world_buckets"`
+	LastTrade    map[string]int64 `json:"last_trade"`
+	Orders       []Order          `json:"orders"`
+}
+
+func (m *Market) Order(id int64) *Order {
+	for i := range m.Orders {
+		if m.Orders[i].ID == id {
+			return &m.Orders[i]
+		}
+	}
+	return nil
+}
+
+// Event is something that happened in a tick. CompanyID 0 means no company.
+type Event struct {
+	Tick      int64          `json:"tick"`
+	Kind      string         `json:"kind"`
+	CompanyID int64          `json:"company_id"`
+	Payload   map[string]any `json:"payload"`
+	Public    bool           `json:"public"`
+}
+
+type Params map[string]any
+
+type Action struct {
+	CompanyID int64  `json:"company_id"`
+	Kind      string `json:"kind"`
+	Params    Params `json:"params"`
+}
+
+type World struct {
+	RoundSeed   string    `json:"round_seed"`
+	TicksPerDay int64     `json:"ticks_per_day"`
+	Tick        int64     `json:"tick"`
+	NextID      int64     `json:"next_id"`
+	Companies   []Company `json:"companies"`
+	Market      Market    `json:"market"`
+}
+
+func (w *World) NewID() int64 {
+	id := w.NextID
+	w.NextID++
+	return id
+}
+
+func (w *World) Company(id int64) *Company {
+	for i := range w.Companies {
+		if w.Companies[i].ID == id {
+			return &w.Companies[i]
+		}
+	}
+	return nil
+}
+
+func cloneMap(m map[string]int64) map[string]int64 {
+	if m == nil {
+		return nil
+	}
+	return maps.Clone(m)
+}
+
+func (w *World) Clone() *World {
+	clone := *w
+	clone.Companies = slices.Clone(w.Companies)
+	for i := range clone.Companies {
+		c := &clone.Companies[i]
+		c.Inventory = cloneMap(c.Inventory)
+		c.Buildings = slices.Clone(c.Buildings)
+	}
+	clone.Market = Market{
+		Prices:       cloneMap(w.Market.Prices),
+		WorldBuckets: cloneMap(w.Market.WorldBuckets),
+		LastTrade:    cloneMap(w.Market.LastTrade),
+		Orders:       slices.Clone(w.Market.Orders),
+	}
+	return &clone
+}
+
+func NewWorld(seed string, ticksPerDay int64) *World {
+	return &World{
+		RoundSeed:   seed,
+		TicksPerDay: ticksPerDay,
+		NextID:      1,
+		Companies:   []Company{},
+		Market: Market{
+			Prices:       maps.Clone(BasePrices),
+			WorldBuckets: map[string]int64{},
+			LastTrade:    map[string]int64{},
+			Orders:       []Order{},
+		},
+	}
+}
+
+// FoundCompany adds a company with the starting package; its buildings are
+// ready immediately. Company ids count from 1 and are separate from the ids of
+// buildings and orders.
+func FoundCompany(w *World, name, archetype string, isNPC bool) (*Company, error) {
+	if !slices.Contains(Archetypes, archetype) {
+		return nil, fmt.Errorf("unknown archetype %q", archetype)
+	}
+	company := Company{
+		ID:         int64(len(w.Companies)) + 1,
+		Name:       name,
+		Archetype:  archetype,
+		Capital:    StartCapital,
+		Engineers:  StartEngineers,
+		Reputation: StartReputation,
+		Inventory:  map[string]int64{},
+		IsNPC:      isNPC,
+	}
+	for _, kind := range StartBuildings {
+		company.Buildings = append(company.Buildings,
+			Building{ID: w.NewID(), Kind: kind, Level: 1, ReadyAt: 0})
+	}
+	w.Companies = append(w.Companies, company)
+	return &w.Companies[len(w.Companies)-1], nil
+}

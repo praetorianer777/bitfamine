@@ -1,0 +1,358 @@
+package engine
+
+import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"testing"
+)
+
+const tpd = 96
+
+func newTestWorld(t *testing.T) *World {
+	t.Helper()
+	w := NewWorld("seed", tpd)
+	for _, c := range []struct{ name, archetype string }{
+		{"Acme Memory", "fab_startup"},
+		{"Bytes R Us", "module_assembler"},
+	} {
+		if _, err := FoundCompany(w, c.name, c.archetype, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w
+}
+
+func act(companyID int64, kind string, params Params) Action {
+	return Action{CompanyID: companyID, Kind: kind, Params: params}
+}
+
+func run(w *World, ticks int, actionsAt map[int64][]Action) (*World, []Event) {
+	var all []Event
+	for range ticks {
+		var events []Event
+		w, events = Step(w, actionsAt[w.Tick+1])
+		all = append(all, events...)
+	}
+	return w, all
+}
+
+const anyCompany = -1
+
+func kinds(events []Event, companyID int64) []string {
+	var out []string
+	for _, e := range events {
+		if companyID == anyCompany || e.CompanyID == companyID {
+			out = append(out, e.Kind)
+		}
+	}
+	return out
+}
+
+func reasons(events []Event) []string {
+	var out []string
+	for _, e := range events {
+		if e.Kind == "action_rejected" {
+			out = append(out, e.Payload["reason"].(string))
+		}
+	}
+	return out
+}
+
+func firstOfKind(t *testing.T, c *Company, kind string) *Building {
+	t.Helper()
+	for i := range c.Buildings {
+		if c.Buildings[i].Kind == kind {
+			return &c.Buildings[i]
+		}
+	}
+	t.Fatalf("no %s", kind)
+	return nil
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestStepDoesNotMutateInput(t *testing.T) {
+	w := newTestWorld(t)
+	w, _ = Step(w, []Action{act(1, "place_order", Params{"item": Wafer, "side": "buy", "price": 2_000, "amount": 5})})
+	before := mustJSON(t, w)
+	Step(w, []Action{
+		act(1, "build", Params{"kind": "fab"}),
+		act(1, "cancel_order", Params{"order_id": w.Market.Orders[0].ID}),
+		act(2, "hire", Params{"count": 1}),
+	})
+	if after := mustJSON(t, w); after != before {
+		t.Fatalf("input changed:\n%s\n%s", before, after)
+	}
+}
+
+func TestStateSurvivesJSONRoundtrip(t *testing.T) {
+	w, _ := Step(newTestWorld(t), []Action{act(1, "build", Params{"kind": "test_lab", "grade": "server"})})
+	var back World
+	if err := json.Unmarshal([]byte(mustJSON(t, w)), &back); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(&back, w) {
+		t.Fatalf("roundtrip differs:\n%+v\n%+v", back, *w)
+	}
+}
+
+func TestReplayIsDeterministic(t *testing.T) {
+	w := newTestWorld(t)
+	actionsAt := map[int64][]Action{
+		1: {act(1, "build", Params{"kind": "fab"})},
+		5: {act(2, "hire", Params{"count": 2})},
+	}
+	first, firstEvents := run(w, 2*tpd, actionsAt)
+	second, secondEvents := run(w, 2*tpd, actionsAt)
+	if mustJSON(t, first) != mustJSON(t, second) {
+		t.Fatal("states differ")
+	}
+	if mustJSON(t, firstEvents) != mustJSON(t, secondEvents) {
+		t.Fatal("events differ")
+	}
+}
+
+func TestFabStartupBuildsCheaperFab(t *testing.T) {
+	w, events := Step(newTestWorld(t), []Action{
+		act(1, "build", Params{"kind": "fab"}),
+		act(2, "build", Params{"kind": "fab"}),
+	})
+	fabCost := Buildings["fab"].Cost
+	if got := w.Company(1).Capital; got != StartCapital-fabCost*3/4 {
+		t.Errorf("fab startup capital %d", got)
+	}
+	if got := w.Company(2).Capital; got != StartCapital-fabCost {
+		t.Errorf("assembler capital %d", got)
+	}
+	if got := kinds(events, anyCompany); !slices.Equal(got, []string{"build_done", "build_done"}) {
+		t.Errorf("events %v", got)
+	}
+}
+
+func TestConstructionTakesTimeAndThenProduces(t *testing.T) {
+	w, _ := run(newTestWorld(t), 1, map[int64][]Action{1: {act(1, "build", Params{"kind": "fab"})}})
+	fab := w.Company(1).Buildings[len(w.Company(1).Buildings)-1]
+	if fab.ReadyAt != 1+tpd {
+		t.Fatalf("ready at %d", fab.ReadyAt)
+	}
+	w, events := run(w, tpd-1, nil)
+	if slices.Contains(kinds(events, 1), "building_completed") || w.Company(1).Amount(Wafer) != 0 {
+		t.Fatal("fab finished early")
+	}
+	w, events = run(w, 1+tpd, nil)
+	if !slices.Contains(kinds(events, 1), "building_completed") {
+		t.Fatal("fab never completed")
+	}
+	perDay := Buildings["fab"].OutputPerDay
+	if got := w.Company(1).Amount(Wafer); got != (tpd+1)*perDay/tpd {
+		t.Fatalf("wafers %d", got)
+	}
+}
+
+func TestRejectionsAreReportedNotRaised(t *testing.T) {
+	w, events := Step(newTestWorld(t), []Action{
+		act(1, "build", Params{"kind": "casino"}),
+		act(1, "build", Params{"kind": "test_lab", "grade": "hbm"}),
+		act(1, "hire", Params{"count": 999}),
+		act(1, "hire", Params{"count": "5"}),
+		act(1, "hire", Params{"count": true}),
+		act(1, "hire", Params{"count": 2.5}),
+		act(1, "upgrade", Params{"building_id": 12345}),
+		act(1, "teleport", Params{}),
+	})
+	want := []string{
+		"invalid_kind", "level_too_low", "invalid_count", "invalid_count", "invalid_count",
+		"invalid_count", "invalid_building_id", "unknown_action",
+	}
+	if got := reasons(events); !slices.Equal(got, want) {
+		t.Fatalf("reasons %v", got)
+	}
+	if w.Company(1).Capital != StartCapital {
+		t.Fatal("rejected actions cost money")
+	}
+}
+
+func TestStoredJSONNumbersAreAccepted(t *testing.T) {
+	var params Params
+	if err := json.Unmarshal([]byte(`{"count": 2}`), &params); err != nil {
+		t.Fatal(err)
+	}
+	w, events := Step(newTestWorld(t), []Action{act(1, "hire", params)})
+	if w.Company(1).Engineers != StartEngineers+2 {
+		t.Fatalf("events %v", events)
+	}
+}
+
+func TestConstructionSlotsAreLimited(t *testing.T) {
+	var actions []Action
+	for range 3 {
+		actions = append(actions, act(1, "build", Params{"kind": "warehouse"}))
+	}
+	_, events := Step(newTestWorld(t), actions)
+	want := []string{"build_done", "build_done", "action_rejected"}
+	if got := kinds(events, anyCompany); !slices.Equal(got, want) {
+		t.Fatalf("events %v", got)
+	}
+}
+
+func TestHiringNeedsOfficeSpaceAndMoney(t *testing.T) {
+	w, events := Step(newTestWorld(t), []Action{
+		act(1, "hire", Params{"count": 5}),
+		act(1, "hire", Params{"count": 1}),
+	})
+	c := w.Company(1)
+	if c.Engineers != 10 || c.Capital != StartCapital-5*HireCost {
+		t.Fatalf("engineers %d capital %d", c.Engineers, c.Capital)
+	}
+	if got := reasons(events); !slices.Equal(got, []string{"no_office_space"}) {
+		t.Fatalf("reasons %v", got)
+	}
+}
+
+func TestPayrollOncePerDay(t *testing.T) {
+	w, events := run(newTestWorld(t), tpd, nil)
+	if got := kinds(events, 1); !slices.Equal(got, []string{"payroll"}) {
+		t.Fatalf("events %v", got)
+	}
+	if got := w.Company(1).Capital; got != StartCapital-StartEngineers*SalaryPerDay {
+		t.Fatalf("capital %d", got)
+	}
+}
+
+// readyCompany gives company id finished buildings of the given kinds.
+func readyCompany(w *World, id int64, extra ...string) *World {
+	w.Company(id).Capital += 100_000 * Credit
+	for _, kind := range extra {
+		w, _ = Step(w, []Action{act(id, "build", Params{"kind": kind})})
+		w, _ = run(w, tpd, nil)
+	}
+	return w
+}
+
+func TestTestLabTurnsWafersIntoChips(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "test_lab")
+	w.Company(2).Add(Wafer, 1_000)
+	w, _ = run(w, tpd, nil)
+	c := w.Company(2)
+	used := 1_000 - c.Amount(Wafer)
+	if used != Buildings["test_lab"].OutputPerDay {
+		t.Fatalf("used %d wafers", used)
+	}
+	perWafer := ChipsPerWaferFor("commodity", "module_assembler")
+	if perWafer <= ChipsPerWafer["commodity"] {
+		t.Fatal("no assembler bonus")
+	}
+	if got := c.Amount(Chip("commodity")); got != used*perWafer {
+		t.Fatalf("chips %d", got)
+	}
+}
+
+func TestHBMNeedsTestLabLevelTwo(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "test_lab")
+	lab := firstOfKind(t, w.Company(2), "test_lab").ID
+	w, events := Step(w, []Action{act(2, "configure", Params{"building_id": lab, "grade": "hbm"})})
+	if got := reasons(events); !slices.Equal(got, []string{"level_too_low"}) {
+		t.Fatalf("reasons %v", got)
+	}
+	w, _ = Step(w, []Action{act(2, "upgrade", Params{"building_id": lab})})
+	w, _ = run(w, 2*tpd, nil)
+	_, events = Step(w, []Action{act(2, "configure", Params{"building_id": lab, "grade": "hbm"})})
+	if got := kinds(events, 2); len(got) == 0 || got[0] != "configure_done" {
+		t.Fatalf("events %v", got)
+	}
+}
+
+func TestIdleReasonsAreReportedOnce(t *testing.T) {
+	w, events := run(newTestWorld(t), 2*tpd,
+		map[int64][]Action{1: {act(2, "build", Params{"kind": "test_lab"})}})
+	var idle []Event
+	for _, e := range events {
+		if e.Kind == "building_idle" {
+			idle = append(idle, e)
+		}
+	}
+	if len(idle) != 1 || idle[0].Payload["reason"] != "no_wafers" {
+		t.Fatalf("idle events %v", idle)
+	}
+	w.Company(2).Add(Wafer, 10)
+	_, events = run(w, 2, nil)
+	if !slices.Contains(kinds(events, 2), "building_running") {
+		t.Fatalf("events %v", kinds(events, 2))
+	}
+}
+
+func idleByKind(c *Company) map[string][]string {
+	out := map[string][]string{}
+	for _, b := range c.Buildings {
+		if isProducer(b.Kind) {
+			out[b.Kind] = append(out[b.Kind], b.IdleReason)
+		}
+	}
+	return out
+}
+
+func TestPowerLimitsProduction(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab", "fab", "test_lab")
+	w, _ = run(w, 1, nil)
+	want := map[string][]string{"fab": {"", ""}, "test_lab": {"no_power"}}
+	if got := idleByKind(w.Company(1)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("idle %v", got)
+	}
+}
+
+func TestEngineersLimitProduction(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab", "fab")
+	w, _ = Step(w, []Action{act(1, "fire", Params{"count": 2})})
+	w, _ = run(w, 1, nil)
+	want := map[string][]string{"fab": {"", "no_engineers"}}
+	if got := idleByKind(w.Company(1)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("idle %v", got)
+	}
+}
+
+func TestFullWarehouseStopsFab(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab")
+	c := w.Company(1)
+	c.Add(Chip("server"), c.FreeStorage(w.Tick))
+	wafers := c.Amount(Wafer)
+	w, _ = run(w, tpd, nil)
+	if fab := firstOfKind(t, w.Company(1), "fab"); fab.IdleReason != "storage_full" {
+		t.Fatalf("fab idle reason %q", fab.IdleReason)
+	}
+	if got := w.Company(1).Amount(Wafer); got != wafers {
+		t.Fatalf("wafers %d, want %d", got, wafers)
+	}
+}
+
+func TestFiringEveryoneIsAllowedOnce(t *testing.T) {
+	w, events := Step(newTestWorld(t), []Action{
+		act(1, "fire", Params{"count": StartEngineers}),
+		act(1, "fire", Params{"count": 1}),
+	})
+	if w.Company(1).Engineers != 0 {
+		t.Fatalf("engineers %d", w.Company(1).Engineers)
+	}
+	if got := reasons(events); !slices.Equal(got, []string{"invalid_count"}) {
+		t.Fatalf("reasons %v", got)
+	}
+}
+
+// Fabs that lack engineers do not draw power, so the test lab gets it back.
+func TestIdleFabsFreeTheirPower(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab", "fab", "test_lab")
+	w, _ = run(w, 1, nil)
+	lab := firstOfKind(t, w.Company(1), "test_lab").ID
+	w.Company(1).Add(Wafer, 1_000)
+	w, _ = Step(w, []Action{act(1, "fire", Params{"count": 4})})
+	if reason := w.Company(1).Building(lab).IdleReason; reason != "" {
+		t.Fatalf("lab idle: %q", reason)
+	}
+}
