@@ -78,7 +78,7 @@ func TestNegotiationWithAnNPC(t *testing.T) {
 				t.Fatalf("offers after Lithic's answer: %+v", w.Offers)
 			}
 			counter := w.Offers[0].Terms
-			limits, _ := deal.ForNPC(w, mustPersona(t).Deal(), w.Company(buyer)).Find(engine.Wafer, "sell")
+			limits, _ := deal.ForNPC(w, mustPersona(t).Deal(), w.Company(lithic), w.Company(buyer)).Find(engine.Wafer, "sell")
 			if counter.Price < limits.Price*97/100 || counter.UnitsPerDay > limits.MaxUnitsPerDay || counter.Seller != lithic {
 				t.Fatalf("counter %+v outside %+v", counter, limits)
 			}

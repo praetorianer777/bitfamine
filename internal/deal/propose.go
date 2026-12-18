@@ -171,10 +171,31 @@ func (p Proposal) Terms(r OfferReply, me int64) (engine.Terms, error) {
 // OfferAction is the action that makes the offer.
 func OfferAction(t engine.Terms, me int64, message string) engine.Action {
 	p := TermsParams(t, me)
-	if message = strings.TrimSpace(message); message != "" {
+	if message = Tidy(message); message != "" {
 		p["message"] = message
 	}
 	return engine.Action{CompanyID: me, Kind: "offer_contract", Params: p}
+}
+
+// MessageChars is the length the prompts ask a message to keep to, well below
+// the schema's limit, which the grammar enforces by cutting the text off.
+const MessageChars = 200
+
+// MessageHint tells the LLM how long a message may be.
+var MessageHint = fmt.Sprintf("one or two sentences, at most %d characters", MessageChars)
+
+// Tidy trims a message and, when the grammar cut it off at the limit, drops
+// the unfinished sentence.
+func Tidy(message string) string {
+	message = strings.TrimSpace(message)
+	runes := []rune(message)
+	if len(runes) < engine.MaxStatement {
+		return message
+	}
+	if end := strings.LastIndexAny(message, ".!?"); end >= MessageChars/4 {
+		return message[:end+1]
+	}
+	return strings.TrimSpace(string(runes[:engine.MaxStatement-1])) + "…"
 }
 
 // Find returns the proposal named by key.

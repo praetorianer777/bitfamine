@@ -84,14 +84,14 @@ func TestNPCEnvelopeFollowsPersonaAndReputation(t *testing.T) {
 	w := world(t)
 	n := NPC{Buys: []string{hbm}, MaxPayBPS: 15_000, Daily: map[string]int64{hbm: -800}}
 	partner := w.Company(1)
-	l, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	l, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	if l.Price != engine.WorldAsk(w, hbm)*15_000/10_000 || l.MaxUnitsPerDay != 800 {
 		t.Fatalf("limits %+v", l)
 	}
 	partner.Reputation = 100
-	trusted, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	trusted, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	partner.Reputation = 0
-	shady, _ := ForNPC(w, n, partner).Find(hbm, "buy")
+	shady, _ := ForNPC(w, n, w.Company(1), partner).Find(hbm, "buy")
 	if !(shady.Price < l.Price && l.Price < trusted.Price) {
 		t.Errorf("reputation does not move the price: %d %d %d", shady.Price, l.Price, trusted.Price)
 	}
@@ -201,5 +201,20 @@ func TestTalkCounterMustMove(t *testing.T) {
 		strconvF(float64(o.PenaltyPerUnit)/100), o.BreachAfter, strconvF(float64(o.ExitFee)/100))
 	if d, err := fair.Parse(same); err != nil || d.Kind != "accept" {
 		t.Errorf("a counter equal to the offer is not an acceptance: %+v %v", d, err)
+	}
+}
+
+func TestTidyDropsTheCutOffSentence(t *testing.T) {
+	if got := Tidy("  Deal.  "); got != "Deal." {
+		t.Errorf("trim: %q", got)
+	}
+	cut := strings.Repeat("We ship on time. ", 15) + "And we never"
+	cut = string([]rune(cut)[:engine.MaxStatement])
+	if got := Tidy(cut); !strings.HasSuffix(got, ".") || len(got) >= len(cut) {
+		t.Errorf("cut message kept its tail: %q", got)
+	}
+	long := strings.Repeat("a", engine.MaxStatement)
+	if got := Tidy(long); !strings.HasSuffix(got, "…") || len([]rune(got)) > engine.MaxStatement {
+		t.Errorf("no sentence end: %q", got)
 	}
 }

@@ -458,7 +458,8 @@ func (t *Turn) Facts() string {
 		}
 	}
 	if len(t.Proposals) > 0 {
-		b.WriteString("\nYou may also offer one delivery contract this turn (action \"offer\"), within these limits. " +
+		b.WriteString("\nYou may also offer one delivery contract this turn (action \"offer\"), within these limits, " +
+			"with a message of " + deal.MessageHint + ". " +
 			"Contract partners answer, may counter, and deliveries happen every midnight; a seller pays the penalty per " +
 			"missing unit and after enough short deliveries in a row the contract breaks:\n")
 		for _, p := range t.Proposals {

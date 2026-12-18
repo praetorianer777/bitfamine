@@ -68,7 +68,7 @@ type Choice struct {
 // Propose fills in the contract offers the NPC may make.
 func (t *Turn) Propose() {
 	t.Proposals = deal.Proposals(t.World, t.Company, func(partner *engine.Company) deal.Envelope {
-		return deal.ForNPC(t.World, t.Persona.Deal(), partner)
+		return deal.ForNPC(t.World, t.Persona.Deal(), t.Company, partner)
 	}, false)
 }
 
@@ -99,7 +99,7 @@ func Plan(p Persona, w *engine.World, c *engine.Company, canSpeak bool, memory, 
 		}
 	}
 	for _, item := range p.Sells {
-		amount := c.Amount(item) + t.open(item, "sell")
+		amount := c.Amount(item) + t.open(item, "sell") - deal.Due(w, c.ID, item)
 		if amount <= 0 {
 			continue
 		}
@@ -313,7 +313,7 @@ func (t *Turn) Request() llm.Request {
 		b.WriteString("\nInstead of an order you may offer one company a delivery contract (units every midnight for a " +
 			"number of days, a price per unit, a prepayment the buyer pays at signing, a penalty the seller pays per " +
 			"missing unit, how many short deliveries in a row break it, and an exit fee). Offer within these limits " +
-			"and add a short message in character:\n")
+			"and add a message in character, " + deal.MessageHint + ":\n")
 		for _, p := range t.Proposals {
 			fmt.Fprintf(&b, "- %s\n", p.Describe())
 		}
@@ -452,7 +452,7 @@ func Decide(w *engine.World) []engine.Action {
 		}
 		for _, o := range w.Offers {
 			if o.To == c.ID {
-				env := deal.ForNPC(w, p.Deal(), w.Company(o.From))
+				env := deal.ForNPC(w, p.Deal(), c, w.Company(o.From))
 				actions = append(actions, deal.Actions(o, c.ID, deal.Answer(w, o, c.ID, env, RuleRounds))...)
 			}
 		}

@@ -151,7 +151,7 @@ func Parties(w *engine.World, me, partner *engine.Company) (string, deal.Envelop
 			return "", nil, false
 		}
 		who := fmt.Sprintf("You speak for %s, an NPC corporation. Personality: %s Goal: %s", p.Name, p.Personality, p.Goal)
-		return who, deal.ForNPC(w, p.Deal(), partner), true
+		return who, deal.ForNPC(w, p.Deal(), me, partner), true
 	}
 	if me.Strategy == game.LLMStrategy {
 		who := fmt.Sprintf("You run %s, a company that competes with people and bots to score the most points "+

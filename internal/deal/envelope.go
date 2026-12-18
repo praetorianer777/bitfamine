@@ -43,8 +43,8 @@ func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Env
 	rep := reputationBPS(partner)
 	var env Envelope
 	for _, item := range engine.Items {
-		if stock := c.Amount(item); stock > 0 {
-			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), stock/4))
+		if free := c.Amount(item) - 2*Due(w, c.ID, item); free > 0 {
+			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), free/4))
 		}
 		ceiling := bps(engine.WorldAsk(w, item), bps(9_500, rep))
 		budget := c.Capital / 3
@@ -66,15 +66,30 @@ type NPC struct {
 }
 
 // ForNPC is an NPC corporation's envelope: it buys up to its daily use and
-// sells up to its daily output, within its persona's price limits.
-func ForNPC(w *engine.World, n NPC, partner *engine.Company) Envelope {
+// sells up to the part of its daily output that no contract claims yet,
+// within its persona's price limits. self is the corporation.
+func ForNPC(w *engine.World, n NPC, self, partner *engine.Company) Envelope {
 	rep := reputationBPS(partner)
 	var env Envelope
 	for _, item := range n.Buys {
 		env = append(env, buyLimits(w, item, bps(n.MaxPayBPS, rep), -n.Daily[item], 0))
 	}
 	for _, item := range n.Sells {
-		env = append(env, sellLimits(w, item, bps(n.MinSellBPS, 20_000-rep), n.Daily[item]))
+		if free := n.Daily[item] - Due(w, self.ID, item); free > 0 {
+			env = append(env, sellLimits(w, item, bps(n.MinSellBPS, 20_000-rep), free))
+		}
 	}
 	return env
+}
+
+// Due is how many units of item the company has to deliver at the coming
+// midnight under the contracts it sells under.
+func Due(w *engine.World, companyID int64, item string) int64 {
+	var sum int64
+	for _, k := range w.Contracts {
+		if k.Status == engine.ContractActive && k.Terms.Seller == companyID && k.Terms.Item == item {
+			sum += k.Terms.UnitsPerDay
+		}
+	}
+	return sum
 }
