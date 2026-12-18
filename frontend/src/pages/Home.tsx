@@ -83,7 +83,24 @@ function RoundCard({ round, archetypes }: { round: RoundSummary; archetypes: str
           <> · {t("rounds.progress", { day: Math.min(day, days), days })}</>
         )}
       </p>
-      {round.company_id ? (
+      {round.status === "finished" ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            to={`/round/${round.id}/results`}
+            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+          >
+            {t("results.show")}
+          </Link>
+          {round.company_id > 0 && (
+            <Link
+              to={`/round/${round.id}`}
+              className="inline-flex rounded-lg border border-rule px-4 py-2 text-sm font-semibold hover:bg-card"
+            >
+              {t("rounds.open")}
+            </Link>
+          )}
+        </div>
+      ) : round.company_id ? (
         <Link
           to={`/round/${round.id}`}
           className="mt-3 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"

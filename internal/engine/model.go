@@ -36,6 +36,27 @@ type Company struct {
 	// Strategy names the bot that plays the company; empty for people. The
 	// engine ignores it, see package bot.
 	Strategy string `json:"strategy,omitempty"`
+	Stats    Stats  `json:"stats"`
+}
+
+// Stats are running totals over the round, kept for scoring and titles.
+type Stats struct {
+	// Produced and Sold count units per item.
+	Produced map[string]int64 `json:"produced,omitempty"`
+	Sold     map[string]int64 `json:"sold,omitempty"`
+	// Revenue is what sales brought in after fees.
+	Revenue  int64 `json:"revenue"`
+	Fees     int64 `json:"fees"`
+	Trades   int64 `json:"trades"`
+	Salaries int64 `json:"salaries"`
+	Invested int64 `json:"invested"`
+}
+
+func count(m *map[string]int64, item string, amount int64) {
+	if *m == nil {
+		*m = map[string]int64{}
+	}
+	(*m)[item] += amount
 }
 
 func (c *Company) Amount(item string) int64 { return c.Inventory[item] }
@@ -173,6 +194,8 @@ func (w *World) Clone() *World {
 		c := &clone.Companies[i]
 		c.Inventory = cloneMap(c.Inventory)
 		c.Buildings = slices.Clone(c.Buildings)
+		c.Stats.Produced = cloneMap(c.Stats.Produced)
+		c.Stats.Sold = cloneMap(c.Stats.Sold)
 	}
 	clone.Market = Market{
 		Prices:       cloneMap(w.Market.Prices),

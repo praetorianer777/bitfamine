@@ -256,3 +256,20 @@ func TestMoneyAndGoodsAreConservedBetweenPlayers(t *testing.T) {
 		t.Fatalf("buyer got %d", w.Company(2).Amount(hbm))
 	}
 }
+
+func TestStatsCountSalesAndFees(t *testing.T) {
+	w := newMarketWorld(t)
+	w, _ = Step(w, []Action{order(1, "sell", 1, 10, hbm)})
+	before := mustJSON(t, w)
+	next, _ := Step(w, []Action{order(1, "sell", 1, 5, hbm), order(2, "buy", MaxOrderPrice/1_000, 3, hbm)})
+	if mustJSON(t, w) != before {
+		t.Fatal("Step changed the stats of its input")
+	}
+	seller, buyer := next.Company(1).Stats, next.Company(2).Stats
+	if seller.Sold[hbm] != 15 || seller.Trades < 2 || buyer.Trades != 1 || buyer.Sold != nil {
+		t.Fatalf("seller %+v buyer %+v", seller, buyer)
+	}
+	if seller.Fees == 0 || seller.Revenue != next.Company(1).Capital-StartCapital {
+		t.Fatalf("revenue %d fees %d capital %d", seller.Revenue, seller.Fees, next.Company(1).Capital)
+	}
+}

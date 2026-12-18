@@ -132,9 +132,11 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 	if err := checkConstructionSlot(w, c); err != nil {
 		return nil, err
 	}
-	if err := pay(c, LevelCost(kind, 1, c.Archetype)); err != nil {
+	cost := LevelCost(kind, 1, c.Archetype)
+	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
+	c.Stats.Invested += cost
 	b := Building{
 		ID:      w.NewID(),
 		Kind:    kind,
@@ -165,9 +167,11 @@ func upgrade(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	level := b.Level + 1
-	if err := pay(c, LevelCost(b.Kind, level, c.Archetype)); err != nil {
+	cost := LevelCost(b.Kind, level, c.Archetype)
+	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
+	c.Stats.Invested += cost
 	b.Level = level
 	b.Progress = 0
 	b.ReadyAt = w.Tick + LevelBuildTicks(b.Kind, level, w.TicksPerDay)
@@ -293,6 +297,7 @@ func runFab(w *World, c *Company, b *Building) string {
 	made := min(due, c.FreeStorage(w.Tick))
 	if made > 0 {
 		c.Add(Wafer, made)
+		count(&c.Stats.Produced, Wafer, made)
 	}
 	if made < due {
 		return "storage_full"
@@ -322,6 +327,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 	if wafers > 0 {
 		c.Add(Wafer, -wafers)
 		c.Add(Chip(grade), wafers*perWafer)
+		count(&c.Stats.Produced, Chip(grade), wafers*perWafer)
 	}
 	return reason
 }
@@ -331,6 +337,7 @@ func payroll(w *World, events *[]Event) {
 		c := &w.Companies[i]
 		amount := c.Engineers * SalaryPerDay
 		c.Capital -= amount
+		c.Stats.Salaries += amount
 		emit(events, w, "payroll", c.ID, map[string]any{"amount": amount})
 		if c.Capital < 0 {
 			emit(events, w, "overdrawn", c.ID, map[string]any{"capital": c.Capital})

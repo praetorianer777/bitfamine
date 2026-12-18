@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api";
 import { Alert, Badge, Button, Card, Field, Input, Loading, Select } from "../components/ui";
 import type { RoundSummary } from "../game/types";
@@ -128,6 +129,14 @@ function RoundRow({
               {t("adminRounds.advance")}
             </Button>
           </>
+        )}
+        {round.status !== "open" && (
+          <Link
+            to={`/round/${round.id}/results`}
+            className="rounded-lg border border-rule px-3 py-2 text-sm font-semibold hover:bg-card"
+          >
+            {t("results.show")}
+          </Link>
         )}
         {round.status === "paused" && (
           <Button busy={busy} onClick={() => operate("resume")}>

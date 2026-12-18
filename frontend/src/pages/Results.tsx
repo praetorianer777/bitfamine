@@ -1,0 +1,177 @@
+import { Link, useParams } from "react-router";
+import { Alert, Badge, Card, cx, Loading } from "../components/ui";
+import { useDescribe } from "../game/describe";
+import type { RoundSummary } from "../game/types";
+import { useApi } from "../hooks";
+import { useI18n } from "../i18n";
+
+type Standing = {
+  rank: number;
+  company_id: number;
+  name: string;
+  archetype: string;
+  bot: boolean;
+  score: number;
+  value: number;
+  capital: number;
+  goods: number;
+  buildings: number;
+  hbm_share_bps: number;
+  reputation: number;
+  value_points: number;
+  hbm_points: number;
+  reputation_points: number;
+  titles: string[];
+};
+
+type Award = { title: string; company_ids: number[]; figure: number };
+
+type ResultsResponse = {
+  round: RoundSummary;
+  final: boolean;
+  results: { standings: Standing[]; awards: Award[] };
+  points: { value: number; hbm: number; reputation: number };
+};
+
+const moneyTitles = new Set(["exchange_patron", "big_spender", "biggest_employer"]);
+
+function ScoreBar({ s, max }: { s: Standing; max: number }) {
+  const { t } = useI18n();
+  const parts = [
+    { points: s.value_points, className: "bg-accent", label: t("results.partValue") },
+    { points: s.hbm_points, className: "bg-good", label: t("results.partHBM") },
+    { points: s.reputation_points, className: "bg-warn", label: t("results.partReputation") },
+  ];
+  return (
+    <div className="flex h-2 w-full overflow-hidden rounded-full bg-rule/50">
+      {parts.map((p) => (
+        <div
+          key={p.label}
+          className={p.className}
+          style={{ width: `${(100 * p.points) / max}%` }}
+          title={`${p.label}: ${p.points}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function Results() {
+  const { id = "" } = useParams();
+  const { t, label, credits, number, error: describeError } = useI18n();
+  const d = useDescribe();
+  const results = useApi<ResultsResponse>(`/api/rounds/${encodeURIComponent(id)}/results`);
+
+  if (results.loading) return <Loading />;
+  if (results.error || !results.data) {
+    return <Alert>{describeError(results.error ?? "internal")}</Alert>;
+  }
+  const { round, final, points } = results.data;
+  const { standings, awards } = results.data.results;
+  const maxScore = points.value + points.hbm + points.reputation;
+  const names = new Map(standings.map((s) => [s.company_id, s.name]));
+  const titleName = (key: string) => label(`results.titles.${key}.name`, key);
+
+  return (
+    <>
+      <div>
+        <h1 className="text-3xl font-bold">
+          {final
+            ? t("results.title", { round: round.name })
+            : t("results.preview", { round: round.name })}
+        </h1>
+        <p className="mt-1 text-sm text-muted">{t("results.scoring", points)}</p>
+      </div>
+      {!final && <Alert tone="good">{t("results.previewHint")}</Alert>}
+
+      <Card title={t("results.ranking")}>
+        <ol className="divide-y divide-rule/70">
+          {standings.map((s) => (
+            <li
+              key={s.company_id}
+              className={cx(
+                "grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[3rem_1fr_14rem]",
+                s.company_id === round.company_id && "rounded-lg bg-accent/5",
+              )}
+            >
+              <span
+                className={cx(
+                  "font-serif text-3xl font-bold tabular-nums",
+                  s.rank === 1 ? "text-accent" : "text-muted",
+                )}
+              >
+                {s.rank}.
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold">
+                  {s.name} {s.bot && <Badge>{t("dashboard.bot")}</Badge>}{" "}
+                  {s.company_id === round.company_id && (
+                    <Badge tone="accent">{t("results.you")}</Badge>
+                  )}
+                </p>
+                <p className="text-sm text-muted">
+                  {d.archetype(s.archetype)} · {t("results.value")} {credits(s.value)} ·{" "}
+                  {t("results.hbmShare", { share: number(s.hbm_share_bps / 100) })} ·{" "}
+                  {t("dashboard.reputation")} {s.reputation}
+                </p>
+                <p className="text-xs text-muted">
+                  {t("results.valueParts", {
+                    capital: credits(s.capital),
+                    goods: credits(s.goods),
+                    buildings: credits(s.buildings),
+                  })}
+                </p>
+                {s.titles.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {s.titles.map((title) => (
+                      <Badge key={title} tone="warn">
+                        {titleName(title)}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1 sm:text-right">
+                <p className="font-mono text-2xl font-semibold tabular-nums">
+                  {t("results.points", { points: number(s.score) })}
+                </p>
+                <ScoreBar s={s} max={maxScore} />
+                <p className="text-xs text-muted">
+                  {s.value_points} + {s.hbm_points} + {s.reputation_points}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      <Card title={t("results.awards")}>
+        {awards.length === 0 ? (
+          <p className="text-sm text-muted">{t("results.noAwards")}</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {awards.map((a) => (
+              <li key={a.title} className="rounded-lg border border-rule bg-paper/60 p-3">
+                <p className="font-serif text-lg font-semibold">{titleName(a.title)}</p>
+                <p className="text-sm">{a.company_ids.map((id) => names.get(id)).join(", ")}</p>
+                <p className="mt-1 text-xs text-muted">
+                  {label(`results.titles.${a.title}.why`)}:{" "}
+                  {moneyTitles.has(a.title) ? credits(a.figure) : number(a.figure)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <p className="text-sm">
+        <Link
+          to={round.company_id ? `/round/${round.id}` : "/"}
+          className="text-accent hover:underline"
+        >
+          {round.company_id ? t("results.backToCompany") : t("results.backHome")}
+        </Link>
+      </p>
+    </>
+  );
+}

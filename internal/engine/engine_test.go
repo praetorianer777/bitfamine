@@ -356,3 +356,15 @@ func TestIdleFabsFreeTheirPower(t *testing.T) {
 		t.Fatalf("lab idle: %q", reason)
 	}
 }
+
+func TestStatsCountProductionInvestmentAndSalaries(t *testing.T) {
+	w := newTestWorld(t)
+	w, _ = run(w, tpd*3, map[int64][]Action{1: {act(1, "build", Params{"kind": "fab"})}})
+	s := w.Company(1).Stats
+	if s.Invested != LevelCost("fab", 1, "fab_startup") || s.Salaries != 3*StartEngineers*SalaryPerDay {
+		t.Fatalf("stats %+v", s)
+	}
+	if s.Produced[Wafer] != w.Company(1).Amount(Wafer) || s.Produced[Wafer] == 0 {
+		t.Fatalf("produced %v, stock %d", s.Produced, w.Company(1).Amount(Wafer))
+	}
+}

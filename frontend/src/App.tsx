@@ -8,6 +8,7 @@ import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { Register } from "./pages/Register";
+import { Results } from "./pages/Results";
 import { Round } from "./pages/Round";
 import { useSession } from "./session";
 
@@ -41,6 +42,14 @@ export function App() {
             element={
               <RequireAccount>
                 <Round />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/round/:id/results"
+            element={
+              <RequireAccount>
+                <Results />
               </RequireAccount>
             }
           />
