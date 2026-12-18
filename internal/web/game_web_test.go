@@ -339,3 +339,48 @@ func TestSinceLastVisit(t *testing.T) {
 		t.Fatalf("seen tick %d, want it capped at 150", seen)
 	}
 }
+
+func TestAdminAddsNPCsAndPlayersHearThem(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	path := fmt.Sprintf("/api/admin/rounds/%d/npcs", round)
+	if status, body := c.do("POST", path, map[string]any{"persona": "omnivore"}); status != 201 {
+		t.Fatalf("add npc: %d %v", status, body)
+	}
+	if status, body := c.do("POST", path, map[string]any{"persona": "omnivore"}); status != 400 || body["error"] != "npc_already_added" {
+		t.Fatalf("added twice: %d %v", status, body)
+	}
+	if status, body := c.do("POST", path, map[string]any{"persona": "santa"}); status != 400 || body["error"] != "invalid_persona" {
+		t.Fatalf("unknown persona: %d %v", status, body)
+	}
+	_, list := c.do("GET", "/api/admin/rounds", nil)
+	if rounds := list["rounds"].([]any); rounds[0].(map[string]any)["players"] != 0.0 {
+		t.Fatalf("an NPC takes a player's place: %v", rounds[0])
+	}
+	if personas := list["personas"].([]any); len(personas) != 4 {
+		t.Fatalf("personas %v", personas)
+	}
+
+	c.join(round, "Root Silicon", "fab_startup")
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{}); status != 200 {
+		t.Fatalf("start: %d %v", status, body)
+	}
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/advance", round),
+		map[string]any{"count": 30, "wait_npcs": true}); status != 200 {
+		t.Fatalf("advance: %d %v", status, body)
+	}
+	view := c.view(round)
+	companies := view["companies"].([]any)
+	if companies[0].(map[string]any)["npc"] != true || companies[1].(map[string]any)["npc"] != false {
+		t.Fatalf("companies %v", companies)
+	}
+	news := view["news"].([]any)
+	if len(news) != 1 || news[0].(map[string]any)["payload"].(map[string]any)["name"] != "Omnivore Compute" {
+		t.Fatalf("news %v", news)
+	}
+	if status, body := c.do("POST", fmt.Sprintf("/api/rounds/%d/actions", round),
+		map[string]any{"kind": "announce", "params": map[string]any{"text": "I am an NPC"}}); status != 400 {
+		t.Fatalf("a player queued a statement: %d %v", status, body)
+	}
+}

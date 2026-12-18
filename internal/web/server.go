@@ -17,6 +17,7 @@ import (
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
 )
 
 const (
@@ -32,6 +33,8 @@ type Server struct {
 	Frontend fs.FS
 	Now      func() time.Time
 	Log      *slog.Logger
+	// Jobs runs LLM jobs; admins can wait for NPC turns while advancing.
+	Jobs *jobs.Queue
 }
 
 func (s *Server) now() time.Time {
@@ -62,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/rounds", s.admin(s.adminCreateRound))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/{op}", s.admin(s.adminRoundOperation))
 	mux.HandleFunc("POST /api/admin/rounds/{id}/bots", s.admin(s.adminAddBot))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/npcs", s.admin(s.adminAddNPC))
 	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
 	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

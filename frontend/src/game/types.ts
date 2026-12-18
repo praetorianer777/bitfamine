@@ -77,11 +77,17 @@ export type GameEvent = {
   tick: number;
   kind: string;
   company_id: number | null;
-  payload: Record<string, string | number | null>;
+  payload: Record<string, string | number | boolean | null>;
   public: boolean;
 };
 
-export type CompanyRef = { id: number; name: string; archetype: string; bot?: boolean };
+export type CompanyRef = {
+  id: number;
+  name: string;
+  archetype: string;
+  bot?: boolean;
+  npc?: boolean;
+};
 
 export type RoundView = {
   round: RoundSummary;
@@ -108,6 +114,7 @@ export type RoundView = {
   orders: Order[];
   queued: QueuedAction[];
   events: GameEvent[];
+  news: GameEvent[];
   companies: CompanyRef[];
   production: {
     wafers: number;

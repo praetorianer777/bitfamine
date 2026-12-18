@@ -5,6 +5,7 @@ import {
   Landmark,
   LayoutDashboard,
   type LucideIcon,
+  Newspaper,
   ScrollText,
   Swords,
   Trophy,
@@ -256,16 +257,49 @@ function Queue({ view, withdraw }: { view: RoundView; withdraw: (id: number) => 
 
 const badEvents = new Set(["action_rejected", "overdrawn", "building_idle"]);
 
-function Log({ view, limit }: { view: RoundView; limit?: number }) {
+function useWhen(view: RoundView) {
   const { t } = useI18n();
-  const d = useDescribe(view.buildings);
-  const names = useMemo(() => new Map(view.companies.map((c) => [c.id, c.name])), [view.companies]);
   const tpd = view.round.ticks_per_day;
-  const when = (tick: number) => {
+  return (tick: number) => {
     const minutes = (tick % tpd) * view.round.tick_minutes;
     const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
     return t("dashboard.logTime", { day: Math.floor(tick / tpd) + 1, time });
   };
+}
+
+function News({ view }: { view: RoundView }) {
+  const { t } = useI18n();
+  const when = useWhen(view);
+  if (!view.companies.some((c) => c.npc)) return null;
+  return (
+    <Card title={t("dashboard.newsTitle")} icon={<Newspaper className="size-4" />}>
+      {view.news.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.newsEmpty")}</p>
+      ) : (
+        <ol className="space-y-3 text-sm">
+          {view.news.map((e) => (
+            <li key={e.id} className="space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold text-hot">{String(e.payload.name ?? "")}</span>
+                {e.payload.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+              </div>
+              <p className="border-l-2 border-hot/40 pl-3 italic">
+                {t("dashboard.newsQuote", { text: String(e.payload.text ?? "") })}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+function Log({ view, limit }: { view: RoundView; limit?: number }) {
+  const { t } = useI18n();
+  const d = useDescribe(view.buildings);
+  const names = useMemo(() => new Map(view.companies.map((c) => [c.id, c.name])), [view.companies]);
+  const when = useWhen(view);
   const events = limit ? view.events.slice(0, limit) : view.events;
   return (
     <Card title={t("dashboard.logTitle")} icon={<ScrollText className="size-4" />}>
@@ -308,6 +342,7 @@ function Rivals({ view }: { view: RoundView }) {
             <li key={c.id} className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-medium">
                 {c.name} {c.bot && <Badge tone="hot">{t("dashboard.bot")}</Badge>}
+                {c.npc && <Badge tone="accent">{t("dashboard.npc")}</Badge>}
               </span>
               <span className="text-muted">{d.archetype(c.archetype)}</span>
             </li>
@@ -418,6 +453,7 @@ export function Round() {
             <>
               {summary && <Since since={summary} view={data} />}
               <Hints view={data} act={act} goMarket={() => setTab("market")} />
+              <News view={data} />
             </>
           }
           side={

@@ -11,6 +11,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
@@ -21,6 +22,8 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 	every := flags.Int64("every", 7, "print the standings every this many days")
 	bots := flags.String("bots", strings.Join(bot.Names(), ","),
 		"comma-separated strategies, one company each: "+strings.Join(bot.Names(), ", "))
+	npcs := flags.String("npcs", "", "comma-separated NPC corporations, played by their default policy: "+
+		strings.Join(npc.Keys(), ", ")+", or all")
 	flags.Parse(args)
 	if *tickMinutes < 1 || (24*60)%*tickMinutes != 0 || *days < 1 || *every < 1 {
 		return fmt.Errorf("invalid -days, -tick-minutes or -every")
@@ -39,8 +42,25 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 		c.Strategy = s.Name
 	}
 
+	keys := strings.Split(*npcs, ",")
+	if *npcs == "all" {
+		keys = npc.Keys()
+	}
+	for _, key := range keys {
+		if key = strings.TrimSpace(key); key == "" {
+			continue
+		}
+		p, ok := npc.Lookup(key)
+		if !ok {
+			return fmt.Errorf("unknown NPC %q", key)
+		}
+		engine.FoundNPC(w, p.Name, p.Capital, p.Inventory, p.Economy).Persona = p.Key
+	}
+
 	rejected := map[string]int{}
-	bot.Simulate(w, *days*w.TicksPerDay, func(w *engine.World, events []engine.Event) {
+	for range *days * w.TicksPerDay {
+		var events []engine.Event
+		w, events = engine.Step(w, append(bot.Decide(w), npc.Decide(w)...))
 		for _, e := range events {
 			if e.Kind == "action_rejected" {
 				rejected[fmt.Sprint(e.Payload["action"], ": ", e.Payload["reason"])]++
@@ -50,7 +70,7 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 		if w.Tick%w.TicksPerDay == 0 && (day%*every == 0 || day == *days) {
 			printStandings(w, day)
 		}
-	})
+	}
 	for reason, n := range rejected {
 		fmt.Printf("rejected %s: %d\n", reason, n)
 	}

@@ -22,10 +22,12 @@ type roundView struct {
 	Orders     []engine.Order      `json:"orders"`
 	Queued     []game.QueuedAction `json:"queued"`
 	Events     []game.StoredEvent  `json:"events"`
-	Companies  []companyRef        `json:"companies"`
-	Rules      rules               `json:"rules"`
-	Production production          `json:"production"`
-	Since      *sinceView          `json:"since"`
+	// News are the latest public statements of NPC corporations.
+	News       []game.StoredEvent `json:"news"`
+	Companies  []companyRef       `json:"companies"`
+	Rules      rules              `json:"rules"`
+	Production production         `json:"production"`
+	Since      *sinceView         `json:"since"`
 }
 
 // production is the company's output per game day: what running buildings make
@@ -114,6 +116,7 @@ type companyRef struct {
 	Name      string `json:"name"`
 	Archetype string `json:"archetype"`
 	Bot       bool   `json:"bot"`
+	NPC       bool   `json:"npc"`
 }
 
 type rules struct {
@@ -221,7 +224,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	for _, other := range w.Companies {
 		view.Companies = append(view.Companies,
 			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype,
-				Bot: other.Strategy != ""})
+				Bot: other.Strategy != "", NPC: other.IsNPC})
 	}
 
 	fee := int64(engine.TradeFeeBPS)

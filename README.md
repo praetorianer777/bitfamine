@@ -34,8 +34,22 @@ queue their actions like players. To play a whole round with bots only, without 
 database:
 
 ```sh
-bitfamine simulate -days 35 -bots integrated,foundry,assembler,trader
+bitfamine simulate -days 35 -bots integrated,foundry,assembler,trader -npcs all
 ```
+
+AI corporations are big players of the world outside the game: Omnivore Compute (a
+hyperscaler that buys HBM and server DRAM), SynthMind Labs (a startup that overpays until
+its money runs out), Lithic Fabrication Co. (sells wafers) and Bitlocker & Sons (dumps
+cheap DRAM). They trade on the exchange and make public statements in the *Industry
+wire*. Add them to an open round with `bitfamine round add-npc 1 -persona all` or in the
+admin page; they take no player's place.
+
+Six times a game day each one takes a turn. The engine works out what it may do (which
+orders, how many, at what prices), the LLM picks one option and may write a statement,
+and the reply is checked against the options, the facts and the names it was given.
+Without an LLM, or when it answers late or wrongly, a fixed policy decides and statements
+come from templates, marked as wire reports. The chosen actions are queued like a
+player's, so replays never need the model. `bitfamine llm ping` checks the connection.
 
 ## Development
 

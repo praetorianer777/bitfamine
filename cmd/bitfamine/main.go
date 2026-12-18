@@ -23,6 +23,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/scheduler"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
@@ -33,8 +34,8 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
-  round        manage rounds: create, list, start, pause, resume, advance, add-bot
-  simulate     play a whole round with bots only, without a database
+  round        manage rounds: create, list, start, pause, resume, advance, add-bot, add-npc
+  simulate     play a whole round with bots and NPCs only, without a database
   llm          check the connection to the LLM server: llm ping
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
 `
@@ -129,6 +130,7 @@ var roundUsage = `usage:
   bitfamine round start|pause|resume ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
   bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
+  bitfamine round add-npc ID -persona P                 personas: ` + strings.Join(npc.Keys(), ", ") + `, all
 `
 
 func cmdRound(ctx context.Context, settings config.Settings, args []string) error {
@@ -208,6 +210,22 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 		}
 		fmt.Printf("added company %d to round %d\n", company, id)
 		return nil
+	case "add-npc":
+		flags := flag.NewFlagSet("round add-npc", flag.ExitOnError)
+		persona := flags.String("persona", "", "the NPC persona, or all")
+		flags.Parse(args[1:])
+		keys := []string{*persona}
+		if *persona == "all" {
+			keys = npc.Keys()
+		}
+		for _, key := range keys {
+			company, err := npc.Add(ctx, conn, id, key, now)
+			if err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
+			fmt.Printf("added %s as company %d to round %d\n", key, company, id)
+		}
+		return nil
 	}
 	fmt.Fprint(os.Stderr, roundUsage)
 	os.Exit(2)
@@ -241,7 +259,7 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	}
 	go queue.Work(ctx, 2*time.Second, log)
 
-	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log}
+	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue}
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(*port)),
 		Handler:           server.Handler(),

@@ -7,7 +7,53 @@ import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
 
-type RoundList = { rounds: RoundSummary[]; now: number; strategies: string[] };
+type Persona = { key: string; name: string };
+type RoundList = { rounds: RoundSummary[]; now: number; strategies: string[]; personas: Persona[] };
+
+function AddNPC({
+  round,
+  personas,
+  reload,
+}: {
+  round: RoundSummary;
+  personas: Persona[];
+  reload: () => Promise<void>;
+}) {
+  const { t, error: describeError } = useI18n();
+  const [persona, setPersona] = useState(personas[0]?.key ?? "");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (await run(() => api.post(`/api/admin/rounds/${round.id}/npcs`, { persona }))) {
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.npcHint")}
+    >
+      <Select
+        value={persona}
+        onChange={(e) => setPersona(e.target.value)}
+        aria-label={t("adminRounds.npcPersona")}
+      >
+        {personas.map((p) => (
+          <option key={p.key} value={p.key}>
+            {p.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addNPC")}
+      </Button>
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
 
 function AddBot({
   round,
@@ -70,14 +116,17 @@ function AddBot({
 function RoundRow({
   round,
   strategies,
+  personas,
   reload,
 }: {
   round: RoundSummary;
   strategies: string[];
+  personas: Persona[];
   reload: () => Promise<void>;
 }) {
   const { t, label, error: describeError } = useI18n();
   const [count, setCount] = useState("10");
+  const [waitNPCs, setWaitNPCs] = useState(false);
   const { busy, error, run } = useAction();
 
   async function operate(op: string, body: unknown = {}) {
@@ -123,11 +172,23 @@ function RoundRow({
               variant="secondary"
               busy={busy}
               disabled={!(n >= 1 && n <= 2000)}
-              onClick={() => operate("advance", { count: n })}
+              onClick={() => operate("advance", { count: n, wait_npcs: waitNPCs })}
               title={t("adminRounds.advanceHint")}
             >
               {t("adminRounds.advance")}
             </Button>
+            <label
+              className="flex items-center gap-2 text-sm text-muted"
+              title={t("adminRounds.waitNPCsHint")}
+            >
+              <input
+                type="checkbox"
+                checked={waitNPCs}
+                onChange={(e) => setWaitNPCs(e.target.checked)}
+                className="accent-accent"
+              />
+              {t("adminRounds.waitNPCs")}
+            </label>
           </>
         )}
         {round.status !== "open" && (
@@ -146,6 +207,9 @@ function RoundRow({
       </div>
       {round.status === "open" && round.players < round.max_players && (
         <AddBot round={round} strategies={strategies} reload={reload} />
+      )}
+      {round.status === "open" && personas.length > 0 && (
+        <AddNPC round={round} personas={personas} reload={reload} />
       )}
       {error && <Alert>{describeError(error)}</Alert>}
     </li>
@@ -223,6 +287,7 @@ export function AdminRounds() {
               key={round.id}
               round={round}
               strategies={list.data?.strategies ?? []}
+              personas={list.data?.personas ?? []}
               reload={list.reload}
             />
           ))}

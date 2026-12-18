@@ -8,8 +8,10 @@ import (
 	"fmt"
 
 	"github.com/praetorianer777/bitfamine/internal/config"
+	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
 	"github.com/praetorianer777/bitfamine/internal/llm"
+	"github.com/praetorianer777/bitfamine/internal/npc"
 )
 
 func newLLM(settings config.Settings) (*llm.Client, error) {
@@ -24,7 +26,9 @@ func newLLM(settings config.Settings) (*llm.Client, error) {
 }
 
 // jobHandlers lists every kind of LLM job the server runs.
-var jobHandlers = map[string]jobs.Handler{}
+var jobHandlers = map[string]jobs.Handler{
+	game.NPCTurnJob: npc.Handler(),
+}
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
 	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3}
