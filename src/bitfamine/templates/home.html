@@ -1,7 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
 <section class="card">
-  <h1>Welcome, {{ account.login }}</h1>
-  <p>No round is running yet. The fabs are cold, the wafers are imaginary and the hyperscalers are, for once, patient.</p>
+  <h1>Rounds</h1>
+  {% for row in rounds %}
+  {% set r = row.round %}
+  <article class="round">
+    <h2>{{ r.name }} <span class="badge {{ r.status }}">{{ r.status }}</span></h2>
+    <p class="hint">
+      {{ row.players }} of 10 players ·
+      {{ r.total_ticks // r.ticks_per_day }} days · one tick every {{ r.tick_minutes }} min
+      {% if r.status != "open" %}· tick {{ r.current_tick }} of {{ r.total_ticks }}{% endif %}
+    </p>
+    {% if row.joined %}
+      <a class="button" href="/round/{{ r.id }}">Open your company</a>
+    {% elif r.status == "open" %}
+      <form method="post" action="/round/{{ r.id }}/join" class="stack">
+        <label>Company name
+          <input name="company_name" minlength="3" maxlength="40" required>
+        </label>
+        <label>Archetype
+          <select name="archetype">
+            {% for a in archetypes %}<option value="{{ a }}">{{ a | label }}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Found company and join</button>
+      </form>
+    {% else %}
+      <p class="hint">This round is already under way.</p>
+    {% endif %}
+  </article>
+  {% else %}
+  <p>No round exists yet. The fabs are cold, the wafers are imaginary and the hyperscalers are, for once, patient.</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Archetypes</h2>
+  <dl>
+    <dt>Fab Startup</dt><dd>Fabs cost 25 % less.</dd>
+    <dt>Module Assembler</dt><dd>Test labs get 15 % more chips out of each wafer.</dd>
+    <dt>Broker</dt><dd>Pays 0.5 % trade fees instead of 2 %.</dd>
+    <dt>Data Center</dt><dd>Long-term demand contracts (coming with contracts).</dd>
+  </dl>
 </section>
 {% endblock %}

@@ -4,7 +4,7 @@ A slow-paced multiplayer browser strategy game about a memory chip shortage caus
 
 Up to 10 players run small hardware companies, brokers and data centers. They fight over wafers, fabs, engineers and customers while hyperscalers buy up the world's supply. A local LLM gives the world a voice: it writes the daily trade paper, plays the rival corporations you negotiate with, spreads rumors and judges lawsuits. The deterministic game engine always has the final say.
 
-**Status:** M1 in progress. Accounts, the tick engine, the market and the round clock work; there is no game UI yet.
+**Status:** M1 in progress. Accounts, the tick engine, the market and the round clock work; the first game UI is playable in the browser.
 
 ## Running it
 

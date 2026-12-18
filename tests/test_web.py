@@ -28,7 +28,7 @@ def test_register_via_invite_logs_in(client, conn):
     response = _register(client, token)
     assert response.status_code == 303
     assert SESSION_COOKIE in response.cookies
-    assert "Welcome, alice" in client.get("/").text
+    assert '<span class="who">alice</span>' in client.get("/").text
     assert client.get(f"/invite/{token}").status_code == 404
 
 

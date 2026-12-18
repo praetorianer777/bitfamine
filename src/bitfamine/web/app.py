@@ -1,73 +1,28 @@
 import asyncio
 import sqlite3
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
-from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from bitfamine import auth, db, scheduler
 from bitfamine.config import Settings
-
-SESSION_COOKIE = "bf_session"
-_PACKAGE_DIR = Path(__file__).resolve().parent.parent
-
-templates = Jinja2Templates(directory=_PACKAGE_DIR / "templates")
-templates.env.filters["utc"] = lambda ts: (
-    datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d %H:%M UTC") if ts else ""
+from bitfamine.web import game_routes
+from bitfamine.web.deps import (
+    _PACKAGE_DIR,
+    SESSION_COOKIE,
+    AdminAccount,
+    Conn,
+    LoginRequired,
+    MaybeAccount,
+    get_settings,
+    templates,
 )
 
-
-class LoginRequired(Exception):
-    pass
-
-
-def get_settings(request: Request) -> Settings:
-    return request.app.state.settings
-
-
-def get_conn(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator[sqlite3.Connection]:
-    conn = db.connect(settings.db_path)
-    try:
-        yield conn
-    finally:
-        conn.close()
-
-
-Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
-
-
-def current_account(request: Request, conn: Conn) -> auth.Account | None:
-    token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        return None
-    return auth.account_for_session(conn, token)
-
-
-MaybeAccount = Annotated[auth.Account | None, Depends(current_account)]
-
-
-def require_account(account: MaybeAccount) -> auth.Account:
-    if account is None:
-        raise LoginRequired()
-    return account
-
-
-RequiredAccount = Annotated[auth.Account, Depends(require_account)]
-
-
-def require_admin(account: RequiredAccount) -> auth.Account:
-    if not account.is_admin:
-        raise HTTPException(status_code=403)
-    return account
-
-
-AdminAccount = Annotated[auth.Account, Depends(require_admin)]
+__all__ = ["SESSION_COOKIE", "create_app"]
 
 
 def _start_session(
@@ -109,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Bit Famine", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
+    app.include_router(game_routes.router)
 
     @app.exception_handler(LoginRequired)
     async def redirect_to_login(request: Request, exc: LoginRequired) -> Response:
@@ -118,10 +74,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def healthz(conn: Conn) -> dict[str, str]:
         conn.execute("SELECT 1")
         return {"status": "ok"}
-
-    @app.get("/", response_class=HTMLResponse)
-    def home(request: Request, account: RequiredAccount) -> Response:
-        return templates.TemplateResponse(request, "home.html", {"account": account})
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request, account: MaybeAccount) -> Response:

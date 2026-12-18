@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Rounds · Admin · Bit Famine{% endblock %}
+{% block content %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<section class="card">
+  <h1>Rounds</h1>
+  <table>
+    <thead><tr><th>Round</th><th>Status</th><th>Tick</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rounds %}
+      <tr>
+        <td>{{ r.name }}</td>
+        <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
+        <td>{{ r.current_tick }} / {{ r.total_ticks }}</td>
+        <td>
+          {% set op = {"open": "start", "running": "pause", "paused": "resume"}.get(r.status) %}
+          {% if op %}
+          <form method="post" action="/admin/rounds/{{ r.id }}/{{ op }}" class="inline">
+            <button type="submit" class="small">{{ op | capitalize }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4">No rounds yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="card">
+  <h2>New round</h2>
+  <form method="post" action="/admin/rounds" class="stack">
+    <label>Name <input name="name" maxlength="60" required></label>
+    <label>Minutes per tick <input name="tick_minutes" type="number" value="15" min="1" max="1440"></label>
+    <label>Days <input name="days" type="number" value="35" min="1" max="365"></label>
+    <button type="submit">Create round</button>
+  </form>
+</section>
+{% endblock %}

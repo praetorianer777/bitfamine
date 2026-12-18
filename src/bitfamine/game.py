@@ -330,12 +330,18 @@ def replay(conn: sqlite3.Connection, round_id: int) -> WorldState:
 
 
 def events_for(
-    conn: sqlite3.Connection, round_id: int, company_id: int | None, *, limit: int = 50
+    conn: sqlite3.Connection,
+    round_id: int,
+    company_id: int | None,
+    *,
+    include_public: bool = True,
+    limit: int = 50,
 ) -> list[dict]:
-    """Recent events a company may see: its own plus all public ones."""
+    """Recent events a company may see: its own, plus the public ones if asked for."""
+    visibility = "(public = 1 OR company_id = ?)" if include_public else "company_id = ?"
     rows = conn.execute(
         "SELECT tick, kind, company_id, payload_json, public FROM game_event"
-        " WHERE round_id = ? AND (public = 1 OR company_id = ?)"
+        f" WHERE round_id = ? AND {visibility}"
         " ORDER BY id DESC LIMIT ?",
         (round_id, company_id, limit),
     ).fetchall()

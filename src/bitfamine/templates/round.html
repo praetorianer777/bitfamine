@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }} · Bit Famine{% endblock %}
+{% macro live(id) -%}
+id="{{ id }}" hx-get="/round/{{ round.id }}" hx-select="#{{ id }}" hx-swap="outerHTML" hx-trigger="every 30s"
+{%- endmacro %}
+{% block content %}
+{# Only the read-only panels poll; forms are never swapped, so typing is not interrupted. #}
+<section class="card status" {{ live("status") }}>
+  <h1>{{ company.name }}</h1>
+  <p class="hint">
+    {{ company.archetype | label }} · {{ round.name }} · day {{ day }}, tick {{ round.current_tick }} of {{ round.total_ticks }}
+    · <span class="badge {{ round.status }}">{{ round.status }}</span>
+    {% if seconds_to_tick is not none %}· next tick in {{ seconds_to_tick | duration }}{% endif %}
+  </p>
+  <div class="stats">
+    <div><span>Capital</span><strong class="{{ 'neg' if company.capital < 0 }}">{{ company.capital | credits }}</strong></div>
+    <div><span>Engineers</span><strong>{{ load.engineers_needed }} / {{ company.engineers }} busy</strong><small>office space {{ load.office }}</small></div>
+    <div><span>Power</span><strong>{{ load.power_needed }} / {{ load.power }} kW</strong></div>
+    <div><span>Warehouse</span><strong>{{ load.stored }} / {{ load.storage }}</strong></div>
+    <div><span>Reputation</span><strong>{{ company.reputation }}</strong></div>
+  </div>
+</section>
+
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<section class="card" {{ live("queued") }}>
+  <h2>Waiting for the next tick</h2>
+  {% for q in queued %}
+  <div class="row-line">
+    <span>{{ q.text }}</span>
+    <form method="post" action="/round/{{ round.id }}/queued/{{ q.id }}/delete" class="inline">
+      <button type="submit" class="link">withdraw</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="hint">Nothing queued. Actions you take below run at the next tick.</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Buildings</h2>
+  <div {{ live("buildings") }}>
+  <table>
+    <thead><tr><th>#</th><th>Building</th><th>Level</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in buildings %}
+      {% set b = row.building %}
+      <tr>
+        <td>{{ b.id }}</td>
+        <td>{{ b.kind | label }}{% if b.kind == "test_lab" %}<br><small>{{ (b.setting or "commodity") | label }}</small>{% endif %}</td>
+        <td>{{ b.level }}</td>
+        <td>
+          {% if not row.ready %}under construction, {{ row.ticks_left }} tick(s) left
+          {% elif b.idle_reason %}<span class="warn">idle: {{ b.idle_reason | label }}</span>
+          {% elif b.kind in ("fab", "test_lab") %}running
+          {% else %}ready{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <details>
+    <summary>Upgrade or reconfigure</summary>
+    <form method="post" action="/round/{{ round.id }}/action" class="row">
+      <input type="hidden" name="action" value="upgrade">
+      <select name="building_id">
+        {% for row in buildings if row.ready and row.upgrade_cost is not none %}
+        <option value="{{ row.building.id }}">#{{ row.building.id }} {{ row.building.kind | label }} → level {{ row.building.level + 1 }} ({{ row.upgrade_cost | credits }})</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Upgrade</button>
+    </form>
+    {% set labs = buildings | selectattr("building.kind", "equalto", "test_lab") | list %}
+    {% if labs %}
+    <form method="post" action="/round/{{ round.id }}/action" class="row">
+      <input type="hidden" name="action" value="configure">
+      <select name="building_id">
+        {% for row in labs %}<option value="{{ row.building.id }}">Test lab #{{ row.building.id }} (level {{ row.building.level }})</option>{% endfor %}
+      </select>
+      <select name="grade">
+        {% for g in grades %}<option value="{{ g }}">{{ g | label }}</option>{% endfor %}
+      </select>
+      <button type="submit">Switch</button>
+    </form>
+    <p class="hint">HBM needs a level 2 test lab.</p>
+    {% endif %}
+  </details>
+
+  <details>
+    <summary>Build something new</summary>
+    <form method="post" action="/round/{{ round.id }}/action" class="stack">
+      <input type="hidden" name="action" value="build">
+      {% for option in build_options %}
+      <label class="radio">
+        <input type="radio" name="kind" value="{{ option.kind }}" {{ "checked" if loop.first }}>
+        {{ option.kind | label }} · {{ option.cost | credits }} · {{ option.hours }} h
+      </label>
+      {% endfor %}
+      <label>Test lab grade
+        <select name="grade">
+          <option value="commodity">Commodity DRAM</option>
+          <option value="server">Server DRAM</option>
+        </select>
+      </label>
+      <button type="submit">Build</button>
+    </form>
+    <p class="hint">At most two construction projects run at once. Fabs need 2 engineers and 1,000 kW, test labs 1 engineer and 500 kW per level.</p>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Staff</h2>
+  <form method="post" action="/round/{{ round.id }}/action" class="row">
+    <input type="hidden" name="action" value="hire">
+    <input name="count" type="number" min="1" max="100" value="1" aria-label="Engineers to hire">
+    <button type="submit">Hire</button>
+  </form>
+  <form method="post" action="/round/{{ round.id }}/action" class="row">
+    <input type="hidden" name="action" value="fire">
+    <input name="count" type="number" min="1" max="100" value="1" aria-label="Engineers to let go">
+    <button type="submit" class="secondary">Let go</button>
+  </form>
+  <p class="hint">Hiring costs 300 cr per engineer, salaries are 50 cr per engineer per day.</p>
+</section>
+
+<section class="card">
+  <h2>Market</h2>
+  <div {{ live("market") }}>
+  <table class="numbers">
+    <thead><tr><th>Item</th><th>In stock</th><th>World buys at</th><th>World sells at</th><th>Last trade</th></tr></thead>
+    <tbody>
+    {% for row in market %}
+      <tr>
+        <td>{{ row.item | item }}</td>
+        <td>{{ row.stock }}</td>
+        <td>{{ row.bid | credits }}</td>
+        <td>{{ row.ask | credits }}</td>
+        <td>{{ row.last | credits }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>Your open orders</h3>
+  {% for o in my_orders %}
+  <div class="row-line">
+    <span>#{{ o.id }} {{ o.side }} {{ o.amount }} {{ o.item | item }} at {{ o.price | credits }}</span>
+    <form method="post" action="/round/{{ round.id }}/action" class="inline">
+      <input type="hidden" name="action" value="cancel_order">
+      <input type="hidden" name="order_id" value="{{ o.id }}">
+      <button type="submit" class="link">cancel</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="hint">No open orders.</p>
+  {% endfor %}
+  </div>
+
+  <h3>Place an order</h3>
+  <form method="post" action="/round/{{ round.id }}/action" class="grid-form">
+    <input type="hidden" name="action" value="place_order">
+    <label>Side
+      <select name="side"><option value="sell">Sell</option><option value="buy">Buy</option></select>
+    </label>
+    <label>Item
+      <select name="item">
+        {% for item in items %}<option value="{{ item }}">{{ item | item }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Amount <input name="amount" type="number" min="1" required></label>
+    <label>Price per unit (cr) <input name="price" inputmode="decimal" required placeholder="e.g. 4.75"></label>
+    <button type="submit">Place order</button>
+  </form>
+  <p class="hint">Buy orders lock their money, sell orders lock their goods until filled, cancelled or expired (3 days). The world fills what crosses its prices, in limited amounts per tick. Sellers pay a trade fee.</p>
+</section>
+
+<section class="card" {{ live("feed") }}>
+  <h2>Company log</h2>
+  <ul class="feed">
+  {% for e in feed %}
+    <li><span class="tick">{{ e.tick }}</span> {{ e.text }}</li>
+  {% else %}
+    <li class="hint">Nothing has happened yet.</li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Rivals</h2>
+  <ul class="plain">
+  {% for c in rivals %}<li>{{ c.name }} <small class="hint">{{ c.archetype | label }}</small></li>{% else %}<li class="hint">You are alone. For now.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
