@@ -27,7 +27,9 @@ type roundView struct {
 	Companies  []companyRef       `json:"companies"`
 	Rules      rules              `json:"rules"`
 	Production production         `json:"production"`
-	Since      *sinceView         `json:"since"`
+	// Costs forecasts what the company pays at the coming midnight.
+	Costs engine.Costs `json:"costs"`
+	Since *sinceView   `json:"since"`
 	// Offers are the open contract offers from and to the company.
 	Offers    []engine.Offer    `json:"offers"`
 	Contracts []engine.Contract `json:"contracts"`
@@ -162,6 +164,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Offers:     []engine.Offer{},
 		Contracts:  []engine.Contract{},
 		Production: production{Chips: map[string]int64{}},
+		Costs:      engine.DailyCosts(w, c),
 	}
 	if view.Company.Inventory == nil {
 		view.Company.Inventory = map[string]int64{}

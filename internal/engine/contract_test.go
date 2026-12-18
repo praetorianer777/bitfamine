@@ -34,6 +34,11 @@ func signed(t *testing.T, over Params) (*World, *Contract) {
 	return w, &w.Contracts[0]
 }
 
+// upkeep is everything the company paid at midnights: salaries and running costs.
+func upkeep(c *Company) int64 {
+	return c.Stats.Salaries + c.Stats.Power + c.Stats.Maintenance + c.Stats.Storage
+}
+
 func toMidnight(t *testing.T, w *World) (*World, []Event) {
 	t.Helper()
 	return run(w, int(tpd-w.Tick%tpd), nil)
@@ -193,8 +198,7 @@ func TestDeliveriesPayAndFulfillTheContract(t *testing.T) {
 		t.Fatalf("stock %d %d", w.Company(1).Amount(hbm), w.Company(2).Amount(hbm))
 	}
 	paid := int64(30*3_000) - 9_000
-	salaries := int64(3*StartEngineers) * SalaryPerDay
-	if w.Company(1).Capital != sellerStart+paid-salaries || w.Company(2).Capital != buyerStart-paid-salaries {
+	if w.Company(1).Capital != sellerStart+paid-upkeep(w.Company(1)) || w.Company(2).Capital != buyerStart-paid-upkeep(w.Company(2)) {
 		t.Fatalf("capital %d %d", w.Company(1).Capital, w.Company(2).Capital)
 	}
 	if w.Company(1).Reputation != rep+ReputationFulfilled || w.Company(1).Stats.ContractsFulfilled != 1 {
@@ -219,7 +223,7 @@ func TestShortfallsCostPenaltiesAndBreakTheContract(t *testing.T) {
 	prepay := int64(10 * 5 * 3_000 / 10)
 	earned := int64(4*3_000 - 4*3_000/10)
 	fines := int64(6*500 + 10*500)
-	want := sellerCapital + earned - fines - 20_000 - (prepay - 4*3_000/10) - int64(2*StartEngineers)*SalaryPerDay
+	want := sellerCapital + earned - fines - 20_000 - (prepay - 4*3_000/10) - upkeep(w.Company(1))
 	if got := w.Company(1).Capital; got != want {
 		t.Fatalf("seller capital %d, want %d", got, want)
 	}

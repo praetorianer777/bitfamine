@@ -115,6 +115,13 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "payroll":
         return t("game.events.payroll", { amount: money(p.amount) });
+      case "running_costs":
+        return t("game.events.running_costs", {
+          amount: money(p.amount),
+          power: money(p.power),
+          maintenance: money(p.maintenance),
+          storage: money(p.storage),
+        });
       case "overdrawn":
         return t("game.events.overdrawn", { capital: money(p.capital) });
       case "place_order_done":

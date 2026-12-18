@@ -40,8 +40,11 @@ type Company struct {
 	// npc. The engine ignores it.
 	Persona string `json:"persona,omitempty"`
 	// NPC is set for NPC corporations only.
-	NPC   *NPCEconomy `json:"npc,omitempty"`
-	Stats Stats       `json:"stats"`
+	NPC *NPCEconomy `json:"npc,omitempty"`
+	// PowerUsed sums the kW drawn by running producers in every tick since
+	// the last midnight; it is billed and reset then.
+	PowerUsed int64 `json:"power_used,omitempty"`
+	Stats     Stats `json:"stats"`
 }
 
 // NPCEconomy ties an NPC corporation to the world outside the game: the money
@@ -67,6 +70,10 @@ type Stats struct {
 	Trades   int64 `json:"trades"`
 	Salaries int64 `json:"salaries"`
 	Invested int64 `json:"invested"`
+	// Power, Maintenance and Storage are the running costs paid.
+	Power       int64 `json:"power,omitempty"`
+	Maintenance int64 `json:"maintenance,omitempty"`
+	Storage     int64 `json:"storage,omitempty"`
 
 	ContractsFulfilled int64 `json:"contracts_fulfilled,omitempty"`
 	ContractsBroken    int64 `json:"contracts_broken,omitempty"`
