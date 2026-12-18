@@ -29,7 +29,7 @@ It is a **slow** game. A round lasts 4–6 weeks, actions take hours, and you ch
 
 ### 4.1 Players and companies
 
-Each player founds a company and picks one **archetype** (small starting bonuses, no locked content):
+Each player founds a company and picks one **archetype**. It decides the start kit, a bonus and which buildings cost the normal price; nothing is locked (see [ECONOMY.md](ECONOMY.md) §5):
 
 | Archetype | Bonus | Typical play |
 |---|---|---|
@@ -56,6 +56,8 @@ Memory comes in grades (commodity DRAM, server DRAM, HBM). HBM is the expensive 
 Fab, test lab, warehouse, assembly line, office (more engineers), legal department (lawsuits, defense), PR department (press releases, interviews), security (counter-espionage), power plant or grid connection. Buildings have levels; upgrades take hours to days.
 
 ### 4.4 Market
+
+The economy behind the market (segments, demand, running costs, contracts, loans, archetype businesses) is specified in [ECONOMY.md](ECONOMY.md).
 
 - A central exchange for wafers, chips per grade and modules, with order books and prices driven by supply and demand.
 - NPC corporations act as big buyers and sellers and move the market.
