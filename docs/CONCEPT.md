@@ -207,26 +207,26 @@ At round end, the LLM writes a chronicle from the Courier archive, final statist
 
 ## 7. Technical architecture
 
-### 7.1 Recommended stack
+### 7.1 Stack
 
-**Python 3.12+, FastAPI, SQLite (WAL mode), server-rendered HTML with Jinja2 + HTMX, a small amount of vanilla JS; one Docker container.**
+**Go backend (net/http, SQLite in WAL mode via the pure-Go driver modernc.org/sqlite), React + TypeScript + Tailwind CSS frontend built with Vite; the built frontend is embedded in the Go binary. One Docker container.**
 
 Why:
 
 - At 10 players with 15-minute ticks the load is tiny. SQLite in a single file is fast enough, trivial to back up and needs no extra service.
-- Server-rendered HTML with HTMX gives an app-like feel on mobile and desktop without a frontend build chain. That keeps the project small enough to maintain in a hobby context.
-- Python fits the LLM side (JSON schema validation with Pydantic, HTTP clients, prompt tooling) and the simulation logic, and is quick to test.
-- The tick engine runs in the same process (an asyncio background task) as a **pure function** `step(state, actions, seed) -> (state', events)`, which makes it testable and replayable.
+- Go compiles to one static binary without runtime dependencies. The image stays small (a few MB on a distroless base) and deployment is copying one file.
+- React with Tailwind gives room for a polished, lively UI: charts, live updates and animations as the game grows. The frontend talks to a JSON API; refusals come back as stable codes that the frontend translates (German and English).
+- The tick engine runs in the same process (a goroutine) as a **pure function** `Step(state, actions) -> (state', events)`, which makes it testable and replayable.
 
-Alternatives considered: TypeScript (Node + a SPA) means more tooling and a split codebase; Go would be fast, but it adds friction for LLM and prompt work and the extra speed is not needed.
+Earlier drafts chose Python with server-rendered HTMX pages. We switched before the first release for the smaller deployment and the richer UI; the LLM side only needs an HTTP client and JSON schema checks, which Go covers.
 
 ### 7.2 Components
 
 ```
-┌──────────────┐  HTTP/HTMX  ┌─────────────────────────────┐
-│  Browser     │ ──────────► │ FastAPI app                 │
-└──────────────┘             │  ├─ web (routes, templates) │
-                             │  ├─ engine (pure tick step) │
+┌──────────────┐  HTTP/JSON  ┌─────────────────────────────┐
+│  Browser     │ ──────────► │ Go binary                   │
+│  (React SPA) │             │  ├─ web (JSON API, SPA)     │
+└──────────────┘             │  ├─ engine (pure tick step) │
                              │  ├─ scheduler (tick loop)   │
                              │  ├─ llm worker (job queue)  │──► llama.cpp (OpenAI API)
                              │  └─ storage (SQLite)        │

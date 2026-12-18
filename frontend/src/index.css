@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+  --color-paper: #f5f1e8;
+  --color-card: #fffdf7;
+  --color-ink: #1d1b17;
+  --color-muted: #6e685c;
+  --color-rule: #ddd5c4;
+  --color-accent: #b4472a;
+  --color-accent-strong: #933519;
+  --color-good: #2f7d4f;
+  --color-warn: #a86a00;
+  --color-bad: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #141311;
+    --color-card: #1d1b18;
+    --color-ink: #ede8dc;
+    --color-muted: #a59e90;
+    --color-rule: #36322b;
+    --color-accent: #e27a5c;
+    --color-accent-strong: #f0957a;
+    --color-good: #6cc290;
+    --color-warn: #e0a640;
+    --color-bad: #f08a80;
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,214 @@
+// Package web serves the JSON API under /api and the built React frontend.
+package web
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"mime"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/praetorianer777/bitfamine/internal/auth"
+	"github.com/praetorianer777/bitfamine/internal/config"
+)
+
+const (
+	SessionCookie = "bf_session"
+	maxBodyBytes  = 64 << 10
+)
+
+type Server struct {
+	DB       *sql.DB
+	Settings config.Settings
+	// Frontend holds the built single-page app; index.html is served for every
+	// path that is not a file, so client-side routes survive a reload.
+	Frontend fs.FS
+	Now      func() time.Time
+	Log      *slog.Logger
+}
+
+func (s *Server) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.healthz)
+
+	mux.HandleFunc("GET /api/me", s.me)
+	mux.HandleFunc("PUT /api/me/locale", s.authed(s.setLocale))
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("GET /api/invites/{token}", s.inviteStatus)
+	mux.HandleFunc("POST /api/invites/{token}", s.redeemInvite)
+	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
+	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found")
+	})
+
+	mux.Handle("/", s.frontend())
+	return securityHeaders(sameOriginWrites(mux))
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; "+
+			"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		// Invite links carry their token in the path; never leak it to other sites.
+		h.Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sameOriginWrites is the CSRF guard: state-changing API calls must be JSON, which a
+// foreign page cannot send without a CORS preflight that this server never answers,
+// and if the browser names an Origin it has to be this host.
+func sameOriginWrites(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead ||
+			!strings.HasPrefix(r.URL.Path, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if mediaType != "application/json" {
+			writeError(w, http.StatusUnsupportedMediaType, "json_required")
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || u.Host != r.Host {
+				writeError(w, http.StatusForbidden, "cross_origin")
+				return
+			}
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, status int, code string) {
+	writeJSON(w, status, map[string]string{"error": code})
+}
+
+func readJSON(r *http.Request, into any) error {
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("trailing data")
+	}
+	return nil
+}
+
+// fail answers with the refusal code of err, or logs err and answers 500.
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var refusal *auth.Error
+	if errors.As(err, &refusal) {
+		writeError(w, http.StatusBadRequest, refusal.Code)
+		return
+	}
+	s.Log.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "err", err)
+	writeError(w, http.StatusInternalServerError, "internal")
+}
+
+type accountKey struct{}
+
+func (s *Server) currentAccount(r *http.Request) (*auth.Account, error) {
+	if account, ok := r.Context().Value(accountKey{}).(*auth.Account); ok {
+		return account, nil
+	}
+	cookie, err := r.Cookie(SessionCookie)
+	if err != nil || cookie.Value == "" {
+		return nil, nil
+	}
+	return auth.AccountForSession(r.Context(), s.DB, cookie.Value, s.now())
+}
+
+type accountHandler func(w http.ResponseWriter, r *http.Request, account *auth.Account)
+
+func (s *Server) authed(next accountHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		account, err := s.currentAccount(r)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if account == nil {
+			writeError(w, http.StatusUnauthorized, "login_required")
+			return
+		}
+		ctx := context.WithValue(r.Context(), accountKey{}, account)
+		next(w, r.WithContext(ctx), account)
+	}
+}
+
+func (s *Server) admin(next accountHandler) http.HandlerFunc {
+	return s.authed(func(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+		if !account.IsAdmin {
+			writeError(w, http.StatusForbidden, "admin_required")
+			return
+		}
+		next(w, r, account)
+	})
+}
+
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	if err := s.DB.PingContext(r.Context()); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) frontend() http.Handler {
+	files := http.FileServerFS(s.Frontend)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name != "" && name != "index.html" {
+			if info, err := fs.Stat(s.Frontend, name); err == nil && !info.IsDir() {
+				if strings.HasPrefix(name, "assets/") {
+					// Vite puts a content hash into every asset file name.
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				files.ServeHTTP(w, r)
+				return
+			}
+		}
+		index, err := fs.ReadFile(s.Frontend, "index.html")
+		if err != nil {
+			http.Error(w, "The frontend is not built. Run `npm run build` in frontend/.",
+				http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write(index)
+	})
+}
