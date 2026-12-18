@@ -1,6 +1,7 @@
 import {
   Clock,
   Factory,
+  Handshake,
   Hourglass,
   Landmark,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
 import { Buildings } from "../game/Buildings";
+import { Contracts } from "../game/Contracts";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
@@ -27,12 +29,13 @@ import { statusTone } from "./Home";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
-const tabs = ["overview", "plant", "market", "company"] as const;
+const tabs = ["overview", "plant", "market", "contracts", "company"] as const;
 type Tab = (typeof tabs)[number];
 const tabIcons: Record<Tab, LucideIcon> = {
   overview: LayoutDashboard,
   plant: Factory,
   market: Landmark,
+  contracts: Handshake,
   company: Users,
 };
 
@@ -500,6 +503,7 @@ export function Round() {
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
       {tab === "plant" && <Buildings view={data} act={act} />}
       {tab === "market" && <Market view={data} act={act} />}
+      {tab === "contracts" && <Contracts view={data} act={act} />}
       {tab === "company" && (
         <Columns
           main={

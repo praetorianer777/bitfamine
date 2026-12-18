@@ -127,12 +127,75 @@ A running fab at level 1 thus costs about 230 credits a day without engineers (2
 
 ## 7. Contracts
 
-Contracts are the answer to price risk, and the place where reputation matters (#9, #29).
+Contracts are the answer to price risk, and the place where reputation matters (#9, #29, #69). A contract is **data, not prose**. It consists of a fixed set of terms, each one a number or an id. The engine checks the terms, executes them at midnight and charges the penalties by rule. Negotiating means changing terms; the text written alongside is only color. Players, bots, Qwen players and the AI corporations all negotiate over the same terms.
 
-- **Contract board:** each morning the engine offers contracts from segment demand and from the NPC corporations, for example "Omnivore wants 40 HBM stacks a day for 10 days at 240 cr, penalty 30 % of the value per missing day." The engine sets amounts, prices and penalties from the fair price and the company's reputation, and the LLM writes the text. Each company can hold as many contracts as its contract slots allow (2, plus trading desks).
-- **Between players:** a player can offer a contract to another one with item, amount per day, price, duration and penalty. The engine escrows nothing but delivers or charges the penalty each day.
-- **Delivery:** at midnight the engine takes the daily amount from stock. A full delivery raises reputation by 0.5, and a missed one costs the penalty and 2 reputation points.
-- **Reputation** finally matters: it scales the contract prices offered (±10 % from 50 to 0 or 100) and the score, as today.
+### 7.1 Terms
+
+| Term | Meaning | Bounds |
+|---|---|---|
+| `seller`, `buyer` | the two companies; one of them makes the offer | different companies of the round |
+| `item` | what is delivered | a market item |
+| `units_per_day` | delivered at every midnight | 1 to 100,000 |
+| `days` | number of deliveries | 1 up to the days left in the round |
+| `start_in_days` | midnights to wait before the first delivery: 0 means the coming midnight | 0 to 7 |
+| `price` | credits per unit, in cents | 1 to the maximum order price |
+| `prepay_bps` | share of the total value the buyer pays at signing, in basis points | 0 to 5,000 (50 %) |
+| `penalty_per_unit` | what the seller pays the buyer for each unit missing at a delivery, in cents | 0 to 10 × `price` |
+| `breach_after` | after this many deliveries in a row with a shortfall, the contract counts as broken | 1 to `days` |
+| `exit_fee` | what the party pays the other one if it breaks or cancels the contract, in cents | 0 to the total value |
+
+The total value is `units_per_day × days × price`.
+
+### 7.2 Negotiation
+
+- **Offer:** a company sends an offer with the terms and an optional message of at most 280 characters. The offer goes to the other party only and expires after one game day.
+- **Answers:** the receiving company can do one of these:
+  - *accept*, which makes the offer a contract
+  - *reject* it
+  - *counter* with changed terms, which closes the old offer and opens a new one in the other direction
+- **Limits:**
+  - A negotiation (one thread of offers and counters) ends after 6 offers.
+  - A company has at most 10 open offers.
+  - The sender can withdraw an offer until it is answered.
+- **Acceptance:** the engine checks the terms against the bounds and the situation at that moment. The buyer must be able to pay the prepayment, and both companies must have a free contract slot (2 at start, plus 2 per trading desk). Then it moves the prepayment from buyer to seller.
+
+### 7.3 Execution
+
+At every midnight, before salaries, the engine goes through each active contract whose first delivery is due:
+
+1. It moves `min(units_per_day, seller's stock)` from the seller to the buyer. Goods in open sell orders do not count, because they are already held for the order.
+2. The buyer pays for the delivered units, minus the prepaid share. A buyer without money goes into the red, as with salaries.
+3. For every missing unit the seller pays `penalty_per_unit` to the buyer.
+4. A delivery with a shortfall extends the run of shortfalls, and a full one resets it. Once the run reaches `breach_after`, the contract is **broken**:
+   - The seller pays the `exit_fee`.
+   - The seller refunds the prepayment for the deliveries not yet made.
+   - The seller loses 3 reputation points.
+5. After the last delivery the contract is **fulfilled**, and both parties gain 1 reputation point.
+
+Either party can **cancel** an active contract at any time. It pays the `exit_fee` to the other party and loses 2 reputation points. If the seller cancels, it also refunds the unearned prepayment.
+
+Each step emits events for both parties, so the dashboard shows deliveries, payments, penalties and breaches.
+
+### 7.4 Who negotiates how
+
+- **Players** use the contract page: they pick a company, fill in the terms and answer offers in their inbox.
+- **Bots** decide by rule. They accept when price, amount and penalties lie within their reservation values for the item, counter halfway toward them, and give up after three rounds.
+- **AI corporations** negotiate through the LLM within a **deal envelope** (CONCEPT.md §5.4).
+  - The engine derives the envelope from their persona, which sets:
+    - which items they buy or sell
+    - their price limit, set from the fair price
+    - the most units per day, from their daily need or output
+    - the longest term
+    - the least penalty they demand
+    - the most prepayment they pay or want
+  - The LLM answers each offer with accept, reject or counter, the new terms and a message in character. The schema bounds every term to the envelope, so a deal outside the envelope cannot be expressed.
+  - Without the LLM, the bot rule answers within the same envelope.
+  - The corporations also make offers of their own on their turns.
+- **Qwen players** see open offers and their contracts in their situation. They can offer, accept, reject and counter as actions of their turn, and the engine checks those like a person's.
+
+### 7.5 Reputation
+
+Reputation scales the prices the AI corporations offer by ±10 %, from reputation 50 toward 0 or 100. It also enters the score, as today.
 
 ## 8. Loans
 

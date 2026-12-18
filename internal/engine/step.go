@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -18,7 +19,20 @@ var actions = map[string]handler{
 	"place_order":  placeOrder,
 	"cancel_order": cancelOrder,
 	"announce":     announce,
+
+	"offer_contract":  offerContract,
+	"accept_offer":    acceptOffer,
+	"reject_offer":    rejectOffer,
+	"withdraw_offer":  withdrawOffer,
+	"cancel_contract": cancelContract,
 }
+
+// Handlers that concern another company put its id under notifyKey and the
+// event it gets under notifyKindKey; applyAction sends it the same payload.
+const (
+	notifyKey     = "_notify"
+	notifyKindKey = "_notify_kind"
+)
 
 // ActionKinds lists every action a company can queue.
 func ActionKinds() []string {
@@ -51,8 +65,10 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		produce(w, &w.Companies[i], &events)
 	}
 	clearMarket(w, &events)
+	expireOffers(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
+		deliverContracts(w, &events)
 		payDay(w, &events)
 		dailyMarket(w)
 	}
@@ -104,7 +120,14 @@ func applyAction(w *World, action Action, events *[]Event) {
 		*events = append(*events, Event{Tick: w.Tick, Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
 		return
 	}
+	other, notify := payload[notifyKey].(int64)
+	kind, _ := payload[notifyKindKey].(string)
+	delete(payload, notifyKey)
+	delete(payload, notifyKindKey)
 	emit(events, w, action.Kind+"_done", c.ID, payload)
+	if notify {
+		emit(events, w, kind, other, maps.Clone(payload))
+	}
 }
 
 // announce publishes a statement by an NPC corporation. wire marks a
