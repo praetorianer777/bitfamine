@@ -283,6 +283,7 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		bid.Amount -= amount
 		buyer.Capital += (bid.Price - price) * amount
 		buyer.Add(item, amount)
+		buyer.Stats.Trades++
 		emit(events, w, "order_filled", buyer.ID, map[string]any{
 			"order_id": bid.ID, "item": item, "side": "buy", "amount": amount, "price": price,
 			"counterparty": counterparty(seller),
@@ -292,6 +293,10 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		ask.Amount -= amount
 		fee := TradeFee(value, seller.Archetype)
 		seller.Capital += value - fee
+		seller.Stats.Revenue += value - fee
+		seller.Stats.Fees += fee
+		seller.Stats.Trades++
+		count(&seller.Stats.Sold, item, amount)
 		emit(events, w, "order_filled", seller.ID, map[string]any{
 			"order_id": ask.ID, "item": item, "side": "sell", "amount": amount, "price": price,
 			"fee": fee, "counterparty": counterparty(buyer),

@@ -10,6 +10,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
 // actionFields lists the parameters each action takes. Anything else a client
@@ -152,6 +153,47 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 	view.Queued = queued
 	view.Events = events
 	writeJSON(w, http.StatusOK, view)
+}
+
+// roundResults shows the final ranking once a round is finished. Admins may look
+// earlier, the others would learn their rivals' finances.
+func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	round, err := game.GetRound(r.Context(), s.DB, id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if round == nil {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if round.Status != "finished" && !account.IsAdmin {
+		writeError(w, http.StatusForbidden, "round_not_finished")
+		return
+	}
+	state, err := game.LoadState(r.Context(), s.DB, round.ID, round.CurrentTick)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	company, err := game.CompanyForAccount(r.Context(), s.DB, round.ID, account.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"round": roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
+			MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: company},
+		"final":   round.Status == "finished",
+		"results": score.Compute(state),
+		"points": map[string]int64{"value": score.ValuePoints, "hbm": score.HBMPoints,
+			"reputation": score.ReputationPoints},
+	})
 }
 
 func (s *Server) submitAction(w http.ResponseWriter, r *http.Request, account *auth.Account) {

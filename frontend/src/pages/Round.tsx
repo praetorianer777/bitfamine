@@ -86,6 +86,14 @@ function Header({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
         <div className="flex flex-col items-end gap-1 text-sm text-muted">
           <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
           <Countdown view={view} fetchedAt={fetchedAt} />
+          {round.status === "finished" && (
+            <Link
+              to={`/round/${round.id}/results`}
+              className="font-semibold text-accent hover:underline"
+            >
+              {t("results.finished")} {t("results.show")} →
+            </Link>
+          )}
         </div>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">

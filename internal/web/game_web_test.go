@@ -264,3 +264,37 @@ func TestAdminAddsBots(t *testing.T) {
 		t.Fatalf("non-admin added a bot: %d", status)
 	}
 }
+
+func TestResultsOnlyAfterTheRoundUnlessAdmin(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	c.join(round, "Root Silicon", "fab_startup")
+	path := fmt.Sprintf("/api/rounds/%d/results", round)
+	if status, body := c.do("GET", path, nil); status != 200 || body["final"] != false {
+		t.Fatalf("admin preview: %d %v", status, body)
+	}
+
+	c.login("alice", false)
+	if status, body := c.do("GET", path, nil); status != 403 || body["error"] != "round_not_finished" {
+		t.Fatalf("early results: %d %v", status, body)
+	}
+	ctx := context.Background()
+	if err := game.StartRound(ctx, c.conn, round, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AdvanceRound(ctx, c.conn, round, 2*96, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	status, body := c.do("GET", path, nil)
+	if status != 200 || body["final"] != true {
+		t.Fatalf("final results: %d %v", status, body)
+	}
+	standings := body["results"].(map[string]any)["standings"].([]any)
+	if len(standings) != 1 || standings[0].(map[string]any)["rank"] != 1.0 {
+		t.Fatalf("standings %v", standings)
+	}
+	if status, _ := c.do("GET", "/api/rounds/999/results", nil); status != 404 {
+		t.Fatalf("missing round: %d", status)
+	}
+}
