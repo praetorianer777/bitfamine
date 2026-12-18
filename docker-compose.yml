@@ -1,0 +1,11 @@
+services:
+  bitfamine:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      BITFAMINE_BASE_URL: ${BITFAMINE_BASE_URL:-http://localhost:8000}
+      BITFAMINE_SECURE_COOKIES: ${BITFAMINE_SECURE_COOKIES:-false}
+    restart: unless-stopped
