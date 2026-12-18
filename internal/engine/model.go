@@ -148,6 +148,8 @@ type Market struct {
 	WorldBuckets map[string]int64 `json:"world_buckets"`
 	LastTrade    map[string]int64 `json:"last_trade"`
 	Orders       []Order          `json:"orders"`
+	// Segments is the world's demand and supply per item.
+	Segments map[string]Segment `json:"segments,omitempty"`
 }
 
 func (m *Market) Order(id int64) *Order {
@@ -228,12 +230,13 @@ func (w *World) Clone() *World {
 		WorldBuckets: cloneMap(w.Market.WorldBuckets),
 		LastTrade:    cloneMap(w.Market.LastTrade),
 		Orders:       slices.Clone(w.Market.Orders),
+		Segments:     maps.Clone(w.Market.Segments),
 	}
 	return &clone
 }
 
 func NewWorld(seed string, ticksPerDay int64) *World {
-	return &World{
+	w := &World{
 		RoundSeed:   seed,
 		TicksPerDay: ticksPerDay,
 		NextID:      1,
@@ -245,6 +248,8 @@ func NewWorld(seed string, ticksPerDay int64) *World {
 			Orders:       []Order{},
 		},
 	}
+	ensureSegments(w)
+	return w
 }
 
 // FoundCompany adds a company with the starting package; its buildings are

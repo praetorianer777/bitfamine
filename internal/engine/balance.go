@@ -113,11 +113,46 @@ const (
 
 	WorldBucketCapDaysDivisor = 4
 	WorldSpreadBPS            = 500
-	WorldPriceImpactBPS       = 2_000
-	DemandGrowthBPSPerDay     = 100
 	MinPrice                  = 1
+
+	// ReferenceCompanies is the number of player companies the world's demand
+	// and outside supply are sized for; they scale linearly with the real number.
+	ReferenceCompanies        = 6
+	OutsideSupplyStartPercent = 90
+	OutsideMaxPercent         = 150
+	OutsideCutBelowPercent    = 70
+	OutsideCutBPSPerDay       = 1_000
+	OutsideGrowAbovePercent   = 120
+	OutsideGrowBPSPerDay      = 500
+	SupplyWindowDays          = 3
+	MinSupplyPercent          = 10
+	FairPriceMinPercent       = 25
+	FairPriceMaxPercent       = 400
+	PriceApproachBPSPerHour   = 500
+	CycleAmplitudePercent     = 20
+	CycleMinDays              = 12
+	CycleMaxDays              = 20
 )
 
+// DemandTrendBPSPerDay is how fast each segment's demand grows.
+var DemandTrendBPSPerDay = map[string]int64{
+	Wafer:             50,
+	Chip("commodity"): 0,
+	Chip("server"):    50,
+	Chip("hbm"):       200,
+}
+
+// PriceExponent is 1/elasticity as a fraction {p, q}: the fair price moves with
+// (demand/supply)^(p/q). Commodity buyers switch easily; AI buyers pay anything.
+var PriceExponent = map[string][2]int64{
+	Wafer:             {1, 1},
+	Chip("commodity"): {2, 3},
+	Chip("server"):    {1, 1},
+	Chip("hbm"):       {2, 1},
+}
+
+// WorldDailyVolume is each segment's demand per day at round start, for
+// ReferenceCompanies companies.
 var WorldDailyVolume = map[string]int64{
 	Wafer:             2_000,
 	Chip("commodity"): 20_000,
