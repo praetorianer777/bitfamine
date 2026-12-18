@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Newspaper,
+  Receipt,
   ScrollText,
   Swords,
   Trophy,
@@ -228,6 +229,36 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
           salary: credits(view.rules.salary_per_day),
         })}
       </p>
+    </Card>
+  );
+}
+
+function Costs({ view }: { view: RoundView }) {
+  const { t, credits } = useI18n();
+  const { costs } = view;
+  const rows = [
+    ["dashboard.costsSalaries", costs.salaries],
+    ["dashboard.costsPower", costs.power],
+    ["dashboard.costsMaintenance", costs.maintenance],
+    ["dashboard.costsStorage", costs.storage],
+  ] as const;
+  return (
+    <Card title={t("dashboard.costsTitle")} icon={<Receipt className="size-4" />}>
+      <dl className="space-y-1 text-sm">
+        {rows.map(([key, value]) => (
+          <div key={key} className="flex justify-between gap-2">
+            <dt className="text-muted">{t(key)}</dt>
+            <dd className="font-mono">{credits(value)}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-2 border-t border-rule pt-1 font-semibold">
+          <dt>{t("dashboard.costsTotal")}</dt>
+          <dd className={cx("font-mono", costs.total > view.company.capital && "text-bad")}>
+            {credits(costs.total)}
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-muted">{t("dashboard.costsHint")}</p>
     </Card>
   );
 }
@@ -460,6 +491,7 @@ export function Round() {
           side={
             <>
               {queue}
+              <Costs view={data} />
               <Log view={data} limit={8} />
             </>
           }
@@ -476,7 +508,12 @@ export function Round() {
               <Log view={data} />
             </>
           }
-          side={<Rivals view={data} />}
+          side={
+            <>
+              <Costs view={data} />
+              <Rivals view={data} />
+            </>
+          }
         />
       )}
     </>
