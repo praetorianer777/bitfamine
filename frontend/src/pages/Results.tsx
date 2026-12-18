@@ -96,7 +96,7 @@ export function Results() {
             >
               <span
                 className={cx(
-                  "font-serif text-3xl font-bold tabular-nums",
+                  "font-display text-3xl font-bold tabular-nums",
                   s.rank === 1 ? "text-accent" : "text-muted",
                 )}
               >
@@ -152,7 +152,7 @@ export function Results() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {awards.map((a) => (
               <li key={a.title} className="rounded-lg border border-rule bg-paper/60 p-3">
-                <p className="font-serif text-lg font-semibold">{titleName(a.title)}</p>
+                <p className="font-display text-lg font-semibold">{titleName(a.title)}</p>
                 <p className="text-sm">{a.company_ids.map((id) => names.get(id)).join(", ")}</p>
                 <p className="mt-1 text-xs text-muted">
                   {label(`results.titles.${a.title}.why`)}:{" "}

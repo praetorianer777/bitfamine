@@ -146,6 +146,26 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		return
 	}
 	view := buildView(state, companyID)
+	seen, err := game.LastSeen(ctx, s.DB, round.ID, account.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if seen < state.Tick {
+		then, err := game.LoadState(ctx, s.DB, round.ID, seen)
+		if err != nil && !game.IsRefusal(err) {
+			s.fail(w, r, err)
+			return
+		}
+		counts, err := game.CountEventsSince(ctx, s.DB, round.ID, companyID, seen)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if then != nil {
+			view.Since = buildSince(then, state, companyID, counts)
+		}
+	}
 	view.Round = roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
 		MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: companyID}
 	view.Now = s.now().Unix()
@@ -194,6 +214,27 @@ func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *a
 		"points": map[string]int64{"value": score.ValuePoints, "hbm": score.HBMPoints,
 			"reputation": score.ReputationPoints},
 	})
+}
+
+// markSeen records how far the player has looked at the round, for the "since
+// your last visit" summary.
+func (s *Server) markSeen(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	round, _, ok := s.playerRound(w, r, account)
+	if !ok {
+		return
+	}
+	var body struct {
+		Tick int64 `json:"tick"`
+	}
+	if err := readJSON(r, &body); err != nil || body.Tick < 0 {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if err := game.MarkSeen(r.Context(), s.DB, round.ID, account.ID, body.Tick); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) submitAction(w http.ResponseWriter, r *http.Request, account *auth.Account) {

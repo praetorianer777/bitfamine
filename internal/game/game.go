@@ -673,3 +673,43 @@ func AdvanceRound(ctx context.Context, conn *sql.DB, roundID int64, count int, n
 	}
 	return r.CurrentTick, err
 }
+
+// LastSeen returns the tick the account last marked as seen in the round.
+func LastSeen(ctx context.Context, q db.Querier, roundID, accountID int64) (int64, error) {
+	var tick int64
+	err := q.QueryRowContext(ctx, "SELECT last_seen_tick FROM player WHERE round_id = ? AND account_id = ?",
+		roundID, accountID).Scan(&tick)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, refuse("not_in_round")
+	}
+	return tick, err
+}
+
+// MarkSeen records that the account has seen the round up to tick. It never
+// moves backwards and never past the round's current tick.
+func MarkSeen(ctx context.Context, conn *sql.DB, roundID, accountID, tick int64) error {
+	_, err := conn.ExecContext(ctx, `UPDATE player SET last_seen_tick = MAX(last_seen_tick,
+			MIN(?, (SELECT current_tick FROM round WHERE id = ?)))
+		WHERE round_id = ? AND account_id = ?`, tick, roundID, roundID, accountID)
+	return err
+}
+
+// CountEventsSince counts the company's own events after tick, by kind.
+func CountEventsSince(ctx context.Context, q db.Querier, roundID, companyID, tick int64) (map[string]int64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT kind, COUNT(*) FROM game_event
+		WHERE round_id = ? AND company_id = ? AND tick > ? GROUP BY kind`, roundID, companyID, tick)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[string]int64{}
+	for rows.Next() {
+		var kind string
+		var n int64
+		if err := rows.Scan(&kind, &n); err != nil {
+			return nil, err
+		}
+		counts[kind] = n
+	}
+	return counts, rows.Err()
+}

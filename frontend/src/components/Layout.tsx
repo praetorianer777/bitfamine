@@ -1,4 +1,6 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Cpu, LogOut, Menu, X } from "lucide-react";
+import { useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { isLocale, locales, useI18n } from "../i18n";
 import { useSession } from "../session";
 import { cx } from "./ui";
@@ -7,7 +9,7 @@ function LanguageSwitch() {
   const { locale, t } = useI18n();
   const { changeLocale } = useSession();
   return (
-    <fieldset className="flex rounded-lg border border-rule p-0.5 text-xs font-semibold">
+    <fieldset className="flex rounded-md border border-rule p-0.5 font-mono text-xs font-semibold">
       <legend className="sr-only">{t("nav.language")}</legend>
       {locales.map((option) => (
         <button
@@ -16,8 +18,8 @@ function LanguageSwitch() {
           aria-pressed={option === locale}
           onClick={() => isLocale(option) && changeLocale(option)}
           className={cx(
-            "rounded-md px-2 py-1 uppercase",
-            option === locale ? "bg-ink text-paper" : "text-muted hover:text-ink",
+            "rounded px-2 py-1 uppercase",
+            option === locale ? "bg-accent text-paper" : "text-muted hover:text-accent",
           )}
         >
           {option}
@@ -29,8 +31,8 @@ function LanguageSwitch() {
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cx(
-    "rounded-md px-2 py-1 text-sm font-medium",
-    isActive ? "text-accent" : "text-muted hover:text-ink",
+    "rounded px-2 py-1.5 text-sm font-medium uppercase tracking-wider",
+    isActive ? "text-accent text-glow" : "text-muted hover:text-ink",
   );
 }
 
@@ -38,18 +40,47 @@ export function Layout() {
   const { t } = useI18n();
   const { account, logout } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState(location.pathname);
+  if (path !== location.pathname) {
+    setPath(location.pathname);
+    setOpen(false);
+  }
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b-4 border-double border-rule bg-card/60 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/" className="group flex items-baseline gap-3">
-            <span className="font-serif text-2xl font-bold tracking-tight">{t("app.name")}</span>
-            <span className="hidden text-xs uppercase tracking-[0.2em] text-muted sm:inline">
+      <header className="sticky top-0 z-30 border-b border-rule bg-paper/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <Link to="/" className="flex items-center gap-2.5">
+            <Cpu className="size-6 text-accent drop-shadow-[0_0_6px_rgb(34_211_238/0.8)]" />
+            <span className="font-display text-lg font-extrabold uppercase tracking-[0.2em] text-glow">
+              {t("app.name")}
+            </span>
+            <span className="hidden font-mono text-[0.68rem] uppercase tracking-widest text-hot lg:inline">
+              {"// "}
               {t("app.tagline")}
             </span>
           </Link>
-          <nav className="flex flex-wrap items-center gap-1">
+          {account && (
+            <button
+              type="button"
+              className="rounded p-1.5 text-muted hover:text-accent md:hidden"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-label={t("nav.menu")}
+            >
+              {open ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+          )}
+          <nav
+            className={cx(
+              "items-center gap-1 md:flex",
+              account ? "hidden" : "flex",
+              open &&
+                "absolute inset-x-0 top-full flex! flex-col items-stretch border-b border-rule bg-paper/95 px-4 py-3 backdrop-blur-md",
+            )}
+          >
             {account && (
               <>
                 <NavLink to="/" end className={navClass}>
@@ -65,21 +96,26 @@ export function Layout() {
                     </NavLink>
                   </>
                 )}
-                <span className="px-2 text-sm text-muted">{account.login}</span>
+                <span className="px-2 font-mono text-xs text-muted md:border-l md:border-rule md:pl-3">
+                  {account.login}
+                </span>
                 <button
                   type="button"
-                  className="rounded-md px-2 py-1 text-sm text-muted hover:text-accent"
+                  className="flex items-center gap-1.5 rounded px-2 py-1.5 text-sm text-muted hover:text-hot"
                   onClick={() => logout().then(() => navigate("/login"))}
                 >
-                  {t("nav.logout")}
+                  <LogOut className="size-4" />
+                  <span className="md:sr-only">{t("nav.logout")}</span>
                 </button>
               </>
             )}
-            <LanguageSwitch />
+            <div className={cx(open && "pt-2")}>
+              <LanguageSwitch />
+            </div>
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-24 md:pb-6">
         <Outlet />
       </main>
     </div>

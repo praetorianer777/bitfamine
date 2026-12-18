@@ -1,16 +1,38 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import {
+  Clock,
+  Factory,
+  Hourglass,
+  Landmark,
+  LayoutDashboard,
+  type LucideIcon,
+  ScrollText,
+  Swords,
+  Trophy,
+  Users,
+} from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
-import { Alert, Badge, Button, Card, cx, Input, Loading } from "../components/ui";
+import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
 import { Buildings } from "../game/Buildings";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
+import { Flow, Hints, Since } from "../game/Overview";
 import type { Params, RoundView } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
+
+const tabs = ["overview", "plant", "market", "company"] as const;
+type Tab = (typeof tabs)[number];
+const tabIcons: Record<Tab, LucideIcon> = {
+  overview: LayoutDashboard,
+  plant: Factory,
+  market: Landmark,
+  company: Users,
+};
 
 function useClock(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -28,118 +50,144 @@ function Countdown({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) 
   const serverNow = view.now + (now - fetchedAt) / 1000;
   const seconds = Math.max(0, Math.round(view.next_tick_at - serverNow));
   return (
-    <span className="font-mono">
-      {seconds > 0
-        ? t("dashboard.nextTick", { time: formatDuration(seconds) })
-        : t("dashboard.tickDue")}
+    <span
+      className="flex items-center gap-1.5 font-mono text-xs text-accent"
+      title={t("dashboard.nextTickTitle")}
+    >
+      <Clock className="size-3.5" />
+      {seconds > 0 ? formatDuration(seconds) : t("dashboard.tickDue")}
     </span>
   );
 }
 
-function Meter({
+function Gauge({
   label,
+  text,
   value,
   max,
-  text,
 }: {
   label: string;
+  text: string;
   value: number;
   max: number;
-  text: string;
 }) {
-  const ratio = max > 0 ? Math.min(1, value / max) : value > 0 ? 1 : 0;
   return (
-    <div className="rounded-lg border border-rule bg-paper/60 p-3">
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{text}</p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-rule/70">
-        <div
-          className={cx(
-            "h-full rounded-full transition-all",
-            value > max ? "bg-bad" : ratio > 0.85 ? "bg-warn" : "bg-good",
-          )}
-          style={{ width: `${ratio * 100}%` }}
+    <div className="min-w-0 space-y-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[0.68rem] uppercase tracking-widest text-muted">{label}</span>
+        <span className="truncate font-mono text-xs">{text}</span>
+      </div>
+      <Bar value={value} max={max} />
+    </div>
+  );
+}
+
+function StatusBar({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
+  const { t, label, credits, number } = useI18n();
+  const d = useDescribe();
+  const { company, load, round } = view;
+  const days = Math.round(round.total_ticks / round.ticks_per_day);
+  return (
+    <div className="sticky top-[57px] z-20 -mx-4 -mt-6 border-b border-rule bg-paper/85 px-4 py-3 backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-extrabold uppercase text-glow sm:text-xl">
+            {company.name}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+            <span>{d.archetype(company.archetype)}</span>
+            <span>·</span>
+            <span>{round.name}</span>
+            <span>·</span>
+            <span className="font-mono">{t("dashboard.dayOf", { day: view.day, days })}</span>
+            <Countdown view={view} fetchedAt={fetchedAt} />
+            {round.status !== "running" && (
+              <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
+            )}
+          </div>
+        </div>
+        <div className="ml-auto text-right">
+          <p className="text-[0.68rem] uppercase tracking-widest text-muted">
+            {t("dashboard.capital")}
+          </p>
+          <p
+            className={cx(
+              "font-mono text-xl font-bold sm:text-2xl",
+              company.capital < 0 ? "text-bad" : "text-accent text-glow",
+            )}
+          >
+            {credits(company.capital)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
+        <Gauge
+          label={t("dashboard.engineers")}
+          text={`${load.engineers_needed}/${company.engineers}`}
+          value={load.engineers_needed}
+          max={company.engineers}
+        />
+        <Gauge
+          label={t("dashboard.power")}
+          text={`${number(load.power_needed)}/${number(load.power)} kW`}
+          value={load.power_needed}
+          max={load.power}
+        />
+        <Gauge
+          label={t("dashboard.warehouse")}
+          text={`${number(load.stored)}/${number(load.storage)}`}
+          value={load.stored}
+          max={load.storage}
+        />
+        <Gauge
+          label={t("dashboard.office")}
+          text={`${company.engineers}/${load.office}`}
+          value={company.engineers}
+          max={load.office}
         />
       </div>
     </div>
   );
 }
 
-function Header({ view, fetchedAt }: { view: RoundView; fetchedAt: number }) {
-  const { t, label, credits, number } = useI18n();
-  const d = useDescribe();
-  const { company, load, round } = view;
+function TabBar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
+  const { label } = useI18n();
+  const button = (name: Tab, mobile: boolean) => {
+    const Icon = tabIcons[name];
+    return (
+      <button
+        key={name}
+        type="button"
+        role="tab"
+        aria-selected={tab === name}
+        onClick={() => setTab(name)}
+        className={cx(
+          "flex items-center justify-center font-semibold uppercase tracking-wider transition",
+          mobile
+            ? "flex-1 flex-col gap-0.5 py-2 text-[0.62rem]"
+            : "gap-2 border-b-2 px-4 py-2.5 text-sm",
+          tab === name
+            ? cx("text-accent text-glow", !mobile && "border-accent")
+            : cx("text-muted hover:text-ink", !mobile && "border-transparent"),
+        )}
+      >
+        <Icon className={mobile ? "size-5" : "size-4"} />
+        {label(`dashboard.tabs.${name}`)}
+      </button>
+    );
+  };
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">{company.name}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {d.archetype(company.archetype)} · {round.name} ·{" "}
-            {t("dashboard.dayTick", {
-              day: view.day,
-              tick: round.current_tick,
-              total: round.total_ticks,
-            })}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1 text-sm text-muted">
-          <Badge tone={statusTone[round.status]}>{label(`game.status.${round.status}`)}</Badge>
-          <Countdown view={view} fetchedAt={fetchedAt} />
-          {round.status === "finished" && (
-            <Link
-              to={`/round/${round.id}/results`}
-              className="font-semibold text-accent hover:underline"
-            >
-              {t("results.finished")} {t("results.show")} →
-            </Link>
-          )}
-        </div>
+    <>
+      <div role="tablist" className="hidden border-b border-rule md:flex">
+        {tabs.map((name) => button(name, false))}
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="col-span-2 rounded-lg border border-rule bg-paper/60 p-3 md:col-span-1">
-          <p className="text-xs uppercase tracking-wide text-muted">{t("dashboard.capital")}</p>
-          <p
-            className={cx(
-              "mt-1 font-mono text-lg font-semibold tabular-nums",
-              company.capital < 0 && "text-bad",
-            )}
-          >
-            {credits(company.capital)}
-          </p>
-          <p className="mt-2 text-xs text-muted">
-            {t("dashboard.reputation")}: {company.reputation}
-          </p>
-        </div>
-        <Meter
-          label={t("dashboard.engineers")}
-          value={load.engineers_needed}
-          max={company.engineers}
-          text={t("dashboard.engineersBusy", {
-            busy: load.engineers_needed,
-            total: company.engineers,
-          })}
-        />
-        <Meter
-          label={t("dashboard.power")}
-          value={load.power_needed}
-          max={load.power}
-          text={`${number(load.power_needed)} / ${number(load.power)} kW`}
-        />
-        <Meter
-          label={t("dashboard.warehouse")}
-          value={load.stored}
-          max={load.storage}
-          text={`${number(load.stored)} / ${number(load.storage)}`}
-        />
-        <Meter
-          label={t("dashboard.officeSpace", { count: load.office })}
-          value={company.engineers}
-          max={load.office}
-          text={`${company.engineers} / ${load.office}`}
-        />
+      <div
+        role="tablist"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-rule bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        {tabs.map((name) => button(name, true))}
       </div>
-    </Card>
+    </>
   );
 }
 
@@ -149,7 +197,14 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
   const n = Number.parseInt(count, 10);
   const valid = n >= 1 && n <= 100;
   return (
-    <Card title={t("dashboard.staffTitle")}>
+    <Card title={t("dashboard.staffTitle")} icon={<Users className="size-4" />}>
+      <p className="mb-3 text-sm">
+        {t("dashboard.staffNow", {
+          engineers: view.company.engineers,
+          busy: view.load.engineers_needed,
+          office: view.load.office,
+        })}
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-24">
           <Input
@@ -180,17 +235,17 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
 
 function Queue({ view, withdraw }: { view: RoundView; withdraw: (id: number) => void }) {
   const { t } = useI18n();
-  const d = useDescribe();
+  const d = useDescribe(view.buildings);
   return (
-    <Card title={t("dashboard.queueTitle")}>
+    <Card title={t("dashboard.queueTitle")} icon={<Hourglass className="size-4" />}>
       {view.queued.length === 0 ? (
         <p className="text-sm text-muted">{t("dashboard.queueEmpty")}</p>
       ) : (
-        <ul className="divide-y divide-rule/70 text-sm">
+        <ul className="divide-y divide-rule text-sm">
           {view.queued.map((q) => (
             <li key={q.id} className="flex items-center justify-between gap-2 py-2">
               <span>{d.action(q.kind, q.params)}</span>
-              <Button variant="ghost" onClick={() => withdraw(q.id)}>
+              <Button size="sm" variant="ghost" onClick={() => withdraw(q.id)}>
                 {t("dashboard.withdraw")}
               </Button>
             </li>
@@ -201,9 +256,11 @@ function Queue({ view, withdraw }: { view: RoundView; withdraw: (id: number) => 
   );
 }
 
-function Log({ view }: { view: RoundView }) {
+const badEvents = new Set(["action_rejected", "overdrawn", "building_idle"]);
+
+function Log({ view, limit }: { view: RoundView; limit?: number }) {
   const { t } = useI18n();
-  const d = useDescribe();
+  const d = useDescribe(view.buildings);
   const names = useMemo(() => new Map(view.companies.map((c) => [c.id, c.name])), [view.companies]);
   const tpd = view.round.ticks_per_day;
   const when = (tick: number) => {
@@ -211,22 +268,26 @@ function Log({ view }: { view: RoundView }) {
     const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
     return t("dashboard.logTime", { day: Math.floor(tick / tpd) + 1, time });
   };
+  const events = limit ? view.events.slice(0, limit) : view.events;
   return (
-    <Card title={t("dashboard.logTitle")}>
-      {view.events.length === 0 ? (
+    <Card title={t("dashboard.logTitle")} icon={<ScrollText className="size-4" />}>
+      {events.length === 0 ? (
         <p className="text-sm text-muted">{t("dashboard.logEmpty")}</p>
       ) : (
         <ol className="max-h-[32rem] space-y-2 overflow-y-auto pr-1 text-sm">
-          {view.events.map((e) => (
-            <li key={e.id} className="border-l-2 border-rule pl-3">
-              <p className="text-xs text-muted">{when(e.tick)}</p>
-              <p
+          {events.map((e) => (
+            <li key={e.id} className="flex gap-3">
+              <span className="shrink-0 whitespace-nowrap font-mono text-xs leading-5 text-muted">
+                {when(e.tick)}
+              </span>
+              <span
                 className={cx(
-                  e.kind === "action_rejected" || e.kind === "overdrawn" ? "text-bad" : "",
+                  badEvents.has(e.kind) && "text-bad",
+                  e.kind === "order_filled" && "text-good",
                 )}
               >
                 {d.event(e, names)}
-              </p>
+              </span>
             </li>
           ))}
         </ol>
@@ -240,15 +301,15 @@ function Rivals({ view }: { view: RoundView }) {
   const d = useDescribe();
   const rivals = view.companies.filter((c) => c.id !== view.company.id);
   return (
-    <Card title={t("dashboard.rivalsTitle")}>
+    <Card title={t("dashboard.rivalsTitle")} icon={<Swords className="size-4" />}>
       {rivals.length === 0 ? (
         <p className="text-sm text-muted">{t("dashboard.rivalsEmpty")}</p>
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-2 text-sm">
           {rivals.map((c) => (
-            <li key={c.id} className="flex justify-between gap-2">
-              <span className="font-medium">
-                {c.name} {c.bot && <Badge>{t("dashboard.bot")}</Badge>}
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-medium">
+                {c.name} {c.bot && <Badge tone="hot">{t("dashboard.bot")}</Badge>}
               </span>
               <span className="text-muted">{d.archetype(c.archetype)}</span>
             </li>
@@ -259,19 +320,40 @@ function Rivals({ view }: { view: RoundView }) {
   );
 }
 
+function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <div className="min-w-0 space-y-6 lg:col-span-2">{main}</div>
+      <div className="min-w-0 space-y-6">{side}</div>
+    </div>
+  );
+}
+
 export function Round() {
   const { id = "" } = useParams();
   const { t, error: describeError } = useI18n();
-  const d = useDescribe();
   const path = `/api/rounds/${encodeURIComponent(id)}`;
   const view = useApi<RoundView>(path, 15);
   const [fetchedAt, setFetchedAt] = useState(() => Date.now());
   const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useSearchParams();
+  const tab: Tab = tabs.find((name) => name === search.get("tab")) ?? "overview";
+  const setTab = (next: Tab) =>
+    setSearch(next === "overview" ? {} : { tab: next }, { replace: true });
   const action = useAction();
+  const d = useDescribe(view.data?.buildings);
 
+  // A visit shows the summary from its first load; later polls would only show
+  // what changed since then.
+  const since = useRef<RoundView["since"] | undefined>(undefined);
   useEffect(() => {
-    if (view.data) setFetchedAt(Date.now());
-  }, [view.data]);
+    if (!view.data) return;
+    setFetchedAt(Date.now());
+    if (since.current === undefined) {
+      since.current = view.data.since;
+      api.post(`${path}/seen`, { tick: view.data.round.current_tick }).catch(() => {});
+    }
+  }, [view.data, path]);
 
   const act = useCallback<Act>(
     async (kind, params) => {
@@ -307,11 +389,23 @@ export function Round() {
   }
 
   const data = view.data;
+  const summary = since.current;
+  const queue = <Queue view={data} withdraw={withdraw} />;
   return (
     <>
-      <Header view={data} fetchedAt={fetchedAt} />
+      <StatusBar view={data} fetchedAt={fetchedAt} />
+      {data.round.status === "finished" && (
+        <Link
+          to={`/round/${data.round.id}/results`}
+          className="flex items-center justify-center gap-2 rounded-md border border-hot/50 bg-hot/10 px-4 py-3 font-semibold text-hot shadow-glow-hot"
+        >
+          <Trophy className="size-5" />
+          {t("results.finished")} {t("results.show")} →
+        </Link>
+      )}
+      <TabBar tab={tab} setTab={setTab} />
       {(notice || action.error) && (
-        <div className="sticky top-2 z-10">
+        <div className="sticky top-44 z-10">
           {action.error ? (
             <Alert>{describeError(action.error)}</Alert>
           ) : (
@@ -319,18 +413,37 @@ export function Round() {
           )}
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Buildings view={data} act={act} />
-          <Market view={data} act={act} />
-          <Staff view={data} act={act} />
-        </div>
-        <div className="space-y-6">
-          <Queue view={data} withdraw={withdraw} />
-          <Log view={data} />
-          <Rivals view={data} />
-        </div>
-      </div>
+      {tab === "overview" && <Flow view={data} />}
+      {tab === "overview" && (
+        <Columns
+          main={
+            <>
+              {summary && <Since since={summary} view={data} />}
+              <Hints view={data} act={act} goMarket={() => setTab("market")} />
+            </>
+          }
+          side={
+            <>
+              {queue}
+              <Log view={data} limit={8} />
+            </>
+          }
+        />
+      )}
+      {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
+      {tab === "plant" && <Buildings view={data} act={act} />}
+      {tab === "market" && <Market view={data} act={act} />}
+      {tab === "company" && (
+        <Columns
+          main={
+            <>
+              <Staff view={data} act={act} />
+              <Log view={data} />
+            </>
+          }
+          side={<Rivals view={data} />}
+        />
+      )}
     </>
   );
 }
