@@ -94,3 +94,15 @@ func TestMisnamed(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+func TestLenientDropsOnlyNumberBounds(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{` +
+		`"price":{"type":"number","minimum":1,"maximum":2},"count":{"type":"integer","minimum":1,"maximum":2}}}`)
+	var out map[string]any
+	if err := Decode(`{"price":2.01,"count":2}`, Lenient(schema), &out); err != nil {
+		t.Errorf("price bound kept: %v", err)
+	}
+	if err := Decode(`{"price":1.5,"count":3}`, Lenient(schema), &out); err == nil {
+		t.Error("integer bound dropped")
+	}
+}

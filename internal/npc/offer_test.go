@@ -52,8 +52,8 @@ func TestNPCOffersContractsWithinItsLimits(t *testing.T) {
 		t.Fatalf("parsed %+v", got)
 	}
 	cheap := strings.Replace(reply, fmt.Sprintf(`"price":%.2f`, float64(l.Price)/100+1), `"price":0.5`, 1)
-	if _, err := turn.Parse(cheap); err == nil {
-		t.Error("accepted an offer below the floor")
+	if got, err := turn.Parse(cheap); err != nil || got.Offer.Price < l.Price {
+		t.Errorf("an offer below the floor was not raised to it: %+v %v", got.Offer, err)
 	}
 	if _, err := turn.Parse(strings.Replace(reply, p.Key(), "Nobody|sell|wafer", 1)); err == nil {
 		t.Error("accepted an offer to an unknown partner")

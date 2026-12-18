@@ -374,7 +374,7 @@ func (t *Turn) Parse(content string) (Choice, error) {
 		Price     float64 `json:"price"`
 		Statement string  `json:"statement"`
 	}
-	if err := llm.Decode(content, t.Schema(), &reply); err != nil {
+	if err := llm.Decode(content, llm.Lenient(t.Schema()), &reply); err != nil {
 		return Choice{}, err
 	}
 	choice := Choice{Statement: strings.TrimSpace(reply.Statement)}

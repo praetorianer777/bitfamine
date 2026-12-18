@@ -315,7 +315,7 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			OrderID    int64   `json:"order_id"`
 		} `json:"actions"`
 	}
-	if err := llm.Decode(content, t.Schema(), &reply); err != nil {
+	if err := llm.Decode(content, llm.Lenient(t.Schema()), &reply); err != nil {
 		return nil, err
 	}
 	var raw struct {
