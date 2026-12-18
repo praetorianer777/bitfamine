@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/praetorianer777/bitfamine/internal/db"
@@ -67,7 +68,10 @@ type Queue struct {
 	Handlers map[string]Handler
 	// MaxAttempts counts runs of the handler before the fallback takes over.
 	MaxAttempts int
-	Now         func() time.Time
+	// Workers is how many jobs run at once, at least one. It should match
+	// the LLM server's parallel slots.
+	Workers int
+	Now     func() time.Time
 }
 
 // Enqueue adds a job that is due at once.
@@ -117,7 +121,13 @@ func (q *Queue) Recover(ctx context.Context) error {
 // it found one. A job's own failure is not an error here: it is recorded on
 // the job.
 func (q *Queue) RunOne(ctx context.Context) (bool, error) {
-	job, pastDeadline, found, err := q.claim(ctx)
+	return q.run(ctx, "")
+}
+
+// run runs the most urgent due job that also meets the SQL condition only on
+// llm_job j, if one is given.
+func (q *Queue) run(ctx context.Context, only string, args ...any) (bool, error) {
+	job, pastDeadline, found, err := q.claim(ctx, only, args...)
 	if err != nil || !found {
 		return found, err
 	}
@@ -145,21 +155,78 @@ func (q *Queue) RunOne(ctx context.Context) (bool, error) {
 	return true, q.fallBack(ctx, handler, job, reason)
 }
 
-// Drain runs jobs until none is due.
-func (q *Queue) Drain(ctx context.Context) error {
+// AwaitDeadlines returns once no job of the round would be past its deadline
+// at the next tick, running due jobs itself meanwhile. Jobs with more time
+// left stay to the background workers, as when ticks follow the clock.
+func (q *Queue) AwaitDeadlines(ctx context.Context, roundID int64) error {
 	for {
-		found, err := q.RunOne(ctx)
-		if err != nil || !found {
+		var urgent int
+		err := q.DB.QueryRowContext(ctx, `SELECT count(*) FROM llm_job j JOIN round r ON r.id = j.round_id
+			WHERE j.round_id = ? AND j.status IN ('pending', 'running') AND j.deadline_tick <= r.current_tick + 1`,
+			roundID).Scan(&urgent)
+		if err != nil || urgent == 0 {
 			return err
+		}
+		found, err := q.run(ctx, `j.round_id = ? AND j.deadline_tick <=
+			(SELECT current_tick FROM round WHERE id = j.round_id) + 1`, roundID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(20 * time.Millisecond):
+			}
 		}
 	}
 }
 
-// Work runs due jobs until ctx ends, checking every interval when idle.
+func (q *Queue) workers() int {
+	return max(q.Workers, 1)
+}
+
+// Drain runs jobs on all workers until none is due.
+func (q *Queue) Drain(ctx context.Context) error {
+	errs := make(chan error, q.workers())
+	for range q.workers() {
+		go func() {
+			for {
+				found, err := q.RunOne(ctx)
+				if err != nil || !found {
+					errs <- err
+					return
+				}
+			}
+		}()
+	}
+	var first error
+	for range q.workers() {
+		if err := <-errs; err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// Work runs due jobs on all workers until ctx ends, each checking every
+// interval when idle.
 func (q *Queue) Work(ctx context.Context, interval time.Duration, log *slog.Logger) {
 	if err := q.Recover(ctx); err != nil {
 		log.Error("recovering llm jobs", "err", err)
 	}
+	var wg sync.WaitGroup
+	for range q.workers() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			q.work(ctx, interval, log)
+		}()
+	}
+	wg.Wait()
+}
+
+func (q *Queue) work(ctx context.Context, interval time.Duration, log *slog.Logger) {
 	for ctx.Err() == nil {
 		found, err := q.RunOne(ctx)
 		if err != nil {
@@ -179,13 +246,19 @@ func backoff(attempts int) time.Duration {
 	return min(5*time.Second<<max(attempts-1, 0), 5*time.Minute)
 }
 
-func (q *Queue) claim(ctx context.Context) (job Job, pastDeadline, found bool, err error) {
+func (q *Queue) claim(ctx context.Context, only string, args ...any) (job Job, pastDeadline, found bool, err error) {
+	if only == "" {
+		only = "1 = 1"
+	}
 	err = db.Tx(ctx, q.DB, func(tx *sql.Tx) error {
 		var round, subject, deadline sql.NullInt64
 		var payload string
 		err := tx.QueryRowContext(ctx, `SELECT id, round_id, kind, subject_id, priority, payload_json, deadline_tick, attempts
-			FROM llm_job WHERE status = 'pending' AND not_before <= ?
-			ORDER BY priority DESC, id LIMIT 1`, q.now().Unix()).
+			FROM llm_job j WHERE status = 'pending' AND not_before <= ?
+				AND NOT EXISTS (SELECT 1 FROM llm_job r WHERE r.status = 'running'
+					AND r.round_id IS j.round_id AND r.subject_id IS j.subject_id)
+				AND `+only+`
+			ORDER BY priority DESC, id LIMIT 1`, append([]any{q.now().Unix()}, args...)...).
 			Scan(&job.ID, &round, &job.Kind, &subject, &job.Priority, &payload, &deadline, &job.Attempts)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -273,10 +346,10 @@ func (e *Env) Chat(ctx context.Context, req llm.Request) (Call, error) {
 	}
 	res, err := e.queue.DB.ExecContext(context.WithoutCancel(ctx), `INSERT INTO llm_call
 		(job_id, prompt_hash, model, params_json, messages_json, schema_json, output, error,
-		 prompt_tokens, completion_tokens, duration_ms, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 prompt_tokens, cached_tokens, completion_tokens, duration_ms, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.job.ID, PromptHash(req), model, string(params), string(messages), schema, resp.Content, errText,
-		resp.PromptTokens, resp.CompletionTokens, resp.Duration.Milliseconds(), e.queue.now().Unix())
+		resp.PromptTokens, resp.CachedTokens, resp.CompletionTokens, resp.Duration.Milliseconds(), e.queue.now().Unix())
 	if err != nil {
 		return Call{}, errors.Join(chatErr, err)
 	}

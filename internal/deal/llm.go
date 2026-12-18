@@ -71,13 +71,13 @@ func (t *Talk) facts() string {
 
 // Request asks the LLM to accept, reject or counter.
 func (t *Talk) Request() llm.Request {
-	system := t.Who + " You negotiate a delivery contract in Bit Famine, a game about a memory chip shortage. " +
+	system := "You negotiate a delivery contract in Bit Famine, a game about a memory chip shortage. " +
 		"A contract has fixed terms: units a day, days, a price per unit, a prepayment the buyer pays at signing, " +
 		"a penalty the seller pays per missing unit, after how many short deliveries in a row it counts as " +
 		"broken, and an exit fee the breaking or cancelling party pays. Decide: accept the offer as it is, reject " +
 		"it, or counter with changed terms. Get the best deal for yourself within your limits; a counter that " +
 		"moves toward the partner makes agreement likelier. Write a message in character, in English, " + MessageHint + ", " +
-		"without revealing your limits."
+		"without revealing your limits.\n" + t.Who
 	if t.Offer.Round >= engine.MaxOfferRounds-1 {
 		system += " This is the last round in which you can counter."
 	}

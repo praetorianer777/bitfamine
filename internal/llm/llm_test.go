@@ -71,6 +71,7 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"model":   "qwen",
 			"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": ` {"ok":true} `}, "finish_reason": finish}},
 			"usage":   map[string]int{"prompt_tokens": 12, "completion_tokens": 3},
+			"timings": map[string]int{"cache_n": 8, "prompt_n": 4},
 		})
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -112,7 +113,7 @@ func TestChatSendsSchemaAndThinking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Content != `{"ok":true}` || resp.PromptTokens != 12 || resp.CompletionTokens != 3 || resp.Model != "qwen" {
+	if resp.Content != `{"ok":true}` || resp.PromptTokens != 12 || resp.CachedTokens != 8 || resp.CompletionTokens != 3 || resp.Model != "qwen" {
 		t.Errorf("response %+v", resp)
 	}
 	format := f.last["response_format"].(map[string]any)
@@ -122,7 +123,7 @@ func TestChatSendsSchemaAndThinking(t *testing.T) {
 	if f.last["chat_template_kwargs"].(map[string]any)["enable_thinking"] != false {
 		t.Errorf("thinking should be off: %v", f.last["chat_template_kwargs"])
 	}
-	if f.last["max_tokens"] != 50.0 || f.last["model"] != "qwen" {
+	if f.last["max_tokens"] != 50.0 || f.last["model"] != "qwen" || f.last["cache_prompt"] != true {
 		t.Errorf("request %v", f.last)
 	}
 }

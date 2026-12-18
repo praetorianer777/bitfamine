@@ -17,6 +17,7 @@ type Stats struct {
 	AvgMillis        int64 `json:"avg_ms"`
 	MaxMillis        int64 `json:"max_ms"`
 	PromptTokens     int64 `json:"prompt_tokens"`
+	CachedTokens     int64 `json:"cached_tokens"`
 	CompletionTokens int64 `json:"completion_tokens"`
 	// Jobs counts jobs per kind and status.
 	Jobs map[string]map[string]int64 `json:"jobs"`
@@ -34,9 +35,9 @@ func LoadStats(ctx context.Context, q db.Querier, roundID int64) (Stats, error) 
 	var s Stats
 	err := q.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(c.error != ''), 0), coalesce(sum(c.rejected != ''), 0),
 			CAST(coalesce(avg(c.duration_ms), 0) AS INTEGER), coalesce(max(c.duration_ms), 0),
-			coalesce(sum(c.prompt_tokens), 0), coalesce(sum(c.completion_tokens), 0)
+			coalesce(sum(c.prompt_tokens), 0), coalesce(sum(c.cached_tokens), 0), coalesce(sum(c.completion_tokens), 0)
 		FROM llm_call c JOIN llm_job j ON j.id = c.job_id WHERE `+where, args...).
-		Scan(&s.Calls, &s.Failed, &s.Rejected, &s.AvgMillis, &s.MaxMillis, &s.PromptTokens, &s.CompletionTokens)
+		Scan(&s.Calls, &s.Failed, &s.Rejected, &s.AvgMillis, &s.MaxMillis, &s.PromptTokens, &s.CachedTokens, &s.CompletionTokens)
 	if err != nil {
 		return s, err
 	}
