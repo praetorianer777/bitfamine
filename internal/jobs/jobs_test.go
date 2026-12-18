@@ -1,0 +1,250 @@
+package jobs
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/praetorianer777/bitfamine/internal/db/dbtest"
+	"github.com/praetorianer777/bitfamine/internal/llm"
+)
+
+type fakeLLM struct {
+	replies []string
+	errs    []error
+	calls   int
+}
+
+func (f *fakeLLM) Chat(_ context.Context, _ llm.Request) (llm.Response, error) {
+	i := f.calls
+	f.calls++
+	if i < len(f.errs) && f.errs[i] != nil {
+		return llm.Response{}, f.errs[i]
+	}
+	reply := "ok"
+	if i < len(f.replies) {
+		reply = f.replies[i]
+	}
+	return llm.Response{Content: reply, Model: "qwen", PromptTokens: 10, CompletionTokens: 2, Duration: 30 * time.Millisecond}, nil
+}
+
+type harness struct {
+	t     *testing.T
+	conn  *sql.DB
+	queue *Queue
+	clock time.Time
+	ran   []string
+}
+
+func newHarness(t *testing.T, model Chatter) *harness {
+	h := &harness{t: t, conn: dbtest.Open(t), clock: time.Unix(1_800_000_000, 0)}
+	h.queue = &Queue{
+		DB: h.conn, LLM: model, Model: "configured", MaxAttempts: 2,
+		Now: func() time.Time { return h.clock },
+		Handlers: map[string]Handler{
+			"note": {
+				Run: func(ctx context.Context, env *Env, job Job) error {
+					call, err := env.Chat(ctx, llm.Request{Messages: []llm.Message{{Role: "user", Content: string(job.Payload)}}})
+					if err != nil {
+						return err
+					}
+					if call.Response.Content == "bad" {
+						env.Reject(ctx, call, "not allowed")
+						return errors.New("rejected")
+					}
+					h.ran = append(h.ran, "run:"+string(job.Payload))
+					return nil
+				},
+				Fallback: func(_ context.Context, _ *sql.DB, job Job) error {
+					h.ran = append(h.ran, "fallback:"+string(job.Payload))
+					return nil
+				},
+			},
+		},
+	}
+	return h
+}
+
+func (h *harness) enqueue(payload string, priority Priority, round, deadline int64) int64 {
+	h.t.Helper()
+	id, err := Enqueue(h.t.Context(), h.conn, Job{Kind: "note", RoundID: round, Priority: priority,
+		Payload: []byte(payload), DeadlineTick: deadline}, h.clock)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func (h *harness) status(id int64) (status string, attempts int, lastError string) {
+	h.t.Helper()
+	if err := h.conn.QueryRow("SELECT status, attempts, last_error FROM llm_job WHERE id = ?", id).
+		Scan(&status, &attempts, &lastError); err != nil {
+		h.t.Fatal(err)
+	}
+	return
+}
+
+func (h *harness) drain() {
+	h.t.Helper()
+	if err := h.queue.Drain(h.t.Context()); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestJobsRunByPriority(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	h.enqueue(`"low"`, Low, 0, 0)
+	h.enqueue(`"high"`, High, 0, 0)
+	h.enqueue(`"medium"`, Medium, 0, 0)
+	h.enqueue(`"high2"`, High, 0, 0)
+	h.drain()
+	want := []string{`run:"high"`, `run:"high2"`, `run:"medium"`, `run:"low"`}
+	if len(h.ran) != len(want) {
+		t.Fatalf("ran %v", h.ran)
+	}
+	for i := range want {
+		if h.ran[i] != want[i] {
+			t.Fatalf("ran %v, want %v", h.ran, want)
+		}
+	}
+}
+
+func TestJobsFallBackWithoutLLM(t *testing.T) {
+	h := newHarness(t, nil)
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.drain()
+	if status, _, reason := h.status(id); status != "fallback" || reason != "llm off" || h.ran[0] != `fallback:"x"` {
+		t.Errorf("status %s (%s), ran %v", status, reason, h.ran)
+	}
+}
+
+func TestJobsRetryThenFallBack(t *testing.T) {
+	model := &fakeLLM{errs: []error{errors.New("down"), errors.New("down")}}
+	h := newHarness(t, model)
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.drain()
+	if status, attempts, _ := h.status(id); status != "pending" || attempts != 1 {
+		t.Fatalf("after one failure: %s, %d attempts", status, attempts)
+	}
+	h.clock = h.clock.Add(time.Minute)
+	h.drain()
+	status, attempts, reason := h.status(id)
+	if status != "fallback" || attempts != 2 || reason != "down" || model.calls != 2 {
+		t.Errorf("status %s, %d attempts, reason %q, %d calls", status, attempts, reason, model.calls)
+	}
+	var logged int
+	h.conn.QueryRow("SELECT count(*) FROM llm_call WHERE job_id = ? AND error = 'down'", id).Scan(&logged)
+	if logged != 2 {
+		t.Errorf("%d failed calls logged, want 2", logged)
+	}
+}
+
+func TestJobsWaitForBackoff(t *testing.T) {
+	h := newHarness(t, &fakeLLM{errs: []error{errors.New("down")}})
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.drain()
+	h.clock = h.clock.Add(time.Second)
+	h.drain()
+	if status, _, _ := h.status(id); status != "pending" {
+		t.Errorf("ran again before its pause ended: %s", status)
+	}
+	h.clock = h.clock.Add(10 * time.Second)
+	h.drain()
+	if status, _, _ := h.status(id); status != "done" {
+		t.Errorf("status %s after the pause", status)
+	}
+}
+
+func TestJobsPastDeadlineFallBack(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	ctx := t.Context()
+	res, err := h.conn.ExecContext(ctx, `INSERT INTO round (name, seed, tick_minutes, total_ticks, status, current_tick, created_at)
+		VALUES ('r', 's', 15, 100, 'running', 5, 0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	round, _ := res.LastInsertId()
+	late := h.enqueue(`"late"`, Medium, round, 5)
+	onTime := h.enqueue(`"on time"`, Medium, round, 6)
+	h.drain()
+	if status, _, reason := h.status(late); status != "fallback" || reason != "past deadline" {
+		t.Errorf("late job: %s (%s)", status, reason)
+	}
+	if status, _, _ := h.status(onTime); status != "done" {
+		t.Errorf("on-time job: %s", status)
+	}
+}
+
+func TestJobsLogCalls(t *testing.T) {
+	h := newHarness(t, &fakeLLM{replies: []string{"bad", "fine"}})
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.drain()
+	h.clock = h.clock.Add(time.Minute)
+	h.drain()
+	if status, attempts, _ := h.status(id); status != "done" || attempts != 2 {
+		t.Fatalf("status %s after %d attempts", status, attempts)
+	}
+	rows, err := h.conn.Query("SELECT prompt_hash, model, output, rejected, prompt_tokens, duration_ms FROM llm_call WHERE job_id = ? ORDER BY id", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var hashes, outputs, rejections []string
+	for rows.Next() {
+		var hash, model, output, rejected string
+		var tokens, ms int
+		if err := rows.Scan(&hash, &model, &output, &rejected, &tokens, &ms); err != nil {
+			t.Fatal(err)
+		}
+		if model != "qwen" || tokens != 10 || ms != 30 {
+			t.Errorf("logged %s, %d tokens, %d ms", model, tokens, ms)
+		}
+		hashes, outputs, rejections = append(hashes, hash), append(outputs, output), append(rejections, rejected)
+	}
+	if len(hashes) != 2 || hashes[0] != hashes[1] || len(hashes[0]) != 64 {
+		t.Errorf("hashes %v: the same prompt must hash the same", hashes)
+	}
+	if outputs[0] != "bad" || rejections[0] != "not allowed" || outputs[1] != "fine" || rejections[1] != "" {
+		t.Errorf("outputs %v, rejections %v", outputs, rejections)
+	}
+}
+
+func TestJobsRecoverAfterCrash(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.conn.Exec("UPDATE llm_job SET status = 'running' WHERE id = ?", id)
+	h.drain()
+	if status, _, _ := h.status(id); status != "running" {
+		t.Fatalf("a running job must not be claimed twice: %s", status)
+	}
+	if err := h.queue.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	if status, _, _ := h.status(id); status != "done" {
+		t.Errorf("status %s after recovery", status)
+	}
+}
+
+func TestJobsUnknownKindFails(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	id, err := Enqueue(t.Context(), h.conn, Job{Kind: "mystery", Priority: Low}, h.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.drain()
+	if status, _, reason := h.status(id); status != "failed" || reason != "unknown job kind" {
+		t.Errorf("status %s (%s)", status, reason)
+	}
+}
+
+func TestPromptHashChangesWithPrompt(t *testing.T) {
+	a := PromptHash(llm.Request{Messages: []llm.Message{{Role: "user", Content: "a"}}})
+	b := PromptHash(llm.Request{Messages: []llm.Message{{Role: "user", Content: "b"}}})
+	c := PromptHash(llm.Request{Messages: []llm.Message{{Role: "user", Content: "a"}}, Thinking: true})
+	if a == b || a == c {
+		t.Error("different requests share a hash")
+	}
+}

@@ -233,6 +233,13 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	if settings.SchedulerEnabled {
 		go scheduler.Run(ctx, conn, settings.SchedulerInterval, log)
 	}
+	queue := newQueue(conn, settings)
+	if queue.LLM == nil {
+		log.Info("llm off, jobs use their fallbacks")
+	} else {
+		log.Info("llm on", "url", settings.LLM.URL)
+	}
+	go queue.Work(ctx, 2*time.Second, log)
 
 	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log}
 	httpServer := &http.Server{
