@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/praetorianer777/bitfamine/internal/config"
+	"github.com/praetorianer777/bitfamine/internal/jobs"
 	"github.com/praetorianer777/bitfamine/internal/llm"
 )
 
@@ -19,6 +21,18 @@ func newLLM(settings config.Settings) (*llm.Client, error) {
 		URL: s.URL, Key: s.Key, Model: s.Model,
 		Slots: s.Slots, FreeSlots: s.FreeSlots, Timeout: s.Timeout, Retries: s.Retries,
 	}), nil
+}
+
+// jobHandlers lists every kind of LLM job the server runs.
+var jobHandlers = map[string]jobs.Handler{}
+
+func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
+	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3}
+	// Assigned only when on: a nil *llm.Client in the interface would not be nil.
+	if client, err := newLLM(settings); err == nil {
+		queue.LLM = client
+	}
+	return queue
 }
 
 var pingSchema = json.RawMessage(`{
