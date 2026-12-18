@@ -69,7 +69,7 @@ func TestScoreParts(t *testing.T) {
 	}
 }
 
-func TestTiesShareRankAndTitles(t *testing.T) {
+func TestTiesShareRankButNoTitle(t *testing.T) {
 	w := world(t, "fab_startup", "fab_startup", "broker")
 	w.Companies[0].Stats.Trades = 5
 	w.Companies[1].Stats.Trades = 5
@@ -78,12 +78,14 @@ func TestTiesShareRankAndTitles(t *testing.T) {
 	if r.Standings[0].Rank != 1 || r.Standings[1].Rank != 1 {
 		t.Fatalf("ranks %+v", r.Standings)
 	}
-	if len(r.Awards) != 1 || r.Awards[0].Title != "market_regular" || len(r.Awards[0].CompanyIDs) != 2 ||
-		r.Awards[0].Figure != 5 {
-		t.Fatalf("awards %+v", r.Awards)
+	if len(r.Awards) != 0 || len(byID(r, 1).Titles) != 0 {
+		t.Fatalf("a shared lead won a title: %+v", r.Awards)
 	}
-	if len(byID(r, 3).Titles) != 0 || len(byID(r, 1).Titles) != 1 {
-		t.Fatal("titles on standings")
+	w.Companies[1].Stats.Trades = 4
+	r = Compute(w)
+	if len(r.Awards) != 1 || r.Awards[0].CompanyIDs[0] != 1 || r.Awards[0].Figure != 5 ||
+		len(byID(r, 1).Titles) != 1 {
+		t.Fatalf("awards %+v", r.Awards)
 	}
 }
 

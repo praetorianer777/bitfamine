@@ -45,7 +45,8 @@ type Standing struct {
 	Titles           []string `json:"titles"`
 }
 
-// Award is a side title. Everyone tied for the best figure gets it.
+// Award is a side title. Only a sole leader gets it: a title shared by half the
+// round, say for keeping the starting staff, says nothing.
 type Award struct {
 	Title      string  `json:"title"`
 	CompanyIDs []int64 `json:"company_ids"`
@@ -157,7 +158,7 @@ func Compute(w *engine.World) Result {
 			}
 			award.CompanyIDs = append(award.CompanyIDs, w.Companies[i].ID)
 		}
-		if award.CompanyIDs == nil {
+		if len(award.CompanyIDs) != 1 {
 			continue
 		}
 		awards = append(awards, award)

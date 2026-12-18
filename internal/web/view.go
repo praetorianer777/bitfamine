@@ -1,6 +1,8 @@
 package web
 
 import (
+	"cmp"
+
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 )
@@ -22,6 +24,41 @@ type roundView struct {
 	Events     []game.StoredEvent  `json:"events"`
 	Companies  []companyRef        `json:"companies"`
 	Rules      rules               `json:"rules"`
+	Production production          `json:"production"`
+	Since      *sinceView          `json:"since"`
+}
+
+// production is the company's output per game day: what running buildings make
+// now and what all of them could make. Chips are counted per grade.
+type production struct {
+	Wafers         int64            `json:"wafers"`
+	WaferCapacity  int64            `json:"wafer_capacity"`
+	Tested         int64            `json:"tested"`
+	TestedCapacity int64            `json:"tested_capacity"`
+	Chips          map[string]int64 `json:"chips"`
+}
+
+// sinceView sums up what changed since the player last looked.
+type sinceView struct {
+	FromTick  int64            `json:"from_tick"`
+	Capital   int64            `json:"capital"`
+	Inventory map[string]int64 `json:"inventory"`
+	Events    map[string]int64 `json:"events"`
+}
+
+func buildSince(then, now *engine.World, companyID int64, events map[string]int64) *sinceView {
+	before, after := then.Company(companyID), now.Company(companyID)
+	if before == nil || after == nil {
+		return nil
+	}
+	since := &sinceView{FromTick: then.Tick, Capital: after.Capital - before.Capital,
+		Inventory: map[string]int64{}, Events: events}
+	for _, item := range engine.Items {
+		if delta := after.Amount(item) - before.Amount(item); delta != 0 {
+			since.Inventory[item] = delta
+		}
+	}
+	return since
 }
 
 type companyView struct {
@@ -50,6 +87,12 @@ type buildingView struct {
 	Producer      bool     `json:"producer"`
 	UpgradeCost   *int64   `json:"upgrade_cost"`
 	AllowedGrades []string `json:"allowed_grades"`
+	// OutputPerDay is wafers made by a fab, wafers tested by a test lab.
+	OutputPerDay int64 `json:"output_per_day"`
+	// ChipsPerDay is what a test lab turns its wafers into, at its grade.
+	ChipsPerDay int64 `json:"chips_per_day"`
+	// BuildTicks is how long the current level took or takes to build.
+	BuildTicks int64 `json:"build_ticks"`
 }
 
 type buildOption struct {
@@ -92,7 +135,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Day: w.Tick/w.TicksPerDay + 1,
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory},
-		Orders: []engine.Order{},
+		Orders:     []engine.Order{},
+		Production: production{Chips: map[string]int64{}},
 	}
 	if view.Company.Inventory == nil {
 		view.Company.Inventory = map[string]int64{}
@@ -121,6 +165,24 @@ func buildView(w *engine.World, companyID int64) roundView {
 		if b.Level < engine.MaxBuildingLevel {
 			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
 			row.UpgradeCost = &cost
+		}
+		row.OutputPerDay = engine.Buildings[b.Kind].OutputPerDay * b.Level
+		row.BuildTicks = engine.LevelBuildTicks(b.Kind, b.Level, w.TicksPerDay)
+		running := row.Ready && b.IdleReason == ""
+		switch b.Kind {
+		case "fab":
+			view.Production.WaferCapacity += row.OutputPerDay
+			if running {
+				view.Production.Wafers += row.OutputPerDay
+			}
+		case "test_lab":
+			grade := cmp.Or(b.Setting, "commodity")
+			row.ChipsPerDay = row.OutputPerDay * engine.ChipsPerWaferFor(grade, c.Archetype)
+			view.Production.TestedCapacity += row.OutputPerDay
+			if running {
+				view.Production.Tested += row.OutputPerDay
+				view.Production.Chips[grade] += row.ChipsPerDay
+			}
 		}
 		if b.Kind == "test_lab" {
 			for _, grade := range engine.Grades {

@@ -1,8 +1,11 @@
 import { useI18n } from "../i18n";
-import type { GameEvent, Params } from "./types";
+import type { Building, GameEvent, Params } from "./types";
 
-/** Turns engine codes (items, reasons, events, queued actions) into player text. */
-export function useDescribe() {
+/**
+ * Turns engine codes (items, reasons, events, queued actions) into player text.
+ * Given the company's buildings, it names them "Fab 2" instead of by their id.
+ */
+export function useDescribe(buildings: Building[] = []) {
   const { t, label, credits, number } = useI18n();
 
   const item = (key: unknown) => label(`game.items.${key}`, String(key));
@@ -19,6 +22,20 @@ export function useDescribe() {
     return label(`game.reasons.${code}`, code.replaceAll("_", " "));
   };
 
+  const ordinals = new Map<number, number>();
+  const seen = new Map<string, number>();
+  for (const b of [...buildings].sort((a, z) => a.id - z.id)) {
+    const n = (seen.get(b.kind) ?? 0) + 1;
+    seen.set(b.kind, n);
+    ordinals.set(b.id, n);
+  }
+  const buildingName = (id: unknown, kind?: unknown) => {
+    const b = buildings.find((x) => x.id === Number(id));
+    const n = ordinals.get(Number(id));
+    const name = building(b?.kind ?? kind ?? "building");
+    return n === undefined ? name : `${name} ${n}`;
+  };
+
   const num = (value: unknown) => (typeof value === "number" ? number(value) : String(value ?? ""));
   const money = (value: unknown) => (typeof value === "number" ? credits(value) : "–");
 
@@ -29,13 +46,13 @@ export function useDescribe() {
           ? t("game.actions.buildLab", { kind: building(p.kind), grade: grade(p.grade) })
           : t("game.actions.build", { kind: building(p.kind) });
       case "upgrade":
-        return t("game.actions.upgrade", { building_id: num(p.building_id) });
+        return t("game.actions.upgrade", { building: buildingName(p.building_id) });
       case "hire":
       case "fire":
         return t(`game.actions.${kind}`, { count: Number(p.count) });
       case "configure":
         return t("game.actions.configure", {
-          building_id: num(p.building_id),
+          building: buildingName(p.building_id),
           grade: grade(p.grade),
         });
       case "place_order":
@@ -65,14 +82,13 @@ export function useDescribe() {
       case "building_idle":
       case "building_running":
         return t(`game.events.${e.kind}`, {
-          kind: building(p.kind),
-          building_id: num(p.building_id),
+          building: buildingName(p.building_id, p.kind),
           level: num(p.level),
           reason: idle(p.reason),
         });
       case "upgrade_done":
         return t("game.events.upgrade_done", {
-          building_id: num(p.building_id),
+          building: buildingName(p.building_id),
           level: num(p.level),
         });
       case "hire_done":
@@ -80,7 +96,7 @@ export function useDescribe() {
         return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
       case "configure_done":
         return t("game.events.configure_done", {
-          building_id: num(p.building_id),
+          building: buildingName(p.building_id, "test_lab"),
           grade: grade(p.grade),
         });
       case "payroll":
@@ -123,7 +139,7 @@ export function useDescribe() {
     return e.kind;
   }
 
-  return { action, event, item, building, grade, side, idle, archetype, reason };
+  return { action, event, item, building, buildingName, grade, side, idle, archetype, reason };
 }
 
 /** Parses a price typed by a player ("12.50" or "12,50") into cents. */

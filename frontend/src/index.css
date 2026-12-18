@@ -1,54 +1,93 @@
 @import "tailwindcss";
+@import "@fontsource/orbitron/latin-600.css";
+@import "@fontsource/orbitron/latin-800.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Orbitron", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
 
-  --color-paper: #f5f1e8;
-  --color-card: #fffdf7;
-  --color-ink: #1d1b17;
-  --color-muted: #6e685c;
-  --color-rule: #ddd5c4;
-  --color-accent: #b4472a;
-  --color-accent-strong: #933519;
-  --color-good: #2f7d4f;
-  --color-warn: #a86a00;
-  --color-bad: #b3261e;
-}
+  --color-paper: #05070d;
+  --color-card: #0a0f1d;
+  --color-ink: #d8e4f5;
+  --color-muted: #7f8ca8;
+  --color-rule: #1b2540;
+  --color-accent: #22d3ee;
+  --color-accent-strong: #67e8f9;
+  --color-hot: #f472d0;
+  --color-good: #3df5a7;
+  --color-warn: #fbbf24;
+  --color-bad: #ff4d6d;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: #141311;
-    --color-card: #1d1b18;
-    --color-ink: #ede8dc;
-    --color-muted: #a59e90;
-    --color-rule: #36322b;
-    --color-accent: #e27a5c;
-    --color-accent-strong: #f0957a;
-    --color-good: #6cc290;
-    --color-warn: #e0a640;
-    --color-bad: #f08a80;
-  }
+  --shadow-glow: 0 0 0 1px rgb(34 211 238 / 0.35), 0 0 18px -2px rgb(34 211 238 / 0.45);
+  --shadow-glow-hot: 0 0 0 1px rgb(244 114 208 / 0.35), 0 0 18px -2px rgb(244 114 208 / 0.45);
 }
 
 @layer base {
   html {
-    background: var(--color-paper);
+    color-scheme: dark;
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1;
     -webkit-font-smoothing: antialiased;
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(60rem 30rem at 85% -10%, rgb(244 114 208 / 0.1), transparent 60%),
+      radial-gradient(50rem 30rem at 0% 0%, rgb(34 211 238 / 0.1), transparent 60%),
+      linear-gradient(rgb(34 211 238 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(34 211 238 / 0.045) 1px, transparent 1px);
+    background-size:
+      auto,
+      auto,
+      32px 32px,
+      32px 32px;
+    background-attachment: fixed;
   }
 
   h1,
   h2,
   h3 {
-    font-family: var(--font-serif);
-    letter-spacing: -0.01em;
+    font-family: var(--font-display);
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+  }
+
+  ::selection {
+    background: rgb(34 211 238 / 0.35);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+}
+
+@utility text-glow {
+  text-shadow: 0 0 12px rgb(34 211 238 / 0.55);
+}
+
+@utility text-glow-hot {
+  text-shadow: 0 0 12px rgb(244 114 208 / 0.6);
+}
+
+@keyframes flow {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+@utility flow-line {
+  background-image: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  background-size: 12px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 center;
+  animation: flow 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-line {
+    animation: none;
   }
 }

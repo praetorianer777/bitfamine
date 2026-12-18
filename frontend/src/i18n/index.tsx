@@ -56,7 +56,7 @@ type I18n = {
   /** With a numeric `count`, picks the `_one`/`_other` form of the key. */
   t: (key: MessageKey, vars?: Vars) => string;
   /** Looks up a key built at runtime, such as `game.buildings.${kind}`. */
-  label: (key: string, fallback?: string) => string;
+  label: (key: string, fallback?: string, vars?: Vars) => string;
   /** Translates a server refusal code, falling back to a generic message. */
   error: (code: string) => string;
   credits: (cents: number | null | undefined) => string;
@@ -98,7 +98,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       locale,
       setLocale,
       t,
-      label: (key, fallback) => lookup(messages, key) ?? fallback ?? key.split(".").pop() ?? key,
+      label: (key, fallback, vars) =>
+        interpolate(lookup(messages, key) ?? fallback ?? key.split(".").pop() ?? key, vars),
       error: (code) => {
         const text = lookup(messages, `errors.${code}`);
         return text ?? interpolate(messages.errors.unknown, { code });

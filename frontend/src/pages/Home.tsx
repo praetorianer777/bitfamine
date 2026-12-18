@@ -87,7 +87,7 @@ function RoundCard({ round, archetypes }: { round: RoundSummary; archetypes: str
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to={`/round/${round.id}/results`}
-            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+            className="inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-paper hover:bg-accent-strong hover:shadow-glow"
           >
             {t("results.show")}
           </Link>
@@ -103,7 +103,7 @@ function RoundCard({ round, archetypes }: { round: RoundSummary; archetypes: str
       ) : round.company_id ? (
         <Link
           to={`/round/${round.id}`}
-          className="mt-3 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+          className="mt-3 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-paper hover:bg-accent-strong hover:shadow-glow"
         >
           {t("rounds.open")}
         </Link>
@@ -124,7 +124,9 @@ export function Home() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold">{t("home.welcome", { login: account?.login ?? "" })}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">
+          {t("home.welcome", { login: account?.login ?? "" })}
+        </h1>
         <p className="mt-2 max-w-2xl text-muted">{t("home.intro")}</p>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">

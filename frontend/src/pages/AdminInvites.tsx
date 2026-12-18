@@ -42,7 +42,7 @@ export function AdminInvites() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{t("invites.title")}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{t("invites.title")}</h1>
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">

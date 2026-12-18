@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     outDir: "dist/app",
     emptyOutDir: true,
+    // The CSP allows no data: URLs, so every asset must be a file.
+    assetsInlineLimit: 0,
   },
   server: {
     proxy: {

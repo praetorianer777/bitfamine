@@ -298,3 +298,44 @@ func TestResultsOnlyAfterTheRoundUnlessAdmin(t *testing.T) {
 		t.Fatalf("missing round: %d", status)
 	}
 }
+
+func TestSinceLastVisit(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	c.join(round, "Root Silicon", "fab_startup")
+	ctx := context.Background()
+	if err := game.StartRound(ctx, c.conn, round, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c.act(round, "build", map[string]any{"kind": "fab"})
+	if _, err := game.AdvanceRound(ctx, c.conn, round, 150, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	view := c.view(round)
+	since, ok := view["since"].(map[string]any)
+	if !ok || since["from_tick"] != 0.0 || since["capital"].(float64) >= 0 {
+		t.Fatalf("since %v", view["since"])
+	}
+	if events := since["events"].(map[string]any); events["building_completed"] != 1.0 {
+		t.Fatalf("events %v", events)
+	}
+	if wafers := since["inventory"].(map[string]any)["wafer"].(float64); wafers <= 0 {
+		t.Fatalf("inventory %v", since["inventory"])
+	}
+	production := view["production"].(map[string]any)
+	if production["wafers"] != 100.0 || production["wafer_capacity"] != 100.0 {
+		t.Fatalf("production %v", production)
+	}
+
+	path := fmt.Sprintf("/api/rounds/%d/seen", round)
+	if status, _ := c.do("POST", path, map[string]any{"tick": 1_000_000}); status != 200 {
+		t.Fatalf("seen: %d", status)
+	}
+	if view := c.view(round); view["since"] != nil {
+		t.Fatalf("since after seen: %v", view["since"])
+	}
+	if seen, _ := game.LastSeen(ctx, c.conn, round, 1); seen != 150 {
+		t.Fatalf("seen tick %d, want it capped at 150", seen)
+	}
+}

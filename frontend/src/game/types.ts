@@ -28,6 +28,9 @@ export type Building = {
   producer: boolean;
   upgrade_cost: number | null;
   allowed_grades: string[];
+  output_per_day: number;
+  chips_per_day: number;
+  build_ticks: number;
 };
 
 export type BuildOption = {
@@ -106,6 +109,19 @@ export type RoundView = {
   queued: QueuedAction[];
   events: GameEvent[];
   companies: CompanyRef[];
+  production: {
+    wafers: number;
+    wafer_capacity: number;
+    tested: number;
+    tested_capacity: number;
+    chips: Record<string, number>;
+  };
+  since: {
+    from_tick: number;
+    capital: number;
+    inventory: Record<string, number>;
+    events: Record<string, number>;
+  } | null;
   rules: {
     hire_cost: number;
     salary_per_day: number;

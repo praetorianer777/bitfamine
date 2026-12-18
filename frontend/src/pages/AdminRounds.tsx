@@ -177,7 +177,7 @@ export function AdminRounds() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{t("adminRounds.title")}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{t("adminRounds.title")}</h1>
       <Card title={t("adminRounds.create")}>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
           <Field label={t("adminRounds.name")}>
