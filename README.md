@@ -63,6 +63,13 @@ UI texts live in `frontend/src/i18n/en.ts` and `de.ts`; the German catalog has t
 | `BITFAMINE_SESSION_DAYS` | `30` | How long a login lasts |
 | `BITFAMINE_SCHEDULER` | `true` | Run game ticks in the server process |
 | `BITFAMINE_SCHEDULER_INTERVAL` | `10` | Seconds between checks for due ticks |
+| `BITFAMINE_LLM_URL` | empty (off) | Base URL of the llama.cpp server, e.g. `http://llm.local:8080` |
+| `BITFAMINE_LLM_KEY` | empty | API key, sent as a bearer token |
+| `BITFAMINE_LLM_MODEL` | empty | Model name sent with each request (llama.cpp ignores it) |
+| `BITFAMINE_LLM_SLOTS` | `1` | Requests the game runs at once |
+| `BITFAMINE_LLM_FREE_SLOTS` | `1` | Idle server slots left for other services; the game waits while there are no more than this |
+| `BITFAMINE_LLM_TIMEOUT` | `120` | Seconds per request |
+| `BITFAMINE_LLM_RETRIES` | `3` | Retries for busy or failing servers, with growing pauses |
 
 - Concept and design: [docs/CONCEPT.md](docs/CONCEPT.md)
 - Roadmap: see the GitHub milestones and issues

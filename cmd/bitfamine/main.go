@@ -35,6 +35,7 @@ commands:
   invite       create a single-use invite link
   round        manage rounds: create, list, start, pause, resume, advance, add-bot
   simulate     play a whole round with bots only, without a database
+  llm          check the connection to the LLM server: llm ping
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
 `
 
@@ -57,6 +58,7 @@ func main() {
 		"invite":      cmdInvite,
 		"round":       cmdRound,
 		"simulate":    cmdSimulate,
+		"llm":         cmdLLM,
 		"healthcheck": cmdHealthcheck,
 	}
 	run, ok := commands[os.Args[1]]
