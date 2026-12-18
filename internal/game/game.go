@@ -397,7 +397,37 @@ func NPCTurnDue(ticksPerDay, tick, companyID int64) bool {
 // handles it.
 const NPCTurnJob = "npc_turn"
 
+// OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
+// player; past OfferAnswerTicks the rule answers instead.
+const (
+	OfferAnswerJob   = "offer_answer"
+	OfferAnswerTicks = 4
+)
+
+func enqueueOfferAnswers(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
+	for _, o := range w.Offers {
+		c := w.Company(o.To)
+		if o.MadeTick != w.Tick || c == nil || !(c.IsNPC || c.Strategy == LLMStrategy) {
+			continue
+		}
+		payload, err := json.Marshal(map[string]int64{"offer_id": o.ID})
+		if err != nil {
+			return err
+		}
+		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{
+			RoundID: roundID, Kind: OfferAnswerJob, SubjectID: o.To, Priority: jobs.High,
+			Payload: payload, DeadlineTick: w.Tick + OfferAnswerTicks,
+		}, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
+	if err := enqueueOfferAnswers(ctx, tx, roundID, w, now); err != nil {
+		return err
+	}
 	every := max(1, w.TicksPerDay/NPCTurnsPerDay)
 	for _, c := range w.Companies {
 		kind := ""

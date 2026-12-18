@@ -51,6 +51,18 @@ var Speeds = []int64{1, 2, 5, 10}
 
 const DaySeconds = 24 * 60 * 60
 
+const (
+	// PowerCostPerKWDay is charged for the power running producers draw,
+	// averaged over the day; grid capacity itself is free.
+	PowerCostPerKWDay = 20
+	// MaintenanceBPSPerDay is charged on the level cost of every finished
+	// building, idle or not.
+	MaintenanceBPSPerDay = 50
+	// StorageCostPerUnitDay is charged per unit stored above the warehouse
+	// capacity.
+	StorageCostPerUnitDay = 5
+)
+
 var StartBuildings = []string{"office", "warehouse", "grid"}
 
 type BuildingSpec struct {
@@ -150,6 +162,23 @@ const (
 	CycleAmplitudePercent     = 20
 	CycleMinDays              = 12
 	CycleMaxDays              = 20
+)
+
+const (
+	ContractSlots           = 2
+	NPCContractSlots        = 50
+	MaxOpenOffers           = 10
+	MaxOfferRounds          = 6
+	MaxContractUnitsPerDay  = 100_000
+	MaxContractDays         = 35
+	MaxContractStartInDays  = 7
+	MaxPrepayBPS            = 5_000
+	MaxPenaltyPriceMultiple = 10
+
+	MaxReputation       = 100
+	ReputationFulfilled = 1
+	ReputationBreach    = 3
+	ReputationCancel    = 2
 )
 
 // DemandTrendBPSPerDay is how fast each segment's demand grows.

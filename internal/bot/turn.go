@@ -29,9 +29,11 @@ func (t *turn) do(kind string, p engine.Params) {
 
 func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
 
-// reserve is the money a bot never spends: three days of salaries and a buffer.
+// reserve is the money a bot never spends: three days of running costs and a
+// buffer.
 func (t *turn) reserve() int64 {
-	return t.engineers()*engine.SalaryPerDay*3 + 1_000*engine.Credit
+	daily := engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay
+	return daily*3 + 1_000*engine.Credit
 }
 
 func (t *turn) levels(kind string) int64 {

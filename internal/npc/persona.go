@@ -10,6 +10,7 @@
 package npc
 
 import (
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 )
 
@@ -110,6 +111,11 @@ var personas = []Persona{
 			"Bitlocker & Sons offers DRAM at prices it calls \"friendly\".",
 		},
 	},
+}
+
+// Deal is what the persona trades, for its contract envelope.
+func (p Persona) Deal() deal.NPC {
+	return deal.NPC{Buys: p.Buys, Sells: p.Sells, MaxPayBPS: p.MaxPayBPS, MinSellBPS: p.MinSellBPS, Daily: p.Economy.Daily}
 }
 
 // Personas lists every NPC persona in a stable order.

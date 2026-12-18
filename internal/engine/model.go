@@ -47,8 +47,11 @@ type Company struct {
 	// npc. The engine ignores it.
 	Persona string `json:"persona,omitempty"`
 	// NPC is set for NPC corporations only.
-	NPC   *NPCEconomy `json:"npc,omitempty"`
-	Stats Stats       `json:"stats"`
+	NPC *NPCEconomy `json:"npc,omitempty"`
+	// PowerUsed sums the kW drawn by running producers in every tick since
+	// the last midnight; it is billed and reset then.
+	PowerUsed int64 `json:"power_used,omitempty"`
+	Stats     Stats `json:"stats"`
 	// Queue holds the constructions that start when a slot frees, in order.
 	Queue []QueuedConstruction `json:"queue,omitempty"`
 }
@@ -76,6 +79,13 @@ type Stats struct {
 	Trades   int64 `json:"trades"`
 	Salaries int64 `json:"salaries"`
 	Invested int64 `json:"invested"`
+	// Power, Maintenance and Storage are the running costs paid.
+	Power       int64 `json:"power,omitempty"`
+	Maintenance int64 `json:"maintenance,omitempty"`
+	Storage     int64 `json:"storage,omitempty"`
+
+	ContractsFulfilled int64 `json:"contracts_fulfilled,omitempty"`
+	ContractsBroken    int64 `json:"contracts_broken,omitempty"`
 }
 
 func count(m *map[string]int64, item string, amount int64) {
@@ -195,10 +205,12 @@ type World struct {
 	// TickSeconds after a tick, later once instant actions were applied.
 	Time int64 `json:"time"`
 	// Speed is the round speed, see Speeds; 0 counts as 1.
-	Speed     int64     `json:"speed,omitempty"`
-	NextID    int64     `json:"next_id"`
-	Companies []Company `json:"companies"`
-	Market    Market    `json:"market"`
+	Speed     int64      `json:"speed,omitempty"`
+	NextID    int64      `json:"next_id"`
+	Companies []Company  `json:"companies"`
+	Market    Market     `json:"market"`
+	Offers    []Offer    `json:"offers,omitempty"`
+	Contracts []Contract `json:"contracts,omitempty"`
 }
 
 func (w *World) TickSeconds() int64 { return DaySeconds / w.TicksPerDay }
@@ -244,6 +256,8 @@ func (w *World) Clone() *World {
 			c.NPC = &economy
 		}
 	}
+	clone.Offers = slices.Clone(w.Offers)
+	clone.Contracts = slices.Clone(w.Contracts)
 	clone.Market = Market{
 		Prices:       cloneMap(w.Market.Prices),
 		WorldBuckets: cloneMap(w.Market.WorldBuckets),

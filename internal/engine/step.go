@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -10,17 +11,31 @@ import (
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
 
 var actions = map[string]handler{
-	"build":               build,
-	"upgrade":             upgrade,
+	"build":        build,
+	"upgrade":      upgrade,
+	"hire":         hire,
+	"fire":         fire,
+	"configure":    configure,
+	"place_order":  placeOrder,
+	"cancel_order": cancelOrder,
+	"announce":     announce,
+
+	"offer_contract":  offerContract,
+	"accept_offer":    acceptOffer,
+	"reject_offer":    rejectOffer,
+	"withdraw_offer":  withdrawOffer,
+	"cancel_contract": cancelContract,
+
 	"cancel_construction": cancelConstruction,
 	"cancel_queued":       cancelQueued,
-	"hire":                hire,
-	"fire":                fire,
-	"configure":           configure,
-	"place_order":         placeOrder,
-	"cancel_order":        cancelOrder,
-	"announce":            announce,
 }
+
+// Handlers that concern another company put its id under notifyKey and the
+// event it gets under notifyKindKey; applyAction sends it the same payload.
+const (
+	notifyKey     = "_notify"
+	notifyKindKey = "_notify_kind"
+)
 
 // ActionKinds lists every action a company can queue.
 func ActionKinds() []string {
@@ -54,9 +69,11 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		produce(w, &w.Companies[i], &events)
 	}
 	clearMarket(w, &events)
+	expireOffers(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
-		payroll(w, &events)
+		deliverContracts(w, &events)
+		payDay(w, &events)
 		dailyMarket(w)
 	}
 	for i := range w.Companies {
@@ -112,7 +129,14 @@ func perform(w *World, action Action, events *[]Event) error {
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
 		return nil
 	}
+	other, notify := payload[notifyKey].(int64)
+	kind, _ := payload[notifyKindKey].(string)
+	delete(payload, notifyKey)
+	delete(payload, notifyKindKey)
 	emit(events, w, action.Kind+"_done", c.ID, payload)
+	if notify {
+		emit(events, w, kind, other, maps.Clone(payload))
+	}
 	startQueued(w, c, events)
 	return nil
 }
@@ -227,6 +251,9 @@ func produce(w *World, c *Company, events *[]Event) {
 			} else {
 				reason = runTestLab(w, c, b)
 			}
+			if reason == "" {
+				c.PowerUsed += needPower
+			}
 		}
 		if reason != b.IdleReason {
 			b.IdleReason = reason
@@ -305,17 +332,4 @@ func runTestLab(w *World, c *Company, b *Building) string {
 		count(&c.Stats.Produced, Chip(grade), wafers*perWafer)
 	}
 	return reason
-}
-
-func payroll(w *World, events *[]Event) {
-	for i := range w.Companies {
-		c := &w.Companies[i]
-		amount := c.Engineers * SalaryPerDay
-		c.Capital -= amount
-		c.Stats.Salaries += amount
-		emit(events, w, "payroll", c.ID, map[string]any{"amount": amount})
-		if c.Capital < 0 {
-			emit(events, w, "overdrawn", c.ID, map[string]any{"capital": c.Capital})
-		}
-	}
 }

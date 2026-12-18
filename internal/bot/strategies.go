@@ -15,6 +15,16 @@ func (t *turn) chipValue(grade string) int64 {
 	return engine.ChipsPerWaferFor(grade, t.c.Archetype) * engine.WorldBid(t.w, engine.Chip(grade))
 }
 
+// upkeep is what a producer of kind costs a day per unit of its output:
+// power, maintenance and its engineers.
+func (t *turn) upkeep(kind string) int64 {
+	s := engine.Buildings[kind]
+	daily := s.PowerKW*engine.PowerCostPerKWDay +
+		engine.LevelCost(kind, 1, t.c.Archetype)*engine.MaintenanceBPSPerDay/10_000 +
+		s.Engineers*engine.SalaryPerDay
+	return daily / s.OutputPerDay
+}
+
 // bestGrade is the grade a test lab of the level makes most money with.
 func (t *turn) bestGrade(level int64) string {
 	best := ""
@@ -51,7 +61,7 @@ func (t *turn) sellChips(labUse int64) {
 
 // integrated runs fabs and test labs side by side. It keeps a day of wafers for
 // its labs, sells the chips and any wafers beyond that day, and adds labs only
-// while testing a wafer pays 10% more than selling it.
+// while testing a wafer, less the lab's upkeep, pays 10% more than selling it.
 func integrated(t *turn) {
 	t.keepStorage()
 	t.tune()
@@ -59,7 +69,7 @@ func integrated(t *turn) {
 	t.sellChips(labUse)
 	t.sell(engine.Wafer, labUse, 25)
 	grade := t.bestGrade(1)
-	testing := t.chipValue(grade)*10 > engine.WorldBid(t.w, engine.Wafer)*11
+	testing := (t.chipValue(grade)-t.upkeep("test_lab"))*10 > engine.WorldBid(t.w, engine.Wafer)*11
 	switch {
 	case testing && perDay(t, "fab") > labUse:
 		t.grow("test_lab", grade)
@@ -93,8 +103,8 @@ func (t *turn) glut(labUse int64) bool {
 }
 
 // assembler buys wafers for a day of work, tests them into chips and adds labs
-// while the chips from a wafer fetch 10% more than the wafer costs and the
-// chips still sell.
+// while the chips from a wafer, less the lab's upkeep, fetch 10% more than the
+// wafer costs and the chips still sell.
 func assembler(t *turn) {
 	t.keepStorage()
 	t.tune()
@@ -102,7 +112,7 @@ func assembler(t *turn) {
 	t.buy(engine.Wafer, labUse)
 	t.sellChips(labUse)
 	grade := t.bestGrade(1)
-	if !t.glut(labUse) && t.chipValue(grade)*10 > engine.WorldAsk(t.w, engine.Wafer)*11 {
+	if !t.glut(labUse) && (t.chipValue(grade)-t.upkeep("test_lab"))*10 > engine.WorldAsk(t.w, engine.Wafer)*11 {
 		t.grow("test_lab", grade)
 	}
 }

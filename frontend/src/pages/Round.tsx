@@ -1,11 +1,13 @@
 import {
   Clock,
   Factory,
+  Handshake,
   Hourglass,
   Landmark,
   LayoutDashboard,
   type LucideIcon,
   Newspaper,
+  Receipt,
   ScrollText,
   Swords,
   Trophy,
@@ -16,6 +18,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
 import { Buildings, Constructions } from "../game/Buildings";
+import { Contracts } from "../game/Contracts";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
@@ -27,12 +30,13 @@ import { statusTone } from "./Home";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
-const tabs = ["overview", "plant", "market", "company"] as const;
+const tabs = ["overview", "plant", "market", "contracts", "company"] as const;
 type Tab = (typeof tabs)[number];
 const tabIcons: Record<Tab, LucideIcon> = {
   overview: LayoutDashboard,
   plant: Factory,
   market: Landmark,
+  contracts: Handshake,
   company: Users,
 };
 
@@ -220,6 +224,36 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
           salary: credits(view.rules.salary_per_day),
         })}
       </p>
+    </Card>
+  );
+}
+
+function Costs({ view }: { view: RoundView }) {
+  const { t, credits } = useI18n();
+  const { costs } = view;
+  const rows = [
+    ["dashboard.costsSalaries", costs.salaries],
+    ["dashboard.costsPower", costs.power],
+    ["dashboard.costsMaintenance", costs.maintenance],
+    ["dashboard.costsStorage", costs.storage],
+  ] as const;
+  return (
+    <Card title={t("dashboard.costsTitle")} icon={<Receipt className="size-4" />}>
+      <dl className="space-y-1 text-sm">
+        {rows.map(([key, value]) => (
+          <div key={key} className="flex justify-between gap-2">
+            <dt className="text-muted">{t(key)}</dt>
+            <dd className="font-mono">{credits(value)}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-2 border-t border-rule pt-1 font-semibold">
+          <dt>{t("dashboard.costsTotal")}</dt>
+          <dd className={cx("font-mono", costs.total > view.company.capital && "text-bad")}>
+            {credits(costs.total)}
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-muted">{t("dashboard.costsHint")}</p>
     </Card>
   );
 }
@@ -468,6 +502,7 @@ export function Round() {
             <>
               <Constructions view={data} act={act} fetchedAt={fetchedAt} />
               {data.queued.length > 0 && queue}
+              <Costs view={data} />
               <Log view={data} limit={8} />
             </>
           }
@@ -476,6 +511,7 @@ export function Round() {
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
+      {tab === "contracts" && <Contracts view={data} act={act} />}
       {tab === "company" && (
         <Columns
           main={
@@ -484,7 +520,12 @@ export function Round() {
               <Log view={data} />
             </>
           }
-          side={<Rivals view={data} />}
+          side={
+            <>
+              <Costs view={data} />
+              <Rivals view={data} />
+            </>
+          }
         />
       )}
     </>

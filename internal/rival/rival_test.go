@@ -74,12 +74,13 @@ func TestFactsAndRulesTellWhatMatters(t *testing.T) {
 	turn := Plan(w, c, 3360, []string{"your build was rejected: not_enough_capital"})
 	req := turn.Request()
 	for _, want := range []string{"counts double in the market share", "fab: costs 4500.00 cr", "One wafer becomes 12 commodity or 7 server or 2 hbm chips",
-		"up to 600 points for company value"} {
+		"up to 600 points for company value", "power at 0.20 cr per kW", "maintenance of 0.5 %", "0.05 cr per unit a day"} {
 		if !strings.Contains(req.Messages[0].Content, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
 	}
-	for _, want := range []string{"Day 1 of 35", "Capital 10000.00 cr", "#", "office level 1", "rejected: not_enough_capital", "HBM: bid"} {
+	for _, want := range []string{"Day 1 of 35", "Capital 10000.00 cr", "#", "office level 1", "rejected: not_enough_capital", "HBM: bid",
+		"Due at the coming midnight: 277.50 cr (salaries 250.00, power 0.00, maintenance 27.50, storage 0.00)"} {
 		if !strings.Contains(req.Messages[1].Content, want) {
 			t.Errorf("facts lack %q:\n%s", want, req.Messages[1].Content)
 		}

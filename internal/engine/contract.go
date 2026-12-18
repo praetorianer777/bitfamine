@@ -1,0 +1,404 @@
+package engine
+
+// Delivery contracts (docs/ECONOMY.md §7). A contract is a fixed set of terms,
+// all numbers or ids, so the engine can check, execute and enforce it by rule;
+// companies negotiate by sending offers with changed terms.
+
+import (
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// Terms are what a contract says. Money is in cents.
+type Terms struct {
+	Seller int64  `json:"seller"`
+	Buyer  int64  `json:"buyer"`
+	Item   string `json:"item"`
+	// UnitsPerDay are delivered at every midnight, for Days midnights, starting
+	// StartInDays midnights after signing (0 means the coming one).
+	UnitsPerDay int64 `json:"units_per_day"`
+	Days        int64 `json:"days"`
+	StartInDays int64 `json:"start_in_days"`
+	Price       int64 `json:"price"`
+	// PrepayBPS is the share of the total value the buyer pays at signing.
+	PrepayBPS int64 `json:"prepay_bps"`
+	// PenaltyPerUnit is what the seller pays for each unit missing at a delivery.
+	PenaltyPerUnit int64 `json:"penalty_per_unit"`
+	// BreachAfter deliveries in a row with a shortfall break the contract.
+	BreachAfter int64 `json:"breach_after"`
+	// ExitFee is what a party pays the other for breaking or cancelling.
+	ExitFee int64 `json:"exit_fee"`
+}
+
+// Value is what all deliveries together cost.
+func (t Terms) Value() int64 { return t.UnitsPerDay * t.Days * t.Price }
+
+// Prepayment is what the buyer pays at signing.
+func (t Terms) Prepayment() int64 { return t.Value() * t.PrepayBPS / 10_000 }
+
+// Party reports whether the company is the seller or the buyer.
+func (t Terms) Party(companyID int64) bool { return t.Seller == companyID || t.Buyer == companyID }
+
+// Other is the party that is not companyID.
+func (t Terms) Other(companyID int64) int64 {
+	if t.Seller == companyID {
+		return t.Buyer
+	}
+	return t.Seller
+}
+
+// Offer is a proposal from one company to another. A counter-offer closes the
+// offer it answers and continues its thread.
+type Offer struct {
+	ID        int64  `json:"id"`
+	Thread    int64  `json:"thread"`
+	Round     int64  `json:"round"`
+	From      int64  `json:"from"`
+	To        int64  `json:"to"`
+	Terms     Terms  `json:"terms"`
+	Message   string `json:"message,omitempty"`
+	MadeTick  int64  `json:"made_tick"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+
+// Contract is an accepted offer being carried out.
+type Contract struct {
+	ID         int64  `json:"id"`
+	Terms      Terms  `json:"terms"`
+	SignedTick int64  `json:"signed_tick"`
+	FirstTick  int64  `json:"first_tick"`
+	Status     string `json:"status"`
+	Deliveries int64  `json:"deliveries"`
+	// Shortfalls counts the deliveries in a row that fell short.
+	Shortfalls int64 `json:"shortfalls"`
+	// Prepaid is the part of the prepayment not yet used up by deliveries.
+	Prepaid   int64 `json:"prepaid"`
+	Delivered int64 `json:"delivered"`
+	Penalties int64 `json:"penalties"`
+	EndTick   int64 `json:"end_tick,omitempty"`
+}
+
+const (
+	ContractActive    = "active"
+	ContractFulfilled = "fulfilled"
+	ContractBroken    = "broken"
+	ContractCancelled = "cancelled"
+)
+
+func (w *World) Offer(id int64) *Offer {
+	for i := range w.Offers {
+		if w.Offers[i].ID == id {
+			return &w.Offers[i]
+		}
+	}
+	return nil
+}
+
+func (w *World) Contract(id int64) *Contract {
+	for i := range w.Contracts {
+		if w.Contracts[i].ID == id {
+			return &w.Contracts[i]
+		}
+	}
+	return nil
+}
+
+// ActiveContracts counts the company's contracts that still run.
+func (w *World) ActiveContracts(companyID int64) int64 {
+	var n int64
+	for _, c := range w.Contracts {
+		if c.Status == ContractActive && c.Terms.Party(companyID) {
+			n++
+		}
+	}
+	return n
+}
+
+func contractSlots(c *Company) int64 {
+	if c.IsNPC {
+		return NPCContractSlots
+	}
+	return ContractSlots
+}
+
+// termsParams reads the terms of an offer by c. side says whether c sells or
+// buys; to is the other company.
+func termsParams(w *World, c *Company, p Params) (Terms, error) {
+	side, err := choiceParam(p, "side", Sides)
+	if err != nil {
+		return Terms{}, err
+	}
+	to, err := intParam(p, "to", 1, 1<<40)
+	if err != nil {
+		return Terms{}, err
+	}
+	if to == c.ID || w.Company(to) == nil {
+		return Terms{}, reject("invalid_to")
+	}
+	t := Terms{Seller: c.ID, Buyer: to}
+	if side == "buy" {
+		t.Seller, t.Buyer = to, c.ID
+	}
+	if t.Item, err = choiceParam(p, "item", Items); err != nil {
+		return Terms{}, err
+	}
+	fields := []struct {
+		key       string
+		dst       *int64
+		low, high func() int64
+	}{
+		{"units_per_day", &t.UnitsPerDay, one, func() int64 { return MaxContractUnitsPerDay }},
+		{"days", &t.Days, one, func() int64 { return MaxContractDays }},
+		{"start_in_days", &t.StartInDays, zero, func() int64 { return MaxContractStartInDays }},
+		{"price", &t.Price, func() int64 { return MinPrice }, func() int64 { return MaxOrderPrice }},
+		{"prepay_bps", &t.PrepayBPS, zero, func() int64 { return MaxPrepayBPS }},
+		{"penalty_per_unit", &t.PenaltyPerUnit, zero, func() int64 { return MaxPenaltyPriceMultiple * t.Price }},
+		{"breach_after", &t.BreachAfter, one, func() int64 { return t.Days }},
+		{"exit_fee", &t.ExitFee, zero, func() int64 { return t.Value() }},
+	}
+	for _, f := range fields {
+		if *f.dst, err = intParam(p, f.key, f.low(), f.high()); err != nil {
+			return Terms{}, err
+		}
+	}
+	return t, nil
+}
+
+func one() int64  { return 1 }
+func zero() int64 { return 0 }
+
+func messageParam(p Params) (string, error) {
+	text, _ := p["message"].(string)
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) > MaxStatement {
+		return "", reject("invalid_message")
+	}
+	return text, nil
+}
+
+func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
+	t, err := termsParams(w, c, p)
+	if err != nil {
+		return nil, err
+	}
+	message, err := messageParam(p)
+	if err != nil {
+		return nil, err
+	}
+	open := 0
+	for _, o := range w.Offers {
+		if o.From == c.ID {
+			open++
+		}
+	}
+	if open >= MaxOpenOffers {
+		return nil, reject("too_many_offers")
+	}
+	offer := Offer{From: c.ID, To: t.Other(c.ID), Terms: t, Message: message, Round: 1,
+		MadeTick: w.Tick, ExpiresAt: w.Tick + w.TicksPerDay}
+	if _, given := p["reply_to"]; given {
+		replyTo, err := intParam(p, "reply_to", 1, 1<<40)
+		if err != nil {
+			return nil, err
+		}
+		answered := w.Offer(replyTo)
+		if answered == nil || answered.To != c.ID || answered.From != offer.To {
+			return nil, reject("invalid_reply_to")
+		}
+		if answered.Round >= MaxOfferRounds {
+			return nil, reject("negotiation_over")
+		}
+		offer.Thread, offer.Round = answered.Thread, answered.Round+1
+		removeOffer(w, replyTo)
+	}
+	offer.ID = w.NewID()
+	if offer.Thread == 0 {
+		offer.Thread = offer.ID
+	}
+	w.Offers = append(w.Offers, offer)
+	return map[string]any{"offer_id": offer.ID, "thread": offer.Thread, "round": offer.Round, "from": c.ID,
+		"terms": t, "message": message, notifyKey: offer.To, notifyKindKey: "offer_received"}, nil
+}
+
+func removeOffer(w *World, id int64) {
+	w.Offers = slices.DeleteFunc(w.Offers, func(o Offer) bool { return o.ID == id })
+}
+
+// offerTo returns a copy of the offer to c: removing an offer from the slice
+// overwrites what a pointer into it would see.
+func offerTo(w *World, c *Company, p Params) (Offer, error) {
+	id, err := intParam(p, "offer_id", 1, 1<<40)
+	if err != nil {
+		return Offer{}, err
+	}
+	o := w.Offer(id)
+	if o == nil || o.To != c.ID {
+		return Offer{}, reject("invalid_offer_id")
+	}
+	return *o, nil
+}
+
+func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
+	o, err := offerTo(w, c, p)
+	if err != nil {
+		return nil, err
+	}
+	t := o.Terms
+	seller, buyer := w.Company(t.Seller), w.Company(t.Buyer)
+	for _, party := range []*Company{seller, buyer} {
+		if w.ActiveContracts(party.ID) >= contractSlots(party) {
+			if party.ID == c.ID {
+				return nil, reject("no_contract_slot")
+			}
+			return nil, reject("partner_has_no_contract_slot")
+		}
+	}
+	prepay := t.Prepayment()
+	if buyer.Capital < prepay {
+		if buyer.ID == c.ID {
+			return nil, reject("not_enough_capital")
+		}
+		return nil, reject("partner_cannot_prepay")
+	}
+	buyer.Capital -= prepay
+	seller.Capital += prepay
+	day := w.Tick / w.TicksPerDay
+	contract := Contract{ID: w.NewID(), Terms: t, SignedTick: w.Tick, Status: ContractActive,
+		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay}
+	w.Contracts = append(w.Contracts, contract)
+	removeOffer(w, o.ID)
+	return map[string]any{"offer_id": o.ID, "contract_id": contract.ID, "prepayment": prepay,
+		notifyKey: o.From, notifyKindKey: "offer_accepted"}, nil
+}
+
+func rejectOffer(w *World, c *Company, p Params) (map[string]any, error) {
+	o, err := offerTo(w, c, p)
+	if err != nil {
+		return nil, err
+	}
+	removeOffer(w, o.ID)
+	return map[string]any{"offer_id": o.ID, notifyKey: o.From, notifyKindKey: "offer_rejected"}, nil
+}
+
+func withdrawOffer(w *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "offer_id", 1, 1<<40)
+	if err != nil {
+		return nil, err
+	}
+	o := w.Offer(id)
+	if o == nil || o.From != c.ID {
+		return nil, reject("invalid_offer_id")
+	}
+	to := o.To
+	removeOffer(w, id)
+	return map[string]any{"offer_id": id, notifyKey: to, notifyKindKey: "offer_withdrawn"}, nil
+}
+
+func cancelContract(w *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "contract_id", 1, 1<<40)
+	if err != nil {
+		return nil, err
+	}
+	k := w.Contract(id)
+	if k == nil || k.Status != ContractActive || !k.Terms.Party(c.ID) {
+		return nil, reject("invalid_contract_id")
+	}
+	other := w.Company(k.Terms.Other(c.ID))
+	fee := k.Terms.ExitFee
+	c.Capital -= fee
+	other.Capital += fee
+	refund := refundPrepayment(w, k)
+	c.Reputation = clampReputation(c.Reputation - ReputationCancel)
+	k.Status, k.EndTick = ContractCancelled, w.Tick
+	return map[string]any{"contract_id": id, "exit_fee": fee, "refund": refund,
+		notifyKey: other.ID, notifyKindKey: "contract_cancelled"}, nil
+}
+
+// refundPrepayment hands the unused prepayment back to the buyer.
+func refundPrepayment(w *World, k *Contract) int64 {
+	refund := k.Prepaid
+	w.Company(k.Terms.Seller).Capital -= refund
+	w.Company(k.Terms.Buyer).Capital += refund
+	k.Prepaid = 0
+	return refund
+}
+
+func clampReputation(r int64) int64 { return min(max(r, 0), MaxReputation) }
+
+func expireOffers(w *World, events *[]Event) {
+	for _, o := range slices.Clone(w.Offers) {
+		if o.ExpiresAt <= w.Tick {
+			removeOffer(w, o.ID)
+			for _, party := range []int64{o.From, o.To} {
+				emit(events, w, "offer_expired", party, map[string]any{"offer_id": o.ID})
+			}
+		}
+	}
+}
+
+// deliverContracts carries out every due delivery; it runs at midnight before
+// salaries, so a delivery's money counts for the payroll.
+func deliverContracts(w *World, events *[]Event) {
+	for i := range w.Contracts {
+		k := &w.Contracts[i]
+		if k.Status != ContractActive || w.Tick < k.FirstTick {
+			continue
+		}
+		t := k.Terms
+		seller, buyer := w.Company(t.Seller), w.Company(t.Buyer)
+		// Only the seller's stock counts against the seller: units that do not
+		// fit into the buyer's storage are not delivered, but cost no penalty.
+		available := min(t.UnitsPerDay, seller.Amount(t.Item))
+		units := min(available, buyer.FreeStorage())
+		if units > 0 {
+			seller.Add(t.Item, -units)
+			buyer.Add(t.Item, units)
+		}
+		value := units * t.Price
+		credit := min(k.Prepaid, value*t.PrepayBPS/10_000)
+		k.Prepaid -= credit
+		buyer.Capital -= value - credit
+		seller.Capital += value - credit
+		missing := t.UnitsPerDay - available
+		penalty := missing * t.PenaltyPerUnit
+		seller.Capital -= penalty
+		buyer.Capital += penalty
+		k.Deliveries++
+		k.Delivered += units
+		k.Penalties += penalty
+		if missing > 0 {
+			k.Shortfalls++
+		} else {
+			k.Shortfalls = 0
+		}
+		count(&seller.Stats.Sold, t.Item, units)
+		count(&seller.Stats.SoldValue, t.Item, value)
+		payload := map[string]any{"contract_id": k.ID, "item": t.Item, "units": units, "due": t.UnitsPerDay,
+			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days}
+		emit(events, w, "contract_delivery", seller.ID, payload)
+		emit(events, w, "contract_delivery", buyer.ID, payload)
+		switch {
+		case k.Shortfalls >= t.BreachAfter:
+			seller.Capital -= t.ExitFee
+			buyer.Capital += t.ExitFee
+			refund := refundPrepayment(w, k)
+			seller.Reputation = clampReputation(seller.Reputation - ReputationBreach)
+			seller.Stats.ContractsBroken++
+			k.Status, k.EndTick = ContractBroken, w.Tick
+			payload := map[string]any{"contract_id": k.ID, "exit_fee": t.ExitFee, "refund": refund}
+			emit(events, w, "contract_broken", seller.ID, payload)
+			emit(events, w, "contract_broken", buyer.ID, payload)
+		case k.Deliveries >= t.Days:
+			refund := refundPrepayment(w, k)
+			for _, party := range []*Company{seller, buyer} {
+				party.Reputation = clampReputation(party.Reputation + ReputationFulfilled)
+				party.Stats.ContractsFulfilled++
+			}
+			k.Status, k.EndTick = ContractFulfilled, w.Tick
+			payload := map[string]any{"contract_id": k.ID, "refund": refund, "delivered": k.Delivered}
+			emit(events, w, "contract_fulfilled", seller.ID, payload)
+			emit(events, w, "contract_fulfilled", buyer.ID, payload)
+		}
+	}
+}

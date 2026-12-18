@@ -95,7 +95,7 @@ export type GameEvent = {
   tick: number;
   kind: string;
   company_id: number | null;
-  payload: Record<string, string | number | boolean | null>;
+  payload: Record<string, string | number | boolean | null | Record<string, unknown>>;
   public: boolean;
 };
 
@@ -106,6 +106,46 @@ export type CompanyRef = {
   bot?: boolean;
   npc?: boolean;
   llm?: boolean;
+};
+
+export type Terms = {
+  seller: number;
+  buyer: number;
+  item: string;
+  units_per_day: number;
+  days: number;
+  start_in_days: number;
+  price: number;
+  prepay_bps: number;
+  penalty_per_unit: number;
+  breach_after: number;
+  exit_fee: number;
+};
+
+export type Offer = {
+  id: number;
+  thread: number;
+  round: number;
+  from: number;
+  to: number;
+  terms: Terms;
+  message?: string;
+  made_tick: number;
+  expires_at: number;
+};
+
+export type Contract = {
+  id: number;
+  terms: Terms;
+  signed_tick: number;
+  first_tick: number;
+  status: "active" | "fulfilled" | "broken" | "cancelled";
+  deliveries: number;
+  shortfalls: number;
+  prepaid: number;
+  delivered: number;
+  penalties: number;
+  end_tick?: number;
 };
 
 export type RoundView = {
@@ -144,6 +184,13 @@ export type RoundView = {
     tested_capacity: number;
     chips: Record<string, number>;
   };
+  costs: {
+    salaries: number;
+    power: number;
+    maintenance: number;
+    storage: number;
+    total: number;
+  };
   since: {
     from_tick: number;
     capital: number;
@@ -164,5 +211,18 @@ export type RoundView = {
     chips_per_wafer: Record<string, number>;
     grades: string[];
     items: string[];
+    contracts: {
+      slots: number;
+      max_open_offers: number;
+      max_offer_rounds: number;
+      max_units_per_day: number;
+      max_days: number;
+      max_start_in_days: number;
+      max_prepay_bps: number;
+      max_penalty_multiple: number;
+      max_message: number;
+    };
   };
+  offers: Offer[];
+  contracts: Contract[];
 };
