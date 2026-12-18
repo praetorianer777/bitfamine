@@ -526,10 +526,13 @@ func rules(archetype string, speed int64) string {
 
 // Request builds the LLM request for this turn.
 func (t *Turn) Request() llm.Request {
-	system := fmt.Sprintf("You run %s, a company in Bit Famine, a game about a memory chip shortage. "+
-		"Other companies, run by people and bots, compete with you. Win by scoring the most points at the end. %s "+
-		"Each turn, choose up to %d actions from the allowed ones, or none if waiting is best, and explain your plan in one or two sentences.\n\n%s",
-		t.Company.Name, styleHint(t.Company.Persona), MaxActions, rules(t.Company.Archetype, t.World.SpeedFactor()))
+	// The rules come first and the company last, so that llama.cpp can reuse
+	// the cached prompt of other companies with the same archetype.
+	system := fmt.Sprintf("You run a company in Bit Famine, a game about a memory chip shortage. "+
+		"Other companies, run by people and bots, compete with you. Win by scoring the most points at the end. "+
+		"Each turn, choose up to %d actions from the allowed ones, or none if waiting is best, and explain your plan in one or two sentences.\n\n%s\n"+
+		"Your company is %s. %s",
+		MaxActions, rules(t.Company.Archetype, t.World.SpeedFactor()), t.Company.Name, styleHint(t.Company.Persona))
 	return llm.Request{
 		Messages: []llm.Message{
 			{Role: "system", Content: system},

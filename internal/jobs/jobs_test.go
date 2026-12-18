@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -287,5 +288,46 @@ func TestLogQueries(t *testing.T) {
 	}
 	if missing, err := LoadCall(ctx, h.conn, 9999); missing != nil || err != nil {
 		t.Errorf("missing call: %+v, %v", missing, err)
+	}
+}
+
+func TestDrainRunsCompaniesInParallelButEachAlone(t *testing.T) {
+	conn := dbtest.Open(t)
+	var mu sync.Mutex
+	running := map[int64]int{}
+	var most, done int
+	q := &Queue{DB: conn, LLM: &fakeLLM{}, Workers: 4, Handlers: map[string]Handler{
+		"turn": {Run: func(ctx context.Context, env *Env, job Job) error {
+			mu.Lock()
+			running[job.SubjectID]++
+			if running[job.SubjectID] > 1 {
+				t.Errorf("two jobs of company %d at once", job.SubjectID)
+			}
+			now := 0
+			for _, n := range running {
+				now += n
+			}
+			most = max(most, now)
+			mu.Unlock()
+			time.Sleep(30 * time.Millisecond)
+			mu.Lock()
+			running[job.SubjectID]--
+			done++
+			mu.Unlock()
+			return nil
+		}},
+	}}
+	for company := int64(1); company <= 4; company++ {
+		for range 3 {
+			if _, err := Enqueue(t.Context(), conn, Job{Kind: "turn", SubjectID: company}, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := q.Drain(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if done != 12 || most < 2 {
+		t.Errorf("done %d, at most %d at once", done, most)
 	}
 }

@@ -35,7 +35,8 @@ var jobHandlers = map[string]jobs.Handler{
 }
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
-	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3}
+	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3,
+		Workers: settings.LLM.Slots}
 	// Assigned only when on: a nil *llm.Client in the interface would not be nil.
 	if client, err := newLLM(settings); err == nil {
 		queue.LLM = client

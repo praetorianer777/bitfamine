@@ -48,9 +48,11 @@ type Request struct {
 }
 
 type Response struct {
-	Content          string
-	Model            string
-	PromptTokens     int
+	Content      string
+	Model        string
+	PromptTokens int
+	// CachedTokens are the prompt tokens the server reused from its cache.
+	CachedTokens     int
 	CompletionTokens int
 	Duration         time.Duration
 }
@@ -208,6 +210,7 @@ type completionRequest struct {
 	MaxTokens      int             `json:"max_tokens,omitempty"`
 	ResponseFormat *responseFormat `json:"response_format,omitempty"`
 	TemplateArgs   map[string]bool `json:"chat_template_kwargs"`
+	CachePrompt    bool            `json:"cache_prompt"`
 }
 
 type responseFormat struct {
@@ -227,9 +230,16 @@ type completionResponse struct {
 		FinishReason string  `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
+		PromptTokens        int `json:"prompt_tokens"`
+		CompletionTokens    int `json:"completion_tokens"`
+		PromptTokensDetails struct {
+			CachedTokens int `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
 	} `json:"usage"`
+	// Timings is llama.cpp's own report; cache_n counts reused prompt tokens.
+	Timings struct {
+		CacheN int `json:"cache_n"`
+	} `json:"timings"`
 }
 
 func (c *Client) complete(ctx context.Context, req Request) (Response, error) {
@@ -239,6 +249,7 @@ func (c *Client) complete(ctx context.Context, req Request) (Response, error) {
 		Temperature:  req.Temperature,
 		MaxTokens:    req.MaxTokens,
 		TemplateArgs: map[string]bool{"enable_thinking": req.Thinking},
+		CachePrompt:  true,
 	}
 	if req.Schema != nil {
 		body.ResponseFormat = &responseFormat{Type: "json_schema", JSONSchema: jsonSchema{Name: "reply", Schema: req.Schema}}
@@ -286,6 +297,7 @@ func (c *Client) complete(ctx context.Context, req Request) (Response, error) {
 		Content:          content,
 		Model:            out.Model,
 		PromptTokens:     out.Usage.PromptTokens,
+		CachedTokens:     max(out.Usage.PromptTokensDetails.CachedTokens, out.Timings.CacheN),
 		CompletionTokens: out.Usage.CompletionTokens,
 		Duration:         time.Since(started),
 	}, nil
