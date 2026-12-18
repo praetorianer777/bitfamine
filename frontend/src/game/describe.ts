@@ -64,6 +64,20 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "cancel_order":
         return t("game.actions.cancel_order", { order_id: num(p.order_id) });
+      case "offer_contract":
+        return t("game.actions.offer_contract", {
+          side: side(p.side),
+          units: num(Number(p.units_per_day)),
+          item: item(p.item),
+          days: num(Number(p.days)),
+          price: money(Number(p.price)),
+        });
+      case "accept_offer":
+      case "reject_offer":
+      case "withdraw_offer":
+        return t(`game.actions.${kind}`, { offer_id: num(p.offer_id) });
+      case "cancel_contract":
+        return t("game.actions.cancel_contract", { contract_id: num(p.contract_id) });
     }
     return kind;
   }
@@ -129,6 +143,42 @@ export function useDescribe(buildings: Building[] = []) {
         };
         return p.side === "buy" ? t("game.events.bought", vars) : t("game.events.sold", vars);
       }
+      case "offer_contract_done":
+      case "offer_received":
+      case "offer_accepted":
+      case "offer_rejected":
+      case "offer_withdrawn":
+      case "offer_expired":
+      case "accept_offer_done":
+      case "reject_offer_done":
+      case "withdraw_offer_done":
+        return t(`game.events.${e.kind}`, {
+          offer_id: num(p.offer_id),
+          contract_id: num(p.contract_id),
+          from: typeof p.from === "number" ? (names.get(p.from) ?? `#${p.from}`) : "",
+          prepayment: money(p.prepayment),
+        });
+      case "contract_delivery":
+        return t("game.events.contract_delivery", {
+          contract_id: num(p.contract_id),
+          units: num(p.units),
+          due: num(p.due),
+          item: item(p.item),
+          paid: money(p.paid),
+          penalty: money(p.penalty),
+          delivery: num(p.delivery),
+          of: num(p.of),
+        });
+      case "contract_broken":
+      case "contract_fulfilled":
+      case "contract_cancelled":
+      case "cancel_contract_done":
+        return t(`game.events.${e.kind}`, {
+          contract_id: num(p.contract_id),
+          exit_fee: money(p.exit_fee),
+          refund: money(p.refund),
+          delivered: num(p.delivered),
+        });
       case "trade":
         return t("game.events.trade", {
           amount: num(p.amount),

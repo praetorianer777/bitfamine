@@ -67,6 +67,9 @@ type Stats struct {
 	Trades   int64 `json:"trades"`
 	Salaries int64 `json:"salaries"`
 	Invested int64 `json:"invested"`
+
+	ContractsFulfilled int64 `json:"contracts_fulfilled,omitempty"`
+	ContractsBroken    int64 `json:"contracts_broken,omitempty"`
 }
 
 func count(m *map[string]int64, item string, amount int64) {
@@ -179,12 +182,14 @@ type Action struct {
 }
 
 type World struct {
-	RoundSeed   string    `json:"round_seed"`
-	TicksPerDay int64     `json:"ticks_per_day"`
-	Tick        int64     `json:"tick"`
-	NextID      int64     `json:"next_id"`
-	Companies   []Company `json:"companies"`
-	Market      Market    `json:"market"`
+	RoundSeed   string     `json:"round_seed"`
+	TicksPerDay int64      `json:"ticks_per_day"`
+	Tick        int64      `json:"tick"`
+	NextID      int64      `json:"next_id"`
+	Companies   []Company  `json:"companies"`
+	Market      Market     `json:"market"`
+	Offers      []Offer    `json:"offers,omitempty"`
+	Contracts   []Contract `json:"contracts,omitempty"`
 }
 
 func (w *World) NewID() int64 {
@@ -225,6 +230,8 @@ func (w *World) Clone() *World {
 			c.NPC = &economy
 		}
 	}
+	clone.Offers = slices.Clone(w.Offers)
+	clone.Contracts = slices.Clone(w.Contracts)
 	clone.Market = Market{
 		Prices:       cloneMap(w.Market.Prices),
 		WorldBuckets: cloneMap(w.Market.WorldBuckets),

@@ -28,6 +28,24 @@ type roundView struct {
 	Rules      rules              `json:"rules"`
 	Production production         `json:"production"`
 	Since      *sinceView         `json:"since"`
+	// Offers are the open contract offers from and to the company.
+	Offers    []engine.Offer    `json:"offers"`
+	Contracts []engine.Contract `json:"contracts"`
+}
+
+type contractRules struct {
+	Slots               int64 `json:"slots"`
+	MaxOpenOffers       int   `json:"max_open_offers"`
+	MaxOfferRounds      int64 `json:"max_offer_rounds"`
+	MaxUnitsPerDay      int64 `json:"max_units_per_day"`
+	MaxDays             int64 `json:"max_days"`
+	MaxStartInDays      int64 `json:"max_start_in_days"`
+	MaxPrepayBPS        int64 `json:"max_prepay_bps"`
+	MaxPenaltyMultiple  int64 `json:"max_penalty_multiple"`
+	ReputationFulfilled int64 `json:"reputation_fulfilled"`
+	ReputationBreach    int64 `json:"reputation_breach"`
+	ReputationCancel    int64 `json:"reputation_cancel"`
+	MaxStatement        int   `json:"max_message"`
 }
 
 // production is the company's output per game day: what running buildings make
@@ -131,6 +149,7 @@ type rules struct {
 	ChipsPerWafer     map[string]int64 `json:"chips_per_wafer"`
 	Grades            []string         `json:"grades"`
 	Items             []string         `json:"items"`
+	Contracts         contractRules    `json:"contracts"`
 }
 
 func buildView(w *engine.World, companyID int64) roundView {
@@ -140,6 +159,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory},
 		Orders:     []engine.Order{},
+		Offers:     []engine.Offer{},
+		Contracts:  []engine.Contract{},
 		Production: production{Chips: map[string]int64{}},
 	}
 	if view.Company.Inventory == nil {
@@ -222,6 +243,16 @@ func buildView(w *engine.World, companyID int64) roundView {
 			view.Orders = append(view.Orders, o)
 		}
 	}
+	for _, o := range w.Offers {
+		if o.From == companyID || o.To == companyID {
+			view.Offers = append(view.Offers, o)
+		}
+	}
+	for _, k := range w.Contracts {
+		if k.Terms.Party(companyID) {
+			view.Contracts = append(view.Contracts, k)
+		}
+	}
 	for _, other := range w.Companies {
 		view.Companies = append(view.Companies,
 			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype,
@@ -248,6 +279,14 @@ func buildView(w *engine.World, companyID int64) roundView {
 		ChipsPerWafer:     chips,
 		Grades:            engine.Grades,
 		Items:             engine.Items,
+		Contracts: contractRules{
+			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
+			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,
+			MaxStartInDays: engine.MaxContractStartInDays, MaxPrepayBPS: engine.MaxPrepayBPS,
+			MaxPenaltyMultiple: engine.MaxPenaltyPriceMultiple, ReputationFulfilled: engine.ReputationFulfilled,
+			ReputationBreach: engine.ReputationBreach, ReputationCancel: engine.ReputationCancel,
+			MaxStatement: engine.MaxStatement,
+		},
 	}
 	return view
 }

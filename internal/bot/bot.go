@@ -7,6 +7,7 @@
 package bot
 
 import (
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 )
 
@@ -55,6 +56,23 @@ func Decide(w *engine.World) []engine.Action {
 		t := newTurn(w, c)
 		strategy.play(t)
 		actions = append(actions, t.actions...)
+		actions = append(actions, AnswerOffers(w, c)...)
+	}
+	return actions
+}
+
+// BotRounds is the last round of a thread in which a bot still counters.
+const BotRounds = 3
+
+// AnswerOffers answers every offer to c by the rule of package deal.
+func AnswerOffers(w *engine.World, c *engine.Company) []engine.Action {
+	var actions []engine.Action
+	for _, o := range w.Offers {
+		if o.To != c.ID {
+			continue
+		}
+		env := deal.ForCompany(w, c, w.Company(o.From))
+		actions = append(actions, deal.Actions(o, c.ID, deal.Answer(o, c.ID, env, BotRounds))...)
 	}
 	return actions
 }

@@ -1,0 +1,79 @@
+package deal
+
+import "github.com/praetorianer777/bitfamine/internal/engine"
+
+const (
+	// EnvelopeDays is the longest contract companies without a person agree to.
+	EnvelopeDays = 14
+	// ReputationSwingBPS is how far a partner's reputation moves the price
+	// limits: at 0 or 100 by this much against or in favor of the partner.
+	ReputationSwingBPS = 1_000
+)
+
+func bps(v, b int64) int64 { return v * b / 10_000 }
+
+// reputationBPS is 10,000 plus up to ReputationSwingBPS for a partner with a
+// good reputation and minus up to that for a bad one.
+func reputationBPS(partner *engine.Company) int64 {
+	if partner == nil {
+		return 10_000
+	}
+	return 10_000 + (partner.Reputation-engine.StartReputation)*ReputationSwingBPS/engine.StartReputation
+}
+
+func sellLimits(w *engine.World, item string, floorBPS, units int64) Limits {
+	floor := max(engine.MinPrice, bps(engine.WorldBid(w, item), floorBPS))
+	return Limits{Item: item, Side: "sell", Price: floor, Ideal: max(floor, bps(engine.WorldAsk(w, item), 11_000)),
+		MaxUnitsPerDay: max(1, units), MaxDays: EnvelopeDays, MaxPenaltyPerUnit: floor, MaxPrepayBPS: engine.MaxPrepayBPS,
+		MaxExitBPS: 2_000}
+}
+
+func buyLimits(w *engine.World, item string, ceilingBPS, units int64) Limits {
+	ceiling := max(engine.MinPrice, bps(engine.WorldAsk(w, item), ceilingBPS))
+	return Limits{Item: item, Side: "buy", Price: ceiling, Ideal: min(ceiling, engine.WorldBid(w, item)),
+		MaxUnitsPerDay: max(1, units), MaxDays: EnvelopeDays, MinPenaltyPerUnit: ceiling / 4, MaxPrepayBPS: 2_000,
+		MaxExitBPS: 2_000}
+}
+
+// ForCompany is the envelope of a company that plays by its own books, a bot
+// or an LLM player: it sells what it holds a little above the world's bid and
+// buys a little below the world's ask, with at most a third of its capital
+// tied up in one contract.
+func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Envelope {
+	rep := reputationBPS(partner)
+	var env Envelope
+	for _, item := range engine.Items {
+		if stock := c.Amount(item); stock > 0 {
+			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), stock/4))
+		}
+		ceiling := bps(engine.WorldAsk(w, item), bps(9_500, rep))
+		if ceiling > 0 && c.Capital > 0 {
+			env = append(env, buyLimits(w, item, bps(9_500, rep), c.Capital/3/(ceiling*EnvelopeDays)))
+		}
+	}
+	return env
+}
+
+// NPC describes what an NPC corporation trades, from its persona.
+type NPC struct {
+	Buys, Sells []string
+	// MaxPayBPS caps buy prices as a share of the world ask, MinSellBPS
+	// floors sell prices as a share of the world bid.
+	MaxPayBPS, MinSellBPS int64
+	// Daily is its use (negative) or output (positive) per day and item.
+	Daily map[string]int64
+}
+
+// ForNPC is an NPC corporation's envelope: it buys up to its daily use and
+// sells up to its daily output, within its persona's price limits.
+func ForNPC(w *engine.World, n NPC, partner *engine.Company) Envelope {
+	rep := reputationBPS(partner)
+	var env Envelope
+	for _, item := range n.Buys {
+		env = append(env, buyLimits(w, item, bps(n.MaxPayBPS, rep), -n.Daily[item]))
+	}
+	for _, item := range n.Sells {
+		env = append(env, sellLimits(w, item, bps(n.MinSellBPS, 20_000-rep), n.Daily[item]))
+	}
+	return env
+}

@@ -134,6 +134,23 @@ const (
 	CycleMaxDays              = 20
 )
 
+const (
+	ContractSlots           = 2
+	NPCContractSlots        = 50
+	MaxOpenOffers           = 10
+	MaxOfferRounds          = 6
+	MaxContractUnitsPerDay  = 100_000
+	MaxContractDays         = 35
+	MaxContractStartInDays  = 7
+	MaxPrepayBPS            = 5_000
+	MaxPenaltyPriceMultiple = 10
+
+	MaxReputation       = 100
+	ReputationFulfilled = 1
+	ReputationBreach    = 3
+	ReputationCancel    = 2
+)
+
 // DemandTrendBPSPerDay is how fast each segment's demand grows.
 var DemandTrendBPSPerDay = map[string]int64{
 	Wafer:             50,
