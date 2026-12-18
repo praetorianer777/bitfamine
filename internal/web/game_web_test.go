@@ -384,3 +384,28 @@ func TestAdminAddsNPCsAndPlayersHearThem(t *testing.T) {
 		t.Fatalf("a player queued a statement: %d %v", status, body)
 	}
 }
+
+func TestAdminAddsLLMPlayers(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	path := fmt.Sprintf("/api/admin/rounds/%d/llm-players", round)
+	if status, body := c.do("POST", path, map[string]any{"archetype": "fab_startup", "style": "hbm"}); status != 201 {
+		t.Fatalf("add: %d %v", status, body)
+	}
+	if status, _ := c.do("POST", path, map[string]any{"archetype": "fab_startup", "style": "reckless"}); status != 400 {
+		t.Fatalf("unknown style accepted: %d", status)
+	}
+	if status, body := c.do("POST", path, map[string]any{"archetype": "data_center", "style": "hbm"}); status != 400 || body["error"] != "invalid_archetype" {
+		t.Fatalf("archetype without fallback: %d %v", status, body)
+	}
+	_, list := c.do("GET", "/api/admin/rounds", nil)
+	if list["rounds"].([]any)[0].(map[string]any)["players"] != 1.0 || list["llm_on"] != false || len(list["llm_styles"].([]any)) != 3 {
+		t.Fatalf("list %v", list)
+	}
+	c.join(round, "Root Silicon", "fab_startup")
+	companies := c.view(round)["companies"].([]any)
+	if first := companies[0].(map[string]any); first["llm"] != true || first["bot"] != false || first["name"] != "Qwen 1" {
+		t.Fatalf("companies %v", companies)
+	}
+}

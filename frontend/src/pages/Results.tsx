@@ -11,6 +11,7 @@ type Standing = {
   name: string;
   archetype: string;
   bot: boolean;
+  llm: boolean;
   score: number;
   value: number;
   capital: number;
@@ -104,7 +105,8 @@ export function Results() {
               </span>
               <div className="min-w-0 space-y-1">
                 <p className="font-semibold">
-                  {s.name} {s.bot && <Badge>{t("dashboard.bot")}</Badge>}{" "}
+                  {s.name} {s.bot && <Badge>{t("dashboard.bot")}</Badge>}
+                  {s.llm && <Badge tone="accent">{t("dashboard.llm")}</Badge>}{" "}
                   {s.company_id === round.company_id && (
                     <Badge tone="accent">{t("results.you")}</Badge>
                   )}

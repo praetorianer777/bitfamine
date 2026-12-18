@@ -209,7 +209,7 @@ func JoinRound(ctx context.Context, conn *sql.DB, roundID, accountID int64, comp
 			return refuse("already_joined")
 		}
 		var err error
-		companyID, err = foundCompany(ctx, tx, roundID, companyName, archetype, "", now)
+		companyID, err = foundCompany(ctx, tx, roundID, companyName, archetype, "", "", now)
 		if err != nil {
 			return err
 		}
@@ -238,13 +238,13 @@ func AddBot(ctx context.Context, conn *sql.DB, roundID int64, companyName, strat
 			name = fmt.Sprintf("%s bot %d", strategy, n+1)
 		}
 		var err error
-		companyID, err = foundCompany(ctx, tx, roundID, name, s.Archetype, strategy, now)
+		companyID, err = foundCompany(ctx, tx, roundID, name, s.Archetype, strategy, "", now)
 		return err
 	})
 	return companyID, err
 }
 
-func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetype, strategy string, now time.Time) (int64, error) {
+func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetype, strategy, persona string, now time.Time) (int64, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n < 3 || n > 40 {
 		return 0, refuse("invalid_company_name")
@@ -277,7 +277,39 @@ func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetyp
 		return 0, err
 	}
 	company.Strategy = strategy
+	company.Persona = persona
 	return company.ID, saveState(ctx, tx, roundID, w, now, true)
+}
+
+// LLMStrategy marks companies that the LLM plays like a person; package
+// rival decides for them.
+const LLMStrategy = bot.LLMStrategy
+
+// PlayerTurnJob is the job kind of an LLM-played company's turn.
+const PlayerTurnJob = "player_turn"
+
+// AddLLMPlayer founds a company in an open round that the LLM plays with the
+// given style, and returns its id. It competes and is ranked like a person.
+// An empty name becomes "Qwen <n>".
+func AddLLMPlayer(ctx context.Context, conn *sql.DB, roundID int64, companyName, archetype, style string, now time.Time) (int64, error) {
+	if _, ok := bot.ForArchetype(archetype); !ok {
+		return 0, refuse("invalid_archetype")
+	}
+	var companyID int64
+	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		name := companyName
+		if strings.TrimSpace(name) == "" {
+			n, err := CountCompanies(ctx, tx, roundID)
+			if err != nil {
+				return err
+			}
+			name = fmt.Sprintf("Qwen %d", n+1)
+		}
+		var err error
+		companyID, err = foundCompany(ctx, tx, roundID, name, archetype, LLMStrategy, style, now)
+		return err
+	})
+	return companyID, err
 }
 
 // NPC describes an NPC corporation to add to a round.
@@ -321,7 +353,8 @@ func AddNPC(ctx context.Context, conn *sql.DB, roundID int64, npc NPC, now time.
 	return companyID, err
 }
 
-// NPCTurnsPerDay is how often each NPC corporation decides per game day.
+// NPCTurnsPerDay is how often each NPC corporation and each LLM-played
+// company decides per game day.
 const NPCTurnsPerDay = 6
 
 // NPCTurnDue reports whether the NPC decides after the given tick. Turns are
@@ -335,10 +368,17 @@ func NPCTurnDue(ticksPerDay, tick, companyID int64) bool {
 // handles it.
 const NPCTurnJob = "npc_turn"
 
-func enqueueNPCTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
+func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
 	every := max(1, w.TicksPerDay/NPCTurnsPerDay)
 	for _, c := range w.Companies {
-		if !c.IsNPC || !NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
+		kind := ""
+		switch {
+		case c.IsNPC:
+			kind = NPCTurnJob
+		case c.Strategy == LLMStrategy:
+			kind = PlayerTurnJob
+		}
+		if kind == "" || !NPCTurnDue(w.TicksPerDay, w.Tick, c.ID) {
 			continue
 		}
 		payload, err := json.Marshal(map[string]int64{"tick": w.Tick})
@@ -347,7 +387,7 @@ func enqueueNPCTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.W
 		}
 		// Past half a turn the world has moved on; the default policy decides.
 		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{
-			RoundID: roundID, Kind: NPCTurnJob, SubjectID: c.ID, Priority: jobs.High,
+			RoundID: roundID, Kind: kind, SubjectID: c.ID, Priority: jobs.High,
 			Payload: payload, DeadlineTick: w.Tick + max(1, every/2),
 		}, now); err != nil {
 			return err
@@ -672,7 +712,7 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		status := "running"
 		if next.Tick >= r.TotalTicks {
 			status = "finished"
-		} else if err := enqueueNPCTurns(ctx, tx, roundID, next, now); err != nil {
+		} else if err := enqueueLLMTurns(ctx, tx, roundID, next, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE round SET current_tick = ?, status = ? WHERE id = ?",

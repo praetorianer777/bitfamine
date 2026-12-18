@@ -133,6 +133,7 @@ export const en = {
     logTime: "D{day} {time}",
     rivalsTitle: "Rivals",
     npc: "AI corp",
+    llm: "Qwen",
     newsTitle: "Industry wire",
     newsEmpty: "The corporations have not spoken yet.",
     newsWire: "Wire report",
@@ -219,6 +220,17 @@ export const en = {
     tick: "tick {tick} of {total}",
     addBot: "Add bot",
     addNPC: "Add AI corporation",
+    addLLM: "Add Qwen player",
+    llmArchetype: "Company type",
+    llmStyle: "Play style",
+    llmOff: "No LLM connected: the bot strategy plays.",
+    llmHint:
+      "Qwen plays a company under the same rules as people and is ranked with them. Six times a game day it picks up to four actions.",
+    llmStyles: {
+      builder: "Builder: reinvests almost everything",
+      hbm: "HBM hunter: goes for HBM",
+      careful: "Careful: keeps reserves",
+    },
     npcPersona: "AI corporation",
     npcHint:
       "AI corporations buy and sell on the exchange and speak in public. With an LLM connected it decides for them, otherwise fixed rules do. They take no player's place.",

@@ -37,6 +37,13 @@ database:
 bitfamine simulate -days 35 -bots integrated,foundry,assembler,trader -npcs all
 ```
 
+The LLM can also play companies like a person: `bitfamine round add-llm 1 -style hbm`
+(styles `builder`, `hbm`, `careful`) or *Add Qwen player* in the admin page. Six times a
+game day it gets the rules, the scoring and its company's situation and picks up to four
+actions; the engine checks them like a player's, and its rejections show up in the next
+turn. These companies are ranked with everyone. Without an LLM the bot strategy for their
+company type plays instead.
+
 AI corporations are big players of the world outside the game: Omnivore Compute (a
 hyperscaler that buys HBM and server DRAM), SynthMind Labs (a startup that overpays until
 its money runs out), Lithic Fabrication Co. (sells wafers) and Bitlocker & Sons (dumps

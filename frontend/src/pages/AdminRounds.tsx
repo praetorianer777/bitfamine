@@ -8,7 +8,87 @@ import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
 
 type Persona = { key: string; name: string };
-type RoundList = { rounds: RoundSummary[]; now: number; strategies: string[]; personas: Persona[] };
+type RoundList = {
+  rounds: RoundSummary[];
+  now: number;
+  strategies: string[];
+  personas: Persona[];
+  llm_styles: string[];
+  llm_on: boolean;
+};
+
+const llmArchetypes = ["fab_startup", "module_assembler", "broker"];
+
+function AddLLMPlayer({
+  round,
+  styles,
+  llmOn,
+  reload,
+}: {
+  round: RoundSummary;
+  styles: string[];
+  llmOn: boolean;
+  reload: () => Promise<void>;
+}) {
+  const { t, label, error: describeError } = useI18n();
+  const [archetype, setArchetype] = useState(llmArchetypes[0] ?? "");
+  const [style, setStyle] = useState(styles[0] ?? "");
+  const [name, setName] = useState("");
+  const { busy, error, run } = useAction();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const body = { name, archetype, style };
+    if (await run(() => api.post(`/api/admin/rounds/${round.id}/llm-players`, body))) {
+      setName("");
+      await reload();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+      title={t("adminRounds.llmHint")}
+    >
+      <Select
+        value={archetype}
+        onChange={(e) => setArchetype(e.target.value)}
+        aria-label={t("adminRounds.llmArchetype")}
+      >
+        {llmArchetypes.map((a) => (
+          <option key={a} value={a}>
+            {label(`game.archetypes.${a}`)}
+          </option>
+        ))}
+      </Select>
+      <Select
+        value={style}
+        onChange={(e) => setStyle(e.target.value)}
+        aria-label={t("adminRounds.llmStyle")}
+      >
+        {styles.map((s) => (
+          <option key={s} value={s}>
+            {label(`adminRounds.llmStyles.${s}`)}
+          </option>
+        ))}
+      </Select>
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={40}
+        placeholder={t("adminRounds.botName")}
+        aria-label={t("adminRounds.botName")}
+        className="w-56"
+      />
+      <Button type="submit" variant="secondary" busy={busy}>
+        {t("adminRounds.addLLM")}
+      </Button>
+      {!llmOn && <span className="text-xs text-warn">{t("adminRounds.llmOff")}</span>}
+      {error && <Alert>{describeError(error)}</Alert>}
+    </form>
+  );
+}
 
 function AddNPC({
   round,
@@ -117,11 +197,15 @@ function RoundRow({
   round,
   strategies,
   personas,
+  styles,
+  llmOn,
   reload,
 }: {
   round: RoundSummary;
   strategies: string[];
   personas: Persona[];
+  styles: string[];
+  llmOn: boolean;
   reload: () => Promise<void>;
 }) {
   const { t, label, error: describeError } = useI18n();
@@ -208,6 +292,9 @@ function RoundRow({
       {round.status === "open" && round.players < round.max_players && (
         <AddBot round={round} strategies={strategies} reload={reload} />
       )}
+      {round.status === "open" && round.players < round.max_players && styles.length > 0 && (
+        <AddLLMPlayer round={round} styles={styles} llmOn={llmOn} reload={reload} />
+      )}
       {round.status === "open" && personas.length > 0 && (
         <AddNPC round={round} personas={personas} reload={reload} />
       )}
@@ -288,6 +375,8 @@ export function AdminRounds() {
               round={round}
               strategies={list.data?.strategies ?? []}
               personas={list.data?.personas ?? []}
+              styles={list.data?.llm_styles ?? []}
+              llmOn={list.data?.llm_on ?? false}
               reload={list.reload}
             />
           ))}

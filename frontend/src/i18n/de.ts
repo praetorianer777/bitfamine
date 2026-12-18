@@ -138,6 +138,7 @@ export const de: Messages = {
     logTime: "T{day} {time}",
     rivalsTitle: "Konkurrenz",
     npc: "KI-Konzern",
+    llm: "Qwen",
     newsTitle: "Branchenticker",
     newsEmpty: "Noch keine Wortmeldungen der Konzerne.",
     newsWire: "Agenturmeldung",
@@ -224,6 +225,17 @@ export const de: Messages = {
     tick: "Tick {tick} von {total}",
     addBot: "Bot hinzufügen",
     addNPC: "KI-Konzern hinzufügen",
+    addLLM: "Qwen-Spieler hinzufügen",
+    llmArchetype: "Firmentyp",
+    llmStyle: "Spielstil",
+    llmOff: "Kein LLM angebunden: Es spielt die Bot-Strategie.",
+    llmHint:
+      "Qwen spielt eine Firma nach denselben Regeln wie Menschen und zählt in der Rangliste. Sechsmal pro Spieltag wählt es bis zu vier Aktionen.",
+    llmStyles: {
+      builder: "Wachstum: investiert fast alles",
+      hbm: "HBM-Jäger: setzt auf HBM",
+      careful: "Vorsichtig: hält Reserven",
+    },
     npcPersona: "KI-Konzern",
     npcHint:
       "KI-Konzerne kaufen und verkaufen an der Börse und melden sich öffentlich zu Wort. Ist ein LLM angebunden, entscheidet es für sie, sonst feste Regeln. Sie belegen keinen Spielerplatz.",

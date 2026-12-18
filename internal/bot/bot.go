@@ -92,3 +92,29 @@ func Value(w *engine.World, c *engine.Company) int64 {
 	}
 	return value
 }
+
+// LLMStrategy marks companies the LLM plays like a person (package rival).
+// It is no bot strategy: Decide skips such companies.
+const LLMStrategy = "llm"
+
+// Play returns what the named strategy would do for one company now. It lets
+// other players, such as LLM-played companies, fall back on a bot.
+func Play(w *engine.World, c *engine.Company, name string) []engine.Action {
+	s, ok := Lookup(name)
+	if !ok {
+		return nil
+	}
+	t := newTurn(w, c)
+	s.play(t)
+	return t.actions
+}
+
+// ForArchetype returns the first strategy written for the archetype.
+func ForArchetype(archetype string) (Strategy, bool) {
+	for _, s := range strategies {
+		if s.Archetype == archetype {
+			return s, true
+		}
+	}
+	return Strategy{}, false
+}
