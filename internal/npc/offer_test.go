@@ -43,7 +43,7 @@ func TestNPCOffersContractsWithinItsLimits(t *testing.T) {
 	l := p.Limits
 	reply := fmt.Sprintf(`{"action":"offer","offer":%q,"message":"Fresh wafers, every midnight.",
 		"units_per_day":%d,"days":3,"start_in_days":0,"price":%.2f,"prepay_percent":%d,
-		"penalty_per_unit":1,"breach_after":2,"exit_fee":10}`, p.Key(), l.MaxUnitsPerDay, float64(l.Price)/100+1, l.MinPrepayBPS/100)
+		"penalty_per_unit":1,"breach_after":2,"exit_fee":10}`, p.Key(), 5, float64(l.Price)/100+1, l.MinPrepayBPS/100)
 	got, err := turn.Parse(reply)
 	if err != nil {
 		t.Fatal(err)
@@ -77,5 +77,28 @@ func TestNPCOffersOncePerPartnerAndItem(t *testing.T) {
 	}
 	if len(w.Offers)+len(w.Contracts) == 0 {
 		t.Error("no NPC made an offer in two days")
+	}
+}
+
+func TestNPCOffersFitWhatThePlayerCanAfford(t *testing.T) {
+	w := world(t)
+	turn := plan(t, w, "bitlocker", false)
+	turn.Propose()
+	if len(turn.Proposals) == 0 {
+		t.Fatal("no proposals")
+	}
+	p := turn.Proposals[0]
+	if p.Limits.MaxValue == 0 || p.Limits.MaxValue > p.Partner.Capital/4 || !strings.Contains(p.Describe(), "all deliveries together") {
+		t.Fatalf("limits %+v", p.Limits)
+	}
+	reply := fmt.Sprintf(`{"action":"offer","offer":%q,"message":"Chips galore!","units_per_day":%d,"days":14,`+
+		`"start_in_days":0,"price":%.2f,"prepay_percent":%d,"penalty_per_unit":0,"breach_after":2,"exit_fee":0}`,
+		p.Key(), p.Limits.MaxUnitsPerDay, float64(p.Limits.Price)/100, p.Limits.MinPrepayBPS/100)
+	got, err := turn.Parse(reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Offer.Value() > p.Limits.MaxValue {
+		t.Errorf("offer worth %d over the partner's budget %d", got.Offer.Value(), p.Limits.MaxValue)
 	}
 }
