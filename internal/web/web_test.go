@@ -27,10 +27,11 @@ import (
 const password = "correct horse battery"
 
 type client struct {
-	t    *testing.T
-	base string
-	http *http.Client
-	conn *sql.DB
+	t      *testing.T
+	base   string
+	http   *http.Client
+	conn   *sql.DB
+	server *web.Server
 }
 
 func newClient(t *testing.T) *client {
@@ -49,7 +50,7 @@ func newClient(t *testing.T) *client {
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
-	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar}, conn: conn}
+	return &client{t: t, base: ts.URL, http: &http.Client{Jar: jar}, conn: conn, server: server}
 }
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {

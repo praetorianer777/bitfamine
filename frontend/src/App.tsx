@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
 import { AdminInvites } from "./pages/AdminInvites";
+import { AdminLLM } from "./pages/AdminLLM";
 import { AdminRounds } from "./pages/AdminRounds";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
@@ -58,6 +59,14 @@ export function App() {
             element={
               <RequireAccount admin>
                 <AdminRounds />
+              </RequireAccount>
+            }
+          />
+          <Route
+            path="/admin/llm"
+            element={
+              <RequireAccount admin>
+                <AdminLLM />
               </RequireAccount>
             }
           />
