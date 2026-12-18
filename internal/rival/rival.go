@@ -35,7 +35,7 @@ type Style struct {
 
 var styles = []Style{
 	{"builder", "You grow fast: reinvest most of your money into fabs, test labs and the grid and staff they need."},
-	{"hbm", "You go for the HBM share of the score: get a test lab to level 2 early and make and sell HBM."},
+	{"hbm", "You go for HBM, which counts double in the market share: get a test lab to level 2 early and make and sell HBM."},
 	{"careful", "You keep a reserve of several days of salaries, avoid idle buildings and grow step by step."},
 }
 
@@ -450,8 +450,8 @@ func rules(archetype string) string {
 		cr(engine.HireCost), cr(engine.SalaryPerDay))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes, which move with every trade. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
-	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all HBM sold, and up to %d for reputation.\n",
-		score.ValuePoints, score.HBMPoints, score.ReputationPoints)
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all chip sales by value, where HBM counts %d times, and up to %d for reputation.\n",
+		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)
 	return b.String()
 }
 

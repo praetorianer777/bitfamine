@@ -49,16 +49,16 @@ func TestValueCountsCapitalGoodsOrdersAndBuildings(t *testing.T) {
 func TestScoreParts(t *testing.T) {
 	w := world(t, "fab_startup", "broker", "data_center")
 	w.Companies[0].Capital *= 3
-	w.Companies[0].Stats.Sold = map[string]int64{hbm: 30}
-	w.Companies[1].Stats.Sold = map[string]int64{hbm: 10}
+	w.Companies[0].Stats.SoldValue = map[string]int64{hbm: 1000, engine.Chip("server"): 1000}
+	w.Companies[1].Stats.SoldValue = map[string]int64{engine.Chip("commodity"): 1000, engine.Wafer: 9000}
 	w.Companies[2].Reputation = 100
 	r := Compute(w)
 	first, second := byID(r, 1), byID(r, 2)
-	if first.Rank != 1 || first.ValuePoints != ValuePoints || first.HBMShareBPS != 7_500 ||
-		first.HBMPoints != HBMPoints*3/4 || first.ReputationPoints != ReputationPoints/2 {
+	if first.Rank != 1 || first.ValuePoints != ValuePoints || first.MarketShareBPS != 7_500 ||
+		first.MarketPoints != MarketPoints*3/4 || first.ReputationPoints != ReputationPoints/2 {
 		t.Fatalf("first %+v", first)
 	}
-	if second.HBMPoints != HBMPoints/4 || second.ValuePoints >= ValuePoints/2 {
+	if second.MarketPoints != MarketPoints/4 || second.ValuePoints >= ValuePoints/2 {
 		t.Fatalf("second %+v", second)
 	}
 	if third := byID(r, 3); third.ReputationPoints != ReputationPoints || third.Score != third.ValuePoints+ReputationPoints {

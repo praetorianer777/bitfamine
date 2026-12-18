@@ -227,7 +227,7 @@ func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *a
 			MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: company},
 		"final":   round.Status == "finished",
 		"results": score.Compute(state),
-		"points": map[string]int64{"value": score.ValuePoints, "hbm": score.HBMPoints,
+		"points": map[string]int64{"value": score.ValuePoints, "market": score.MarketPoints,
 			"reputation": score.ReputationPoints},
 	})
 }

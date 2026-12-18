@@ -366,15 +366,15 @@ export const en = {
     previewHint:
       "Only admins see this before the round ends. Players see the results once it is finished.",
     scoring:
-      "Score: up to {value} points for company value (against the most valuable company), {hbm} for the share of HBM chips sold, {reputation} for reputation.",
+      "Score: up to {value} points for company value (against the most valuable company), {market} for the market share in chip sales by value (HBM counts double), {reputation} for reputation.",
     ranking: "Ranking",
     you: "you",
     value: "value",
     valueParts: "capital {capital} + goods {goods} + buildings {buildings} (at half their cost)",
-    hbmShare: "HBM share {share} %",
+    marketShare: "Market share {share} %",
     points: "{points} pts",
     partValue: "Company value",
-    partHBM: "HBM share",
+    partMarket: "Market share",
     partReputation: "Reputation",
     awards: "Side titles",
     noAwards: "Nobody did anything worth a title.",
