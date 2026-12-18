@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -246,5 +247,45 @@ func TestPromptHashChangesWithPrompt(t *testing.T) {
 	c := PromptHash(llm.Request{Messages: []llm.Message{{Role: "user", Content: "a"}}, Thinking: true})
 	if a == b || a == c {
 		t.Error("different requests share a hash")
+	}
+}
+
+func TestLogQueries(t *testing.T) {
+	h := newHarness(t, &fakeLLM{replies: []string{"bad", "fine"}, errs: []error{nil, nil}})
+	id := h.enqueue(`"x"`, Medium, 0, 0)
+	h.drain()
+	h.clock = h.clock.Add(time.Minute)
+	h.drain()
+	h.queue.LLM = nil
+	h.enqueue(`"y"`, Low, 0, 0)
+	h.drain()
+
+	ctx := t.Context()
+	s, err := LoadStats(ctx, h.conn, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Calls != 2 || s.Rejected != 1 || s.Failed != 0 || s.AvgMillis != 30 || s.PromptTokens != 20 ||
+		s.Jobs["note"]["done"] != 1 || s.Jobs["note"]["fallback"] != 1 {
+		t.Errorf("stats %+v", s)
+	}
+	calls, err := ListCalls(ctx, h.conn, CallFilter{})
+	if err != nil || len(calls) != 2 || calls[0].Output != "fine" || calls[0].JobID != id || calls[0].JobStatus != "done" {
+		t.Fatalf("calls %+v, %v", calls, err)
+	}
+	problems, _ := ListCalls(ctx, h.conn, CallFilter{Problems: true})
+	if len(problems) != 1 || problems[0].Rejected != "not allowed" {
+		t.Errorf("problems %+v", problems)
+	}
+	older, _ := ListCalls(ctx, h.conn, CallFilter{Before: calls[0].ID})
+	if len(older) != 1 || older[0].ID != calls[1].ID {
+		t.Errorf("paging %+v", older)
+	}
+	detail, err := LoadCall(ctx, h.conn, calls[0].ID)
+	if err != nil || detail == nil || len(detail.PromptHash) != 64 || !strings.Contains(string(detail.Messages), `\"x\"`) {
+		t.Errorf("detail %+v, %v", detail, err)
+	}
+	if missing, err := LoadCall(ctx, h.conn, 9999); missing != nil || err != nil {
+		t.Errorf("missing call: %+v, %v", missing, err)
 	}
 }

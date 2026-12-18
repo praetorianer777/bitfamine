@@ -3,11 +3,14 @@ package web_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/llm"
+	"github.com/praetorianer777/bitfamine/internal/rival"
 )
 
 func (c *client) login(name string, admin bool) {
@@ -407,5 +410,49 @@ func TestAdminAddsLLMPlayers(t *testing.T) {
 	companies := c.view(round)["companies"].([]any)
 	if first := companies[0].(map[string]any); first["llm"] != true || first["bot"] != false || first["name"] != "Qwen 1" {
 		t.Fatalf("companies %v", companies)
+	}
+}
+
+type scriptedLLM struct{}
+
+func (scriptedLLM) Chat(_ context.Context, req llm.Request) (llm.Response, error) {
+	return llm.Response{Content: `{"plan":"Wait.","actions":[]}`, Model: "qwen", PromptTokens: 900, CompletionTokens: 10}, nil
+}
+
+func TestAdminReadsTheLLMLog(t *testing.T) {
+	c := newClient(t)
+	c.server.Jobs.LLM = scriptedLLM{}
+	c.server.Jobs.Handlers[game.PlayerTurnJob] = rival.Handler()
+	c.login("root", true)
+	round := c.newRound()
+	c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/llm-players", round), map[string]any{"archetype": "fab_startup", "style": "hbm"})
+	c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{})
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/advance", round),
+		map[string]any{"count": 20, "wait_npcs": true}); status != 200 {
+		t.Fatalf("advance: %d %v", status, body)
+	}
+	status, log := c.do("GET", fmt.Sprintf("/api/admin/llm?round=%d", round), nil)
+	if status != 200 || log["llm_on"] != true {
+		t.Fatalf("log: %d %v", status, log)
+	}
+	calls := log["calls"].([]any)
+	stats := log["stats"].(map[string]any)
+	if len(calls) == 0 || stats["calls"].(float64) != float64(len(calls)) || stats["prompt_tokens"].(float64) != 900*float64(len(calls)) {
+		t.Fatalf("calls %v, stats %v", calls, stats)
+	}
+	first := calls[0].(map[string]any)
+	if first["company"] != "Qwen 1" || first["kind"] != game.PlayerTurnJob || first["job_status"] != "done" {
+		t.Fatalf("call %v", first)
+	}
+	status, detail := c.do("GET", fmt.Sprintf("/api/admin/llm/calls/%v", first["id"]), nil)
+	if status != 200 || !strings.Contains(fmt.Sprint(detail["call"].(map[string]any)["messages"]), "Rules:") {
+		t.Fatalf("detail: %d %v", status, detail)
+	}
+	if status, _ := c.do("GET", "/api/admin/llm/calls/99999", nil); status != 404 {
+		t.Errorf("missing call: %d", status)
+	}
+	c.login("alice", false)
+	if status, _ := c.do("GET", "/api/admin/llm", nil); status != 403 {
+		t.Errorf("a player read the LLM log: %d", status)
 	}
 }

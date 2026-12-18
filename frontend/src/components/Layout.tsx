@@ -119,6 +119,9 @@ export function Layout() {
                     <NavLink to="/admin/invites" className={navClass}>
                       {t("nav.invites")}
                     </NavLink>
+                    <NavLink to="/admin/llm" className={navClass}>
+                      {t("nav.llmLog")}
+                    </NavLink>
                   </>
                 )}
                 <span className="px-2 font-mono text-xs text-muted md:border-l md:border-rule md:pl-3">
