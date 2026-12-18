@@ -12,7 +12,11 @@ type Leaves<T, Prefix extends string = ""> = {
   [K in keyof T & string]: T[K] extends string ? `${Prefix}${K}` : Leaves<T[K], `${Prefix}${K}.`>;
 }[keyof T & string];
 
-export type MessageKey = Leaves<Messages>;
+type Leaf = Leaves<Messages>;
+type PluralBase<K> = K extends `${infer Base}_one` ? Base : never;
+
+/** A message key; plural messages are addressed without their _one/_other suffix. */
+export type MessageKey = Leaf | PluralBase<Leaf>;
 export type Vars = Record<string, string | number>;
 
 export function isLocale(value: unknown): value is Locale {
@@ -49,7 +53,10 @@ function interpolate(text: string, vars?: Vars): string {
 type I18n = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** With a numeric `count`, picks the `_one`/`_other` form of the key. */
   t: (key: MessageKey, vars?: Vars) => string;
+  /** Looks up a key built at runtime, such as `game.buildings.${kind}`. */
+  label: (key: string, fallback?: string) => string;
   /** Translates a server refusal code, falling back to a generic message. */
   error: (code: string) => string;
   credits: (cents: number | null | undefined) => string;
@@ -77,11 +84,21 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       maximumFractionDigits: 2,
     });
     const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-    const t = (key: MessageKey, vars?: Vars) => interpolate(lookup(messages, key) ?? key, vars);
+    const plurals = new Intl.PluralRules(locale);
+    const t = (key: MessageKey, vars?: Vars) => {
+      let text: string | undefined;
+      if (typeof vars?.count === "number") {
+        text =
+          lookup(messages, `${key}_${plurals.select(vars.count)}`) ??
+          lookup(messages, `${key}_other`);
+      }
+      return interpolate(text ?? lookup(messages, key) ?? key, vars);
+    };
     return {
       locale,
       setLocale,
       t,
+      label: (key, fallback) => lookup(messages, key) ?? fallback ?? key.split(".").pop() ?? key,
       error: (code) => {
         const text = lookup(messages, `errors.${code}`);
         return text ?? interpolate(messages.errors.unknown, { code });

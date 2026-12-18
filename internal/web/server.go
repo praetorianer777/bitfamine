@@ -51,6 +51,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/invites/{token}", s.inviteStatus)
 	mux.HandleFunc("POST /api/invites/{token}", s.redeemInvite)
+	mux.HandleFunc("GET /api/rounds", s.authed(s.listRounds))
+	mux.HandleFunc("POST /api/rounds/{id}/join", s.authed(s.joinRound))
+	mux.HandleFunc("GET /api/rounds/{id}", s.authed(s.roundView))
+	mux.HandleFunc("POST /api/rounds/{id}/actions", s.authed(s.submitAction))
+	mux.HandleFunc("DELETE /api/rounds/{id}/actions/{action}", s.authed(s.withdrawAction))
+	mux.HandleFunc("GET /api/admin/rounds", s.admin(s.adminListRounds))
+	mux.HandleFunc("POST /api/admin/rounds", s.admin(s.adminCreateRound))
+	mux.HandleFunc("POST /api/admin/rounds/{id}/{op}", s.admin(s.adminRoundOperation))
 	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
 	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -123,11 +131,21 @@ func readJSON(r *http.Request, into any) error {
 	return nil
 }
 
+// refusal is an error the player caused and can act on, such as a taken login.
+type refusal interface {
+	error
+	RefusalCode() string
+}
+
 // fail answers with the refusal code of err, or logs err and answers 500.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
-	var refusal *auth.Error
-	if errors.As(err, &refusal) {
-		writeError(w, http.StatusBadRequest, refusal.Code)
+	var refused refusal
+	if errors.As(err, &refused) {
+		status := http.StatusBadRequest
+		if refused.RefusalCode() == "not_found" {
+			status = http.StatusNotFound
+		}
+		writeError(w, status, refused.RefusalCode())
 		return
 	}
 	s.Log.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "err", err)

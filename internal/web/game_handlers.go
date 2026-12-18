@@ -1,0 +1,298 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/praetorianer777/bitfamine/internal/auth"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/game"
+)
+
+// actionFields lists the parameters each action takes. Anything else a client
+// sends is dropped; the engine validates the values when the tick runs.
+var actionFields = map[string][]string{
+	"build":        {"kind", "grade"},
+	"upgrade":      {"building_id"},
+	"hire":         {"count"},
+	"fire":         {"count"},
+	"configure":    {"building_id", "grade"},
+	"place_order":  {"item", "side", "price", "amount"},
+	"cancel_order": {"order_id"},
+}
+
+const maxAdvanceTicks = 2_000
+
+func pathID(r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	return id, err == nil && id > 0
+}
+
+type roundSummary struct {
+	game.Round
+	TicksPerDay int64 `json:"ticks_per_day"`
+	Players     int   `json:"players"`
+	MaxPlayers  int   `json:"max_players"`
+	CompanyID   int64 `json:"company_id"`
+}
+
+func (s *Server) summarize(r *http.Request, rounds []game.Round, accountID int64) ([]roundSummary, error) {
+	out := make([]roundSummary, 0, len(rounds))
+	for _, round := range rounds {
+		players, err := game.CountPlayers(r.Context(), s.DB, round.ID)
+		if err != nil {
+			return nil, err
+		}
+		var company int64
+		if accountID != 0 {
+			if company, err = game.CompanyForAccount(r.Context(), s.DB, round.ID, accountID); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, roundSummary{Round: round, TicksPerDay: round.TicksPerDay(),
+			Players: players, MaxPlayers: game.MaxPlayers, CompanyID: company})
+	}
+	return out, nil
+}
+
+func (s *Server) listRounds(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	rounds, err := game.ListRounds(r.Context(), s.DB)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	summaries, err := s.summarize(r, rounds, account.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rounds": summaries, "archetypes": engine.Archetypes})
+}
+
+func (s *Server) joinRound(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body struct {
+		CompanyName string `json:"company_name"`
+		Archetype   string `json:"archetype"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	company, err := game.JoinRound(r.Context(), s.DB, id, account.ID, body.CompanyName, body.Archetype, s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"company_id": company})
+}
+
+// playerRound resolves the round in the path and the account's company in it,
+// answering 404 itself when either is missing.
+func (s *Server) playerRound(w http.ResponseWriter, r *http.Request, account *auth.Account) (*game.Round, int64, bool) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return nil, 0, false
+	}
+	round, err := game.GetRound(r.Context(), s.DB, id)
+	if err != nil {
+		s.fail(w, r, err)
+		return nil, 0, false
+	}
+	if round == nil {
+		writeError(w, http.StatusNotFound, "not_found")
+		return nil, 0, false
+	}
+	company, err := game.CompanyForAccount(r.Context(), s.DB, id, account.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return nil, 0, false
+	}
+	if company == 0 {
+		writeError(w, http.StatusNotFound, "not_in_round")
+		return nil, 0, false
+	}
+	return round, company, true
+}
+
+func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	round, companyID, ok := s.playerRound(w, r, account)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	state, err := game.LoadState(ctx, s.DB, round.ID, round.CurrentTick)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	queued, err := game.PendingActions(ctx, s.DB, round.ID, companyID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	events, err := game.EventsFor(ctx, s.DB, round.ID, companyID, false, 60)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	view := buildView(state, companyID)
+	view.Round = roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
+		MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: companyID}
+	view.Now = s.now().Unix()
+	view.NextTickAt = round.NextTickAt()
+	view.Queued = queued
+	view.Events = events
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) submitAction(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	round, companyID, ok := s.playerRound(w, r, account)
+	if !ok {
+		return
+	}
+	var body struct {
+		Kind   string          `json:"kind"`
+		Params json.RawMessage `json:"params"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	fields, known := actionFields[body.Kind]
+	if !known {
+		writeError(w, http.StatusBadRequest, "unknown_action")
+		return
+	}
+	params, ok := cleanParams(body.Params, fields)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_params")
+		return
+	}
+	id, err := game.SubmitAction(r.Context(), s.DB, round.ID, companyID, body.Kind, params, s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+// cleanParams keeps the allowed fields, each a short string or a JSON number.
+func cleanParams(raw json.RawMessage, fields []string) (engine.Params, bool) {
+	params := engine.Params{}
+	if len(raw) == 0 || string(raw) == "null" {
+		return params, true
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var given map[string]any
+	if err := dec.Decode(&given); err != nil {
+		return nil, false
+	}
+	for _, field := range fields {
+		switch v := given[field].(type) {
+		case nil:
+		case string:
+			if len(v) > 40 {
+				return nil, false
+			}
+			params[field] = v
+		case json.Number:
+			params[field] = v
+		default:
+			return nil, false
+		}
+	}
+	return params, true
+}
+
+func (s *Server) withdrawAction(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	round, companyID, ok := s.playerRound(w, r, account)
+	if !ok {
+		return
+	}
+	actionID, ok := pathID(r, "action")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if err := game.WithdrawAction(r.Context(), s.DB, round.ID, companyID, actionID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	rounds, err := game.ListRounds(r.Context(), s.DB)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	summaries, err := s.summarize(r, rounds, 0)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rounds": summaries, "now": s.now().Unix()})
+}
+
+func (s *Server) adminCreateRound(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	var body struct {
+		Name        string `json:"name"`
+		TickMinutes int64  `json:"tick_minutes"`
+		Days        int64  `json:"days"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	id, err := game.CreateRound(r.Context(), s.DB, body.Name, body.TickMinutes, body.Days, "", s.now())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
+}
+
+func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	ctx, now := r.Context(), s.now()
+	var err error
+	switch r.PathValue("op") {
+	case "start":
+		err = game.StartRound(ctx, s.DB, id, now)
+	case "pause":
+		err = game.SetPaused(ctx, s.DB, id, true, now)
+	case "resume":
+		err = game.SetPaused(ctx, s.DB, id, false, now)
+	case "advance":
+		var body struct {
+			Count int `json:"count"`
+		}
+		if readJSON(r, &body) != nil || body.Count < 1 || body.Count > maxAdvanceTicks {
+			writeError(w, http.StatusBadRequest, "invalid_count")
+			return
+		}
+		_, err = game.AdvanceRound(ctx, s.DB, id, body.Count, now)
+	default:
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}

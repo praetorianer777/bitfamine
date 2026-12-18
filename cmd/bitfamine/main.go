@@ -20,6 +20,8 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db"
+	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/scheduler"
 	"github.com/praetorianer777/bitfamine/internal/web"
 )
 
@@ -29,6 +31,7 @@ commands:
   serve        run the web server
   migrate      apply pending database migrations
   invite       create a single-use invite link
+  round        manage rounds: create, list, start, pause, resume, advance
   healthcheck  exit 0 if the local server answers /healthz (for Docker)
 `
 
@@ -49,6 +52,7 @@ func main() {
 		"serve":       cmdServe,
 		"migrate":     cmdMigrate,
 		"invite":      cmdInvite,
+		"round":       cmdRound,
 		"healthcheck": cmdHealthcheck,
 	}
 	run, ok := commands[os.Args[1]]
@@ -113,6 +117,85 @@ func cmdInvite(ctx context.Context, settings config.Settings, args []string) err
 	return nil
 }
 
+const roundUsage = `usage:
+  bitfamine round create NAME [-tick-minutes 15] [-days 35]
+  bitfamine round list
+  bitfamine round start|pause|resume ID
+  bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
+`
+
+func cmdRound(ctx context.Context, settings config.Settings, args []string) error {
+	if len(args) == 0 {
+		fmt.Fprint(os.Stderr, roundUsage)
+		os.Exit(2)
+	}
+	conn, err := openDB(ctx, settings)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	now := time.Now()
+
+	sub, args := args[0], args[1:]
+	if sub == "list" {
+		rounds, err := game.ListRounds(ctx, conn)
+		if err != nil {
+			return err
+		}
+		for _, r := range rounds {
+			fmt.Printf("%d\t%s\ttick %d/%d\t%s\n", r.ID, r.Status, r.CurrentTick, r.TotalTicks, r.Name)
+		}
+		return nil
+	}
+	if sub == "create" {
+		flags := flag.NewFlagSet("round create", flag.ExitOnError)
+		tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
+		days := flags.Int64("days", 35, "length of the round in game days")
+		if len(args) == 0 {
+			fmt.Fprint(os.Stderr, roundUsage)
+			os.Exit(2)
+		}
+		name := args[0]
+		flags.Parse(args[1:])
+		id, err := game.CreateRound(ctx, conn, name, *tickMinutes, *days, "", now)
+		if err != nil {
+			return err
+		}
+		fmt.Println("created round", id)
+		return nil
+	}
+
+	if len(args) == 0 {
+		fmt.Fprint(os.Stderr, roundUsage)
+		os.Exit(2)
+	}
+	id, err := strconv.ParseInt(args[0], 10, 64)
+	if err != nil {
+		return fmt.Errorf("round id %q is not a number", args[0])
+	}
+	switch sub {
+	case "start":
+		return game.StartRound(ctx, conn, id, now)
+	case "pause":
+		return game.SetPaused(ctx, conn, id, true, now)
+	case "resume":
+		return game.SetPaused(ctx, conn, id, false, now)
+	case "advance":
+		flags := flag.NewFlagSet("round advance", flag.ExitOnError)
+		count := flags.Int("count", 1, "how many ticks to run")
+		flags.Parse(args[1:])
+		tick, err := game.AdvanceRound(ctx, conn, id, *count, now)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("round %d is at tick %d\n", id, tick)
+		return nil
+	}
+	fmt.Fprint(os.Stderr, roundUsage)
+	os.Exit(2)
+	return nil
+}
+
 func cmdServe(ctx context.Context, settings config.Settings, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	host := flags.String("host", "127.0.0.1", "address to listen on")
@@ -127,6 +210,10 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	defer conn.Close()
 	if err := auth.PurgeExpired(ctx, conn, time.Now()); err != nil {
 		return err
+	}
+
+	if settings.SchedulerEnabled {
+		go scheduler.Run(ctx, conn, settings.SchedulerInterval, log)
 	}
 
 	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log}

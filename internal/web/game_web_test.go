@@ -1,0 +1,235 @@
+package web_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/game"
+)
+
+func (c *client) login(name string, admin bool) {
+	c.t.Helper()
+	c.do("POST", "/api/logout", map[string]string{})
+	if status, body := c.register(c.invite(admin), name); status != 201 {
+		c.t.Fatalf("register %s: %d %v", name, status, body)
+	}
+}
+
+func (c *client) newRound() int64 {
+	c.t.Helper()
+	id, err := game.CreateRound(context.Background(), c.conn, "Spring Famine", 15, 2, "s", time.Now())
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return id
+}
+
+func (c *client) join(round int64, name, archetype string) (int, map[string]any) {
+	return c.do("POST", fmt.Sprintf("/api/rounds/%d/join", round),
+		map[string]string{"company_name": name, "archetype": archetype})
+}
+
+func (c *client) act(round int64, kind string, params map[string]any) (int, map[string]any) {
+	return c.do("POST", fmt.Sprintf("/api/rounds/%d/actions", round),
+		map[string]any{"kind": kind, "params": params})
+}
+
+func (c *client) view(round int64) map[string]any {
+	c.t.Helper()
+	status, body := c.do("GET", fmt.Sprintf("/api/rounds/%d", round), nil)
+	if status != 200 {
+		c.t.Fatalf("view: %d %v", status, body)
+	}
+	return body
+}
+
+func TestRoundListShowsMembership(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	_, body := c.do("GET", "/api/rounds", nil)
+	rounds := body["rounds"].([]any)
+	if len(rounds) != 1 || rounds[0].(map[string]any)["company_id"] != 0.0 {
+		t.Fatalf("rounds %v", rounds)
+	}
+	if status, body := c.join(round, "Acme Memory", "fab_startup"); status != 201 {
+		t.Fatalf("join: %d %v", status, body)
+	}
+	_, body = c.do("GET", "/api/rounds", nil)
+	first := body["rounds"].([]any)[0].(map[string]any)
+	if first["company_id"] != 1.0 || first["players"] != 1.0 {
+		t.Fatalf("round %v", first)
+	}
+}
+
+func TestJoinErrorsAreCodes(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	if status, body := c.join(round, "x", "fab_startup"); status != 400 || body["error"] != "invalid_company_name" {
+		t.Fatalf("%d %v", status, body)
+	}
+}
+
+func TestDashboard(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "<b>Acme</b>", "fab_startup")
+	view := c.view(round)
+	company := view["company"].(map[string]any)
+	if company["name"] != "<b>Acme</b>" || company["capital"] != float64(engine.StartCapital) {
+		t.Fatalf("company %v", company)
+	}
+	if len(view["buildings"].([]any)) != 3 || len(view["market"].([]any)) != len(engine.Items) {
+		t.Fatalf("view %v", view)
+	}
+	options := view["build_options"].([]any)
+	for _, o := range options {
+		option := o.(map[string]any)
+		if option["kind"] == "fab" && option["cost"] != float64(engine.LevelCost("fab", 1, "fab_startup")) {
+			t.Fatalf("fab option %v", option)
+		}
+	}
+}
+
+func TestRoundNeedsMembership(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	if status, body := c.do("GET", fmt.Sprintf("/api/rounds/%d", round), nil); status != 404 || body["error"] != "not_in_round" {
+		t.Fatalf("%d %v", status, body)
+	}
+	if status, _ := c.act(round, "hire", map[string]any{"count": 1}); status != 404 {
+		t.Fatalf("action without company: %d", status)
+	}
+}
+
+func TestActionIsQueuedThenApplied(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "Acme Memory", "fab_startup")
+	if status, body := c.act(round, "build", map[string]any{"kind": "fab", "ignored": "x"}); status != 201 {
+		t.Fatalf("%d %v", status, body)
+	}
+	queued := c.view(round)["queued"].([]any)
+	if len(queued) != 1 {
+		t.Fatalf("queued %v", queued)
+	}
+	if params := queued[0].(map[string]any)["params"].(map[string]any); len(params) != 1 || params["kind"] != "fab" {
+		t.Fatalf("params %v", params)
+	}
+
+	ctx := context.Background()
+	game.StartRound(ctx, c.conn, round, time.Now())
+	if _, _, err := game.RunTick(ctx, c.conn, round, time.Now(), -1); err != nil {
+		t.Fatal(err)
+	}
+	view := c.view(round)
+	if len(view["queued"].([]any)) != 0 {
+		t.Fatal("action still queued")
+	}
+	capital := view["company"].(map[string]any)["capital"]
+	if capital != float64(engine.StartCapital-engine.LevelCost("fab", 1, "fab_startup")) {
+		t.Fatalf("capital %v", capital)
+	}
+	events := view["events"].([]any)
+	if len(events) == 0 || events[0].(map[string]any)["kind"] != "build_done" {
+		t.Fatalf("events %v", events)
+	}
+}
+
+func TestBadActionsAreRefused(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "Acme Memory", "fab_startup")
+	cases := []struct {
+		kind   string
+		params map[string]any
+		code   string
+	}{
+		{"nuke", nil, "unknown_action"},
+		{"hire", map[string]any{"count": []int{1}}, "invalid_params"},
+		{"build", map[string]any{"kind": string(make([]byte, 41))}, "invalid_params"},
+	}
+	for _, tc := range cases {
+		if status, body := c.act(round, tc.kind, tc.params); status != 400 || body["error"] != tc.code {
+			t.Errorf("%s %v: %d %v", tc.kind, tc.params, status, body)
+		}
+	}
+}
+
+func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
+	c := newClient(t)
+	round := c.newRound()
+	c.login("bob", false)
+	c.join(round, "Bob Co", "broker")
+	_, body := c.act(round, "hire", map[string]any{"count": 1})
+	bobs := int64(body["id"].(float64))
+
+	c.login("alice", false)
+	c.join(round, "Acme Memory", "fab_startup")
+	path := fmt.Sprintf("/api/rounds/%d/actions/%d", round, bobs)
+	if status, _ := c.do("DELETE", path, map[string]any{}); status != 404 {
+		t.Fatalf("withdrawing bob's action answered %d", status)
+	}
+	_, body = c.act(round, "hire", map[string]any{"count": 2})
+	own := fmt.Sprintf("/api/rounds/%d/actions/%d", round, int64(body["id"].(float64)))
+	if status, _ := c.do("DELETE", own, map[string]any{}); status != 200 {
+		t.Fatalf("withdrawing own action answered %d", status)
+	}
+	var left int
+	c.conn.QueryRow("SELECT COUNT(*) FROM game_action").Scan(&left)
+	if left != 1 {
+		t.Fatalf("%d actions left", left)
+	}
+}
+
+func TestAdminRoundLifecycle(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	status, body := c.do("POST", "/api/admin/rounds",
+		map[string]any{"name": "Admin Round", "tick_minutes": 15, "days": 3})
+	if status != 201 {
+		t.Fatalf("%d %v", status, body)
+	}
+	id := int64(body["id"].(float64))
+	op := func(name string, payload map[string]any) int {
+		status, _ := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/%s", id, name), payload)
+		return status
+	}
+	if op("start", map[string]any{}) != 200 || op("advance", map[string]any{"count": 5}) != 200 {
+		t.Fatal("start or advance failed")
+	}
+	r, _ := game.GetRound(context.Background(), c.conn, id)
+	if r.Status != "running" || r.CurrentTick != 5 {
+		t.Fatalf("round %+v", r)
+	}
+	if op("pause", map[string]any{}) != 200 || op("pause", map[string]any{}) != 400 {
+		t.Fatal("pause twice")
+	}
+	if op("advance", map[string]any{"count": 0}) != 400 || op("explode", map[string]any{}) != 404 {
+		t.Fatal("bad operations accepted")
+	}
+	status, body = c.do("POST", "/api/admin/rounds", map[string]any{"name": "Bad", "tick_minutes": 7, "days": 3})
+	if status != 400 || body["error"] != "invalid_tick_minutes" {
+		t.Fatalf("%d %v", status, body)
+	}
+}
+
+func TestRoundAdminNeedsAdmin(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	if status, _ := c.do("GET", "/api/admin/rounds", nil); status != 403 {
+		t.Fatalf("list answered %d", status)
+	}
+	if status, _ := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{}); status != 403 {
+		t.Fatalf("start answered %d", status)
+	}
+}

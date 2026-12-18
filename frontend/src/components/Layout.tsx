@@ -56,9 +56,14 @@ export function Layout() {
                   {t("nav.rounds")}
                 </NavLink>
                 {account.is_admin && (
-                  <NavLink to="/admin/invites" className={navClass}>
-                    {t("nav.invites")}
-                  </NavLink>
+                  <>
+                    <NavLink to="/admin/rounds" className={navClass}>
+                      {t("nav.adminRounds")}
+                    </NavLink>
+                    <NavLink to="/admin/invites" className={navClass}>
+                      {t("nav.invites")}
+                    </NavLink>
+                  </>
                 )}
                 <span className="px-2 text-sm text-muted">{account.login}</span>
                 <button
