@@ -183,20 +183,69 @@ func priceBounds(w *engine.World, item, side string) (int64, int64) {
 	return max(engine.MinPrice, bid/2), ask * 6 / 5
 }
 
+// spendable is the capital above three days of running costs. A small model
+// spends down to zero and then cannot pay its salaries, so options are
+// bounded by this instead of the whole capital.
+func (t *Turn) spendable() int64 {
+	return t.Company.Capital - 3*engine.DailyCosts(t.World, t.Company).Total
+}
+
+// planned sums a figure over the company's producers, finished or not.
+func (t *Turn) planned(f func(spec engine.BuildingSpec, level int64) int64) int64 {
+	var sum int64
+	for _, b := range t.Company.Buildings {
+		if b.Kind == "fab" || b.Kind == "test_lab" {
+			sum += f(engine.Buildings[b.Kind], b.Level)
+		}
+	}
+	return sum
+}
+
+func (t *Turn) levels(kind string) int64 {
+	var sum int64
+	for _, b := range t.Company.Buildings {
+		if b.Kind == kind {
+			sum += b.Level
+		}
+	}
+	return sum
+}
+
+// needed says whether more of a support building would serve a purpose: a
+// warehouse once storage is half full, a grid or office once the producers,
+// built or under construction, leave less room than one more fab needs.
+// Small models otherwise build them by the dozen.
+func (t *Turn) needed(kind string) bool {
+	c := t.Company
+	fab := engine.Buildings["fab"]
+	switch kind {
+	case "warehouse":
+		return c.StoredUnits()*2 > engine.Buildings["warehouse"].Capacity*t.levels("warehouse")
+	case "grid":
+		power := t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.PowerKW * l })
+		return engine.Buildings["grid"].Capacity*t.levels("grid")-power < fab.PowerKW
+	case "office":
+		staff := t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l })
+		return engine.Buildings["office"].Capacity*t.levels("office")-staff < fab.Engineers
+	}
+	return true
+}
+
 func (t *Turn) options() []any {
 	w, c := t.World, t.Company
+	spendable := t.spendable()
 	var shapes []any
 	if t.constructing() < engine.MaxConcurrentConstructions {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
-			if kind != "test_lab" && engine.LevelCost(kind, 1, c.Archetype) <= c.Capital {
+			if kind != "test_lab" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
 				kinds = append(kinds, kind)
 			}
 		}
 		if len(kinds) > 0 {
 			shapes = append(shapes, shape("build", map[string]any{"kind": enum(kinds)}, "kind"))
 		}
-		if engine.LevelCost("test_lab", 1, c.Archetype) <= c.Capital {
+		if engine.LevelCost("test_lab", 1, c.Archetype) <= spendable {
 			var grades []string
 			for _, g := range engine.Grades {
 				if engine.MinTestLabLevel[g] <= 1 {
@@ -208,8 +257,8 @@ func (t *Turn) options() []any {
 		}
 		var upgradable []int64
 		for _, b := range c.Buildings {
-			if b.Operational() && b.Level < engine.MaxBuildingLevel &&
-				engine.LevelCost(b.Kind, b.Level+1, c.Archetype) <= c.Capital {
+			if b.Operational() && b.Level < engine.MaxBuildingLevel && t.needed(b.Kind) &&
+				engine.LevelCost(b.Kind, b.Level+1, c.Archetype) <= spendable {
 				upgradable = append(upgradable, b.ID)
 			}
 		}
@@ -217,7 +266,7 @@ func (t *Turn) options() []any {
 			shapes = append(shapes, shape("upgrade", map[string]any{"building_id": enum(upgradable)}, "building_id"))
 		}
 	}
-	if n := min(t.freeOffice(), c.Capital/engine.HireCost); n > 0 {
+	if n := min(t.freeOffice(), spendable/engine.HireCost); n > 0 {
 		shapes = append(shapes, shape("hire", map[string]any{"count": intRange(1, n)}, "count"))
 	}
 	if c.Engineers > 0 {
@@ -240,8 +289,11 @@ func (t *Turn) options() []any {
 				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, held), "price": priceRange(lo, hi),
 			}, "item", "amount", "price"))
 		}
+		if !t.buys(item) {
+			continue
+		}
 		lo, hi := priceBounds(w, item, "buy")
-		if n := min(c.FreeStorage(), c.Capital/max(lo, 1)); n > 0 {
+		if n := min(c.FreeStorage(), spendable/max(lo, 1)); n > 0 {
 			shapes = append(shapes, shape("buy", map[string]any{
 				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, n), "price": priceRange(lo, hi),
 			}, "item", "amount", "price"))
@@ -396,6 +448,7 @@ func (t *Turn) Facts() string {
 	k := engine.DailyCosts(w, c)
 	fmt.Fprintf(&b, "Due at the coming midnight: %s cr (salaries %s, power %s, maintenance %s, storage %s).\n",
 		cr(k.Total), cr(k.Salaries), cr(k.Power), cr(k.Maintenance), cr(k.Storage))
+	b.WriteString(t.situation())
 	b.WriteString("Buildings:\n")
 	for _, bl := range c.Buildings {
 		state := "ready"
@@ -458,7 +511,7 @@ func (t *Turn) Facts() string {
 		}
 	}
 	if len(t.Proposals) > 0 {
-		b.WriteString("\nYou may also offer one delivery contract this turn (action \"offer\"), within these limits, " +
+		b.WriteString("\nYou may also offer at most one delivery contract this turn (action \"offer\"); goods you promise must be in stock or made in time, within these limits, " +
 			"with a message of " + deal.MessageHint + ". " +
 			"Contract partners answer, may counter, and deliveries happen every midnight; a seller pays the penalty per " +
 			"missing unit and after enough short deliveries in a row the contract breaks:\n")
@@ -611,4 +664,58 @@ func Decide(w *engine.World, totalTicks int64) []engine.Action {
 		}
 	}
 	return slices.Clip(actions)
+}
+
+// buys says whether buying the item makes sense for the company: a broker
+// trades everything, a producer buys only wafers, and only for test labs.
+func (t *Turn) buys(item string) bool {
+	if t.Company.Archetype == "broker" {
+		return true
+	}
+	return item == engine.Wafer && t.levels("test_lab") > 0
+}
+
+// situation spells out what limits the company now, the reasoning a small
+// model does not do on its own from the raw figures.
+func (t *Turn) situation() string {
+	w, c := t.World, t.Company
+	var fabs, labs int64
+	for _, bl := range c.Buildings {
+		if bl.Operational() && bl.Kind == "fab" {
+			fabs += bl.Level
+		}
+		if bl.Operational() && bl.Kind == "test_lab" {
+			labs += bl.Level
+		}
+	}
+	made := fabs * engine.Buildings["fab"].OutputPerDay
+	tested := labs * engine.Buildings["test_lab"].OutputPerDay
+	var b strings.Builder
+	b.WriteString("Situation:\n")
+	fmt.Fprintf(&b, "- You can spend %s cr now and keep three days of running costs.\n", cr(max(0, t.spendable())))
+	if after := c.Capital - engine.DailyCosts(w, c).Total; after < 0 {
+		fmt.Fprintf(&b, "- At midnight you will be %s cr overdrawn: sell goods now and start nothing new.\n", cr(-after))
+	}
+	switch {
+	case t.levels("test_lab") == 0:
+		best, grade := int64(0), "commodity"
+		for _, g := range engine.Grades {
+			if v := engine.ChipsPerWaferFor(g, c.Archetype) * engine.WorldBid(w, engine.Chip(g)); engine.MinTestLabLevel[g] <= 1 && v > best {
+				best, grade = v, g
+			}
+		}
+		fmt.Fprintf(&b, "- You have no test lab, so wafers can only be sold as wafers, at %s cr each. A test lab making %s "+
+			"turns one wafer into chips worth %s cr; buying chips to resell earns nothing.\n",
+			cr(engine.WorldBid(w, engine.Wafer)), grade, cr(best))
+	case tested > made:
+		fmt.Fprintf(&b, "- Your test labs can test %d wafers a day, your fabs make %d: buy the other %d wafers or build a fab.\n",
+			tested, made, tested-made)
+	case made > tested:
+		fmt.Fprintf(&b, "- Your fabs make %d wafers a day, your test labs test %d: sell the other %d wafers or add test lab levels.\n",
+			made, tested, made-tested)
+	}
+	if c.Engineers < t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l }) {
+		b.WriteString("- You have fewer engineers than your fabs and labs need, so some will stand idle: hire.\n")
+	}
+	return b.String()
 }
