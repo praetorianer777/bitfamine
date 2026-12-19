@@ -13,8 +13,31 @@ var Grades = []string{"commodity", "server", "hbm"}
 
 func Chip(grade string) string { return "chip:" + grade }
 
+// Products are the modules an assembly line can make.
+var Products = []string{"dimm", "rdimm", "hbm_stack"}
+
+func Module(product string) string { return "module:" + product }
+
+// Recipe is what one module of a product takes: chips of one grade and a part
+// bought from the world at a fixed price (a PCB or an interposer), which is no
+// market item, only a cost of assembling.
+type Recipe struct {
+	Chip     string
+	Chips    int64
+	PartCost int64
+	// MinLevel is the assembly line level the product needs.
+	MinLevel int64
+}
+
+var Recipes = map[string]Recipe{
+	"dimm":      {Chip: Chip("commodity"), Chips: 8, PartCost: 1 * Credit, MinLevel: 1},
+	"rdimm":     {Chip: Chip("server"), Chips: 9, PartCost: 1 * Credit, MinLevel: 1},
+	"hbm_stack": {Chip: Chip("hbm"), Chips: 8, PartCost: 20 * Credit, MinLevel: 2},
+}
+
 // Items is ordered; the market clears items in this order every tick.
-var Items = []string{Wafer, Chip("commodity"), Chip("server"), Chip("hbm")}
+var Items = []string{Wafer, Chip("commodity"), Chip("server"), Chip("hbm"),
+	Module("dimm"), Module("rdimm"), Module("hbm_stack")}
 
 var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
 
@@ -76,7 +99,7 @@ type BuildingSpec struct {
 }
 
 // BuildingKinds is ordered as players see the build menu.
-var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab"}
+var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab", "assembly_line"}
 
 var Buildings = map[string]BuildingSpec{
 	"office":    {Cost: 2_000 * Credit, BuildMinutes: 10, Capacity: 10},
@@ -86,6 +109,8 @@ var Buildings = map[string]BuildingSpec{
 		OutputPerDay: 100},
 	"test_lab": {Cost: 3_000 * Credit, BuildMinutes: 30, PowerKW: 500, Engineers: 1,
 		OutputPerDay: 60},
+	"assembly_line": {Cost: 3_500 * Credit, BuildMinutes: 40, PowerKW: 400, Engineers: 2,
+		OutputPerDay: 200},
 }
 
 var ChipsPerWafer = map[string]int64{"commodity": 12, "server": 7, "hbm": 2}
@@ -126,10 +151,13 @@ func ChipsPerWaferFor(grade, archetype string) int64 {
 }
 
 var BasePrices = map[string]int64{
-	Wafer:             20 * Credit,
-	Chip("commodity"): 2 * Credit,
-	Chip("server"):    5 * Credit,
-	Chip("hbm"):       25 * Credit,
+	Wafer:               20 * Credit,
+	Chip("commodity"):   2 * Credit,
+	Chip("server"):      5 * Credit,
+	Chip("hbm"):         25 * Credit,
+	Module("dimm"):      24 * Credit,
+	Module("rdimm"):     62 * Credit,
+	Module("hbm_stack"): 280 * Credit,
 }
 
 const (
@@ -183,28 +211,37 @@ const (
 
 // DemandTrendBPSPerDay is how fast each segment's demand grows.
 var DemandTrendBPSPerDay = map[string]int64{
-	Wafer:             50,
-	Chip("commodity"): 0,
-	Chip("server"):    50,
-	Chip("hbm"):       200,
+	Wafer:               50,
+	Chip("commodity"):   0,
+	Chip("server"):      50,
+	Chip("hbm"):         200,
+	Module("dimm"):      0,
+	Module("rdimm"):     50,
+	Module("hbm_stack"): 200,
 }
 
 // PriceExponent is 1/elasticity as a fraction {p, q}: the fair price moves with
 // (demand/supply)^(p/q). Commodity buyers switch easily; AI buyers pay anything.
 var PriceExponent = map[string][2]int64{
-	Wafer:             {1, 1},
-	Chip("commodity"): {2, 3},
-	Chip("server"):    {1, 1},
-	Chip("hbm"):       {2, 1},
+	Wafer:               {1, 1},
+	Chip("commodity"):   {2, 3},
+	Chip("server"):      {1, 1},
+	Chip("hbm"):         {2, 1},
+	Module("dimm"):      {2, 3},
+	Module("rdimm"):     {1, 1},
+	Module("hbm_stack"): {2, 1},
 }
 
 // WorldDailyVolume is each segment's demand per day at round start, for
 // ReferenceCompanies companies.
 var WorldDailyVolume = map[string]int64{
-	Wafer:             2_000,
-	Chip("commodity"): 20_000,
-	Chip("server"):    10_000,
-	Chip("hbm"):       2_000,
+	Wafer:               2_000,
+	Chip("commodity"):   20_000,
+	Chip("server"):      10_000,
+	Chip("hbm"):         2_000,
+	Module("dimm"):      1_500,
+	Module("rdimm"):     800,
+	Module("hbm_stack"): 120,
 }
 
 func TradeFee(value int64, archetype string) int64 {

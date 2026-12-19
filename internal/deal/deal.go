@@ -150,14 +150,15 @@ func Answer(w *engine.World, o engine.Offer, me int64, env Envelope, maxRounds i
 	return Decision{Kind: "counter", Terms: counter}
 }
 
-// Signable says whether both parties have a contract slot left.
+// Signable says whether both parties have a contract slot left and the buyer
+// can pay the prepayment, as accepting needs.
 func Signable(w *engine.World, t engine.Terms) bool {
 	for _, id := range []int64{t.Seller, t.Buyer} {
 		if c := w.Company(id); c == nil || w.FreeContractSlots(c) == 0 {
 			return false
 		}
 	}
-	return true
+	return w.Company(t.Buyer).Capital >= t.Prepayment()
 }
 
 // Actions turns the decision on the offer into the actions of company me.
@@ -215,9 +216,4 @@ func ordinal(n int64) string {
 		return "third"
 	}
 	return fmt.Sprintf("%dth", n)
-}
-
-var itemNames = map[string]string{
-	engine.Wafer: "wafers", engine.Chip("commodity"): "commodity DRAM", engine.Chip("server"): "server DRAM",
-	engine.Chip("hbm"): "HBM",
 }

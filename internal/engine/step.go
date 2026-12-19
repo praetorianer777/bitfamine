@@ -208,6 +208,17 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	b := c.Building(id)
+	if b != nil && b.Kind == "assembly_line" {
+		product, err := choiceParam(p, "product", Products)
+		if err != nil {
+			return nil, err
+		}
+		if b.Level < Recipes[product].MinLevel {
+			return nil, reject("level_too_low")
+		}
+		b.Setting = product
+		return map[string]any{"building_id": b.ID, "product": product}, nil
+	}
 	if b == nil || b.Kind != "test_lab" {
 		return nil, reject("invalid_building_id")
 	}
@@ -222,7 +233,11 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 	return map[string]any{"building_id": b.ID, "grade": grade}, nil
 }
 
-func isProducer(kind string) bool { return kind == "fab" || kind == "test_lab" }
+// IsProducer tells whether buildings of kind make goods and so draw power and
+// need engineers while they run.
+func IsProducer(kind string) bool {
+	return kind == "fab" || kind == "test_lab" || kind == "assembly_line"
+}
 
 func produce(w *World, c *Company, events *[]Event) {
 	power := c.Capacity("grid")
@@ -231,7 +246,7 @@ func produce(w *World, c *Company, events *[]Event) {
 	// which producers claim power and engineers.
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
-		if !isProducer(b.Kind) || !b.Operational() {
+		if !IsProducer(b.Kind) || !b.Operational() {
 			continue
 		}
 		spec := Buildings[b.Kind]
@@ -246,10 +261,13 @@ func produce(w *World, c *Company, events *[]Event) {
 		default:
 			power -= needPower
 			engineers -= needEngineers
-			if b.Kind == "fab" {
+			switch b.Kind {
+			case "fab":
 				reason = runFab(w, c, b)
-			} else {
+			case "test_lab":
 				reason = runTestLab(w, c, b)
+			default:
+				reason = runAssembly(w, c, b)
 			}
 			if reason == "" {
 				c.PowerUsed += needPower
@@ -285,7 +303,8 @@ func takeDailyQuota(w *World, b *Building) int64 {
 }
 
 func carriedReason(b *Building) string {
-	if b.IdleReason == "no_wafers" || b.IdleReason == "storage_full" {
+	switch b.IdleReason {
+	case "no_wafers", "no_chips", "no_cash", "storage_full":
 		return b.IdleReason
 	}
 	return ""
@@ -330,6 +349,37 @@ func runTestLab(w *World, c *Company, b *Building) string {
 		c.Add(Wafer, -wafers)
 		c.Add(Chip(grade), wafers*perWafer)
 		count(&c.Stats.Produced, Chip(grade), wafers*perWafer)
+	}
+	return reason
+}
+
+// runAssembly turns chips into modules, paying the part of each module from
+// capital. Modules take less room than their chips, so storage never stops it.
+func runAssembly(w *World, c *Company, b *Building) string {
+	product := b.Setting
+	if product == "" {
+		product = "dimm"
+	}
+	r := Recipes[product]
+	due := takeDailyQuota(w, b)
+	if due == 0 {
+		return carriedReason(b)
+	}
+	made := min(due, c.Amount(r.Chip)/r.Chips)
+	reason := ""
+	if made < due {
+		reason = "no_chips"
+	}
+	if affordable := max(0, c.Capital) / r.PartCost; made > affordable {
+		made = affordable
+		reason = "no_cash"
+	}
+	if made > 0 {
+		c.Add(r.Chip, -made*r.Chips)
+		c.Add(Module(product), made)
+		c.Capital -= made * r.PartCost
+		c.Stats.Parts += made * r.PartCost
+		count(&c.Stats.Produced, Module(product), made)
 	}
 	return reason
 }

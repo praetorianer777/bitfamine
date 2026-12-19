@@ -62,6 +62,9 @@ type production struct {
 	Tested         int64            `json:"tested"`
 	TestedCapacity int64            `json:"tested_capacity"`
 	Chips          map[string]int64 `json:"chips"`
+	// Modules is what running assembly lines make a day, by product.
+	Modules          map[string]int64 `json:"modules"`
+	AssemblyCapacity int64            `json:"assembly_capacity"`
 }
 
 // sinceView sums up what changed since the player last looked.
@@ -113,7 +116,10 @@ type buildingView struct {
 	Producer      bool     `json:"producer"`
 	UpgradeCost   *int64   `json:"upgrade_cost"`
 	AllowedGrades []string `json:"allowed_grades"`
-	// OutputPerDay is wafers made by a fab, wafers tested by a test lab.
+	// AllowedProducts are what an assembly line of its level can make.
+	AllowedProducts []string `json:"allowed_products"`
+	// OutputPerDay is wafers made by a fab, wafers tested by a test lab,
+	// modules made by an assembly line.
 	OutputPerDay int64 `json:"output_per_day"`
 	// ChipsPerDay is what a test lab turns its wafers into, at its grade.
 	ChipsPerDay int64 `json:"chips_per_day"`
@@ -156,21 +162,30 @@ type companyRef struct {
 	LLM       bool   `json:"llm"`
 }
 
+type recipe struct {
+	Chip     string `json:"chip"`
+	Chips    int64  `json:"chips"`
+	PartCost int64  `json:"part_cost"`
+	MinLevel int64  `json:"min_level"`
+}
+
 type rules struct {
-	HireCost          int64            `json:"hire_cost"`
-	MaxQueue          int              `json:"max_queue"`
-	RefundPercent     int64            `json:"refund_percent"`
-	Speed             int64            `json:"speed"`
-	SalaryPerDay      int64            `json:"salary_per_day"`
-	MaxConstructions  int              `json:"max_constructions"`
-	MaxBuildingLevel  int64            `json:"max_building_level"`
-	OrderLifetimeDays int64            `json:"order_lifetime_days"`
-	TradeFeeBPS       int64            `json:"trade_fee_bps"`
-	MinTestLabLevel   map[string]int64 `json:"min_test_lab_level"`
-	ChipsPerWafer     map[string]int64 `json:"chips_per_wafer"`
-	Grades            []string         `json:"grades"`
-	Items             []string         `json:"items"`
-	Contracts         contractRules    `json:"contracts"`
+	HireCost          int64             `json:"hire_cost"`
+	MaxQueue          int               `json:"max_queue"`
+	RefundPercent     int64             `json:"refund_percent"`
+	Speed             int64             `json:"speed"`
+	SalaryPerDay      int64             `json:"salary_per_day"`
+	MaxConstructions  int               `json:"max_constructions"`
+	MaxBuildingLevel  int64             `json:"max_building_level"`
+	OrderLifetimeDays int64             `json:"order_lifetime_days"`
+	TradeFeeBPS       int64             `json:"trade_fee_bps"`
+	MinTestLabLevel   map[string]int64  `json:"min_test_lab_level"`
+	ChipsPerWafer     map[string]int64  `json:"chips_per_wafer"`
+	Grades            []string          `json:"grades"`
+	Products          []string          `json:"products"`
+	Recipes           map[string]recipe `json:"recipes"`
+	Items             []string          `json:"items"`
+	Contracts         contractRules     `json:"contracts"`
 }
 
 func buildView(w *engine.World, companyID int64) roundView {
@@ -182,7 +197,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Orders:     []engine.Order{},
 		Offers:     []engine.Offer{},
 		Contracts:  []engine.Contract{},
-		Production: production{Chips: map[string]int64{}},
+		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{}},
 		Costs:      engine.DailyCosts(w, c),
 	}
 	if view.Company.Inventory == nil {
@@ -197,18 +212,19 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	speed := w.SpeedFactor()
 	for _, b := range c.Buildings {
-		producer := b.Kind == "fab" || b.Kind == "test_lab"
+		producer := engine.IsProducer(b.Kind)
 		if producer && b.Operational() {
 			spec := engine.Buildings[b.Kind]
 			view.Load.PowerNeeded += spec.PowerKW * b.Level
 			view.Load.EngineersNeeded += spec.Engineers * b.Level
 		}
 		row := buildingView{
-			Building:      b,
-			Ready:         b.Operational(),
-			SecondsLeft:   max(0, b.ReadyAt-w.Time),
-			Producer:      producer,
-			AllowedGrades: []string{},
+			Building:        b,
+			Ready:           b.Operational(),
+			SecondsLeft:     max(0, b.ReadyAt-w.Time),
+			Producer:        producer,
+			AllowedGrades:   []string{},
+			AllowedProducts: []string{},
 		}
 		if b.Level < engine.MaxBuildingLevel {
 			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
@@ -234,6 +250,16 @@ func buildView(w *engine.World, companyID int64) roundView {
 			if running {
 				view.Production.Tested += row.OutputPerDay
 				view.Production.Chips[grade] += row.ChipsPerDay
+			}
+		case "assembly_line":
+			view.Production.AssemblyCapacity += row.OutputPerDay
+			if running {
+				view.Production.Modules[cmp.Or(b.Setting, "dimm")] += row.OutputPerDay
+			}
+			for _, p := range engine.Products {
+				if engine.Recipes[p].MinLevel <= b.Level {
+					row.AllowedProducts = append(row.AllowedProducts, p)
+				}
 			}
 		}
 		if b.Kind == "test_lab" {
@@ -309,6 +335,10 @@ func buildView(w *engine.World, companyID int64) roundView {
 	for _, grade := range engine.Grades {
 		chips[grade] = engine.ChipsPerWaferFor(grade, c.Archetype)
 	}
+	recipes := map[string]recipe{}
+	for p, r := range engine.Recipes {
+		recipes[p] = recipe{Chip: r.Chip, Chips: r.Chips, PartCost: r.PartCost, MinLevel: r.MinLevel}
+	}
 	view.Rules = rules{
 		HireCost:          engine.HireCost,
 		MaxQueue:          engine.MaxQueuedConstructions,
@@ -322,6 +352,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		MinTestLabLevel:   engine.MinTestLabLevel,
 		ChipsPerWafer:     chips,
 		Grades:            engine.Grades,
+		Products:          engine.Products,
+		Recipes:           recipes,
 		Items:             engine.Items,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,

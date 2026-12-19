@@ -194,7 +194,7 @@ func (t *Turn) spendable() int64 {
 func (t *Turn) planned(f func(spec engine.BuildingSpec, level int64) int64) int64 {
 	var sum int64
 	for _, b := range t.Company.Buildings {
-		if b.Kind == "fab" || b.Kind == "test_lab" {
+		if engine.IsProducer(b.Kind) {
 			sum += f(engine.Buildings[b.Kind], b.Level)
 		}
 	}
@@ -238,7 +238,7 @@ func (t *Turn) options() []any {
 	if t.constructing() < engine.MaxConcurrentConstructions {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
-			if kind != "test_lab" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
+			if kind != "test_lab" && kind != "assembly_line" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
 				kinds = append(kinds, kind)
 			}
 		}
@@ -254,6 +254,16 @@ func (t *Turn) options() []any {
 			}
 			shapes = append(shapes, shape("build", map[string]any{
 				"kind": map[string]any{"const": "test_lab"}, "grade": enum(grades)}, "kind", "grade"))
+		}
+		if t.assembles() && engine.LevelCost("assembly_line", 1, c.Archetype) <= spendable {
+			var products []string
+			for _, p := range engine.Products {
+				if engine.Recipes[p].MinLevel <= 1 {
+					products = append(products, p)
+				}
+			}
+			shapes = append(shapes, shape("build", map[string]any{
+				"kind": map[string]any{"const": "assembly_line"}, "product": enum(products)}, "kind", "product"))
 		}
 		var upgradable []int64
 		for _, b := range c.Buildings {
@@ -272,20 +282,25 @@ func (t *Turn) options() []any {
 	if spare := c.Engineers - t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l }); spare > 0 {
 		shapes = append(shapes, shape("fire", map[string]any{"count": intRange(1, spare)}, "count"))
 	}
-	for _, lab := range c.Buildings {
-		if lab.Kind != "test_lab" {
-			continue
-		}
-		if grades := t.betterGrades(lab); len(grades) > 0 {
-			shapes = append(shapes, shape("configure", map[string]any{
-				"building_id": map[string]any{"const": lab.ID}, "grade": enum(grades)}, "building_id", "grade"))
+	for _, b := range c.Buildings {
+		switch b.Kind {
+		case "test_lab":
+			if grades := t.betterGrades(b); len(grades) > 0 {
+				shapes = append(shapes, shape("configure", map[string]any{
+					"building_id": map[string]any{"const": b.ID}, "grade": enum(grades)}, "building_id", "grade"))
+			}
+		case "assembly_line":
+			if products := t.betterProducts(b); len(products) > 0 {
+				shapes = append(shapes, shape("configure", map[string]any{
+					"building_id": map[string]any{"const": b.ID}, "product": enum(products)}, "building_id", "product"))
+			}
 		}
 	}
 	for _, item := range engine.Items {
 		if held := c.Amount(item); held > 0 {
 			lo, hi := priceBounds(w, item, "sell")
 			shapes = append(shapes, shape("sell", map[string]any{
-				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, held), "price": priceRange(lo, hi),
+				"item": map[string]any{"const": deal.ItemKey(item)}, "amount": intRange(1, held), "price": priceRange(lo, hi),
 			}, "item", "amount", "price"))
 		}
 		if !t.buys(item) {
@@ -294,7 +309,7 @@ func (t *Turn) options() []any {
 		lo, hi := priceBounds(w, item, "buy")
 		if n := min(c.FreeStorage(), spendable/max(lo, 1)); n > 0 {
 			shapes = append(shapes, shape("buy", map[string]any{
-				"item": map[string]any{"const": itemKeys[item]}, "amount": intRange(1, n), "price": priceRange(lo, hi),
+				"item": map[string]any{"const": deal.ItemKey(item)}, "amount": intRange(1, n), "price": priceRange(lo, hi),
 			}, "item", "amount", "price"))
 		}
 	}
@@ -328,23 +343,6 @@ func (t *Turn) Schema() json.RawMessage {
 	return data
 }
 
-var itemKeys = map[string]string{
-	engine.Wafer: "wafer", engine.Chip("commodity"): "commodity", engine.Chip("server"): "server", engine.Chip("hbm"): "hbm",
-}
-
-var itemNames = map[string]string{
-	engine.Wafer: "wafers", engine.Chip("commodity"): "commodity DRAM", engine.Chip("server"): "server DRAM", engine.Chip("hbm"): "HBM",
-}
-
-func itemByKey(key string) string {
-	for item, k := range itemKeys {
-		if k == key {
-			return item
-		}
-	}
-	return ""
-}
-
 func cr(cents int64) string { return engine.FormatCredits(cents) }
 
 func percent(bps int64) string { return fmt.Sprintf("%g", float64(bps)/100) }
@@ -358,6 +356,7 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			Action     string  `json:"action"`
 			Kind       string  `json:"kind"`
 			Grade      string  `json:"grade"`
+			Product    string  `json:"product"`
 			BuildingID int64   `json:"building_id"`
 			Count      int64   `json:"count"`
 			Item       string  `json:"item"`
@@ -400,8 +399,11 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			offered = true
 		case "build":
 			p := engine.Params{"kind": a.Kind}
-			if a.Kind == "test_lab" {
+			switch a.Kind {
+			case "test_lab":
 				p["grade"] = a.Grade
+			case "assembly_line":
+				p["product"] = a.Product
 			}
 			add("build", p)
 		case "upgrade":
@@ -411,9 +413,13 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 		case "fire":
 			add("fire", engine.Params{"count": a.Count})
 		case "configure":
-			add("configure", engine.Params{"building_id": a.BuildingID, "grade": a.Grade})
+			if a.Product != "" {
+				add("configure", engine.Params{"building_id": a.BuildingID, "product": a.Product})
+			} else {
+				add("configure", engine.Params{"building_id": a.BuildingID, "grade": a.Grade})
+			}
 		case "sell", "buy":
-			item := itemByKey(a.Item)
+			item := deal.ItemByKey(a.Item)
 			add("place_order", engine.Params{"item": item, "side": a.Action,
 				"price": max(engine.MinPrice, int64(a.Price*100+0.5)), "amount": a.Amount})
 		case "cancel":
@@ -476,7 +482,7 @@ func (t *Turn) Facts() string {
 	var stock []string
 	for _, item := range engine.Items {
 		if n := c.Amount(item); n > 0 {
-			stock = append(stock, fmt.Sprintf("%d %s", n, itemNames[item]))
+			stock = append(stock, fmt.Sprintf("%d %s", n, deal.ItemName(item)))
 		}
 	}
 	if len(stock) == 0 {
@@ -485,7 +491,7 @@ func (t *Turn) Facts() string {
 	fmt.Fprintf(&b, "Stock: %s.\n", strings.Join(stock, ", "))
 	for _, o := range w.Market.Orders {
 		if o.CompanyID == c.ID {
-			fmt.Fprintf(&b, "Open order #%d: %s %d %s at %s cr.\n", o.ID, o.Side, o.Amount, itemNames[o.Item], cr(o.Price))
+			fmt.Fprintf(&b, "Open order #%d: %s %d %s at %s cr.\n", o.ID, o.Side, o.Amount, deal.ItemName(o.Item), cr(o.Price))
 		}
 	}
 
@@ -495,7 +501,7 @@ func (t *Turn) Facts() string {
 		if p, ok := w.Market.LastTrade[item]; ok {
 			last = cr(p)
 		}
-		fmt.Fprintf(&b, "- %s: bid %s, ask %s, last trade %s\n", itemNames[item],
+		fmt.Fprintf(&b, "- %s: bid %s, ask %s, last trade %s\n", deal.ItemName(item),
 			cr(engine.WorldBid(w, item)), cr(engine.WorldAsk(w, item)), last)
 	}
 	for _, k := range w.Contracts {
@@ -554,6 +560,8 @@ func rules(archetype string, speed int64) string {
 			fmt.Fprintf(&b, ", makes %d wafers a day per level, needs %d kW and %d engineers per level", s.OutputPerDay, s.PowerKW, s.Engineers)
 		case "test_lab":
 			fmt.Fprintf(&b, ", turns %d wafers a day per level into chips, needs %d kW and %d engineer per level", s.OutputPerDay, s.PowerKW, s.Engineers)
+		case "assembly_line":
+			fmt.Fprintf(&b, ", assembles %d modules a day per level from chips, needs %d kW and %d engineers per level", s.OutputPerDay, s.PowerKW, s.Engineers)
 		}
 		b.WriteString("\n")
 	}
@@ -563,6 +571,17 @@ func rules(archetype string, speed int64) string {
 	}
 	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d.\n",
 		strings.Join(chips, " or "), engine.MinTestLabLevel["hbm"])
+	var modules []string
+	for _, p := range engine.Products {
+		r := engine.Recipes[p]
+		m := fmt.Sprintf("%s from %d %s chips and a %s cr part", deal.ItemName(engine.Module(p)), r.Chips,
+			strings.TrimPrefix(r.Chip, "chip:"), cr(r.PartCost))
+		if r.MinLevel > 1 {
+			m += fmt.Sprintf(" (line level %d)", r.MinLevel)
+		}
+		modules = append(modules, m)
+	}
+	fmt.Fprintf(&b, "- An assembly line makes %s; the part is paid from capital as it assembles.\n", strings.Join(modules, ", "))
 	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes %d.%d times as long. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
@@ -571,7 +590,7 @@ func rules(archetype string, speed int64) string {
 		cr(engine.PowerCostPerKWDay), percent(engine.MaintenanceBPSPerDay), cr(engine.StorageCostPerUnitDay))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
-	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all chip sales by value, where HBM counts %d times, and up to %d for reputation.\n",
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips and modules by value, where HBM chips and stacks count %d times, and up to %d for reputation.\n",
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)
 	return b.String()
 }
@@ -647,7 +666,7 @@ func Remember(w *engine.World, events []game.StoredEvent) []string {
 		if k.side == "sell" {
 			verb = "sold"
 		}
-		memory = append(memory, fmt.Sprintf("%s %d %s at %s cr on average", verb, s[0], itemNames[k.item], cr(s[1]/s[0])))
+		memory = append(memory, fmt.Sprintf("%s %d %s at %s cr on average", verb, s[0], deal.ItemName(k.item), cr(s[1]/s[0])))
 	}
 	return memory[:min(len(memory), 15)]
 }
@@ -668,10 +687,39 @@ func Decide(w *engine.World, totalTicks int64) []engine.Action {
 // buys says whether buying the item makes sense for the company: a broker
 // trades everything, a producer buys only wafers, and only for test labs.
 func (t *Turn) buys(item string) bool {
-	if t.Company.Archetype == "broker" {
-		return true
+	return deal.Uses(t.Company, item)
+}
+
+// assembles says whether an assembly line would have chips to work with:
+// the company tests chips itself or is a module assembler, which buys them.
+func (t *Turn) assembles() bool {
+	return t.levels("test_lab") > 0 || t.Company.Archetype == "module_assembler"
+}
+
+// moduleMargin is what one module earns over its chips at the world's ask
+// and its part.
+func (t *Turn) moduleMargin(product string) int64 {
+	r := engine.Recipes[product]
+	return engine.WorldBid(t.World, engine.Module(product)) - r.Chips*engine.WorldAsk(t.World, r.Chip) - r.PartCost
+}
+
+// betterProducts are the products the line can make that earn at least 10%
+// more per module than its current one, or anything that earns when the
+// current one does not.
+func (t *Turn) betterProducts(line engine.Building) []string {
+	current := line.Setting
+	if current == "" {
+		current = "dimm"
 	}
-	return item == engine.Wafer && t.levels("test_lab") > 0
+	now := t.moduleMargin(current)
+	var out []string
+	for _, p := range engine.Products {
+		then := t.moduleMargin(p)
+		if p != current && engine.Recipes[p].MinLevel <= line.Level && then > 0 && (now <= 0 || then*10 >= now*11) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // situation spells out what limits the company now, the reasoning a small
@@ -726,6 +774,31 @@ func (t *Turn) situation() string {
 			made, tested, made-tested)
 	}
 	fmt.Fprintf(&b, "- You hold %d wafers now; capacities above are per day, not stock.\n", wafers)
+	for _, line := range c.Buildings {
+		if line.Kind != "assembly_line" || !line.Operational() {
+			continue
+		}
+		product := line.Setting
+		if product == "" {
+			product = "dimm"
+		}
+		r := engine.Recipes[product]
+		need := engine.Buildings["assembly_line"].OutputPerDay * line.Level * r.Chips
+		fmt.Fprintf(&b, "- Assembly line #%d makes %s and needs %d %s chips a day; you hold %d. Each module earns about %s cr over its chips at the ask.\n",
+			line.ID, deal.ItemName(engine.Module(product)), need, strings.TrimPrefix(r.Chip, "chip:"), c.Amount(r.Chip), cr(t.moduleMargin(product)))
+	}
+	if t.levels("assembly_line") == 0 && t.assembles() {
+		best, margin := "", int64(0)
+		for _, p := range engine.Products {
+			if m := t.moduleMargin(p); engine.Recipes[p].MinLevel <= 1 && m > margin {
+				best, margin = p, m
+			}
+		}
+		if best != "" {
+			fmt.Fprintf(&b, "- An assembly line making %s would earn about %s cr per module over buying its chips, %d modules a day.\n",
+				deal.ItemName(engine.Module(best)), cr(margin), engine.Buildings["assembly_line"].OutputPerDay)
+		}
+	}
 	staff := t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l })
 	if c.Engineers < staff && t.spendable() >= engine.HireCost {
 		b.WriteString("- You have fewer engineers than your fabs and labs need, so some stand idle: hire.\n")

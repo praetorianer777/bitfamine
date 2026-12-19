@@ -52,9 +52,9 @@ The world has three customer segments. Each has a demand in units per day for it
 
 | Segment | Product | Base demand per day | Reference price | Elasticity |
 |---|---|---|---|---|
-| Consumer (PCs, phones) | Consumer DIMM | 1,500 | 22 cr | high (1.5) |
-| Server (cloud, enterprise) | Server RDIMM | 800 | 55 cr | medium (1.0) |
-| AI (training clusters) | HBM stack | 120 | 260 cr | low (0.5) |
+| Consumer (PCs, phones) | Consumer DIMM | 1,500 | 24 cr | high (1.5) |
+| Server (cloud, enterprise) | Server RDIMM | 800 | 62 cr | medium (1.0) |
+| AI (training clusters) | HBM stack | 120 | 280 cr | low (0.5) |
 | AI compute | Compute unit-days | 400 | 9 cr | low (0.5) |
 | Industrial (chips) | Chips, per grade | as WorldDailyVolume today | as BasePrices today | high (1.5) |
 

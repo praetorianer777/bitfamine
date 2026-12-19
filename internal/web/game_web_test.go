@@ -616,3 +616,26 @@ func TestAdminPutsLLMCompaniesOnBackends(t *testing.T) {
 		t.Error("an unknown backend was set")
 	}
 }
+
+func TestAssemblyLinesCanBeBuiltOverTheAPI(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	c.join(round, "Root Modules", "module_assembler")
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{}); status != 200 {
+		t.Fatalf("start: %d %v", status, body)
+	}
+	if status, body := c.act(round, "build", map[string]any{"kind": "assembly_line", "product": "rdimm"}); status != 200 && status != 201 {
+		t.Fatalf("build: %d %v", status, body)
+	}
+	view := c.view(round)
+	for _, b := range view["buildings"].([]any) {
+		if b := b.(map[string]any); b["kind"] == "assembly_line" {
+			if b["setting"] != "rdimm" {
+				t.Fatalf("line %v", b)
+			}
+			return
+		}
+	}
+	t.Fatalf("no assembly line in %v", view["buildings"])
+}

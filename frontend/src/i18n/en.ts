@@ -185,6 +185,9 @@ export const en = {
     flowWafers: "Wafers in stock",
     flowLabs: "Test labs",
     flowChips: "Chips",
+    flowLines: "Assembly lines",
+    flowModules: "Modules",
+    flowModulesUnit: "modules",
     flowWafersUnit: "wafers",
     flowStored: "stored",
     flowInStock: "{n} in stock",
@@ -207,8 +210,10 @@ export const en = {
     hintNoPower: "Not enough power: a producer stands still.",
     hintNoEngineers: "Not enough engineers: a producer stands still.",
     hintNoWafers: "Your test labs ran out of wafers.",
+    hintNoChips: "Your assembly lines ran out of chips: buy some on the market or test your own.",
+    hintNoCash: "Your assembly lines stand still: there is no money for PCBs and interposers.",
     hintStorage: "Your warehouse is (almost) full.",
-    hintSellChips: "Chips worth about {value} are waiting in stock.",
+    hintSellChips: "Goods worth about {value} are waiting in stock.",
     hintAllGood: "Everything is running. Lean back – or expand.",
     doBuild: "Build {kind} · {cost}",
     doHire_one: "Hire {count} engineer · {cost}",
@@ -219,6 +224,8 @@ export const en = {
     readyIn: "ready in {time}",
     fabOutput: "{n} wafers per day",
     labOutput: "{wafers} wafers → {chips} {grade} chips per day",
+    lineOutput: "{chips} {chip} chips → {n} {product} per day",
+    productForLine: "Product for the assembly line",
     upgradeHint: "A level doubles the cost and adds the base output once more.",
     engineersShort_one: "{count} engineer",
     engineersShort_other: "{count} engineers",
@@ -290,7 +297,7 @@ export const en = {
     strategies: {
       integrated: "Integrated: fabs and test labs",
       foundry: "Foundry: sells wafers",
-      assembler: "Assembler: buys wafers, sells chips",
+      assembler: "Assembler: buys chips, sells modules",
       trader: "Trader: makes a market",
     },
   },
@@ -314,6 +321,8 @@ export const en = {
       grid: "{capacity} kW more power for fabs and labs.",
       fab: "Makes {output} wafers a day.",
       test_lab: "Tests {output} wafers a day into chips.",
+      assembly_line:
+        "Assembles {output} modules a day from chips: DIMMs, RDIMMs and, from level 2, HBM stacks. It buys the PCBs and interposers itself.",
     },
     archetypeInfo: {
       fab_startup: "Fabs cost 25 % less.",
@@ -327,6 +336,7 @@ export const en = {
       grid: "Grid connection",
       fab: "Fab",
       test_lab: "Test lab",
+      assembly_line: "Assembly line",
       building: "Building",
     },
     grades: {
@@ -339,6 +349,9 @@ export const en = {
       "chip:commodity": "Commodity DRAM",
       "chip:server": "Server DRAM",
       "chip:hbm": "HBM",
+      "module:dimm": "Consumer DIMM",
+      "module:rdimm": "Server RDIMM",
+      "module:hbm_stack": "HBM stack",
     },
     sides: {
       buy: "buy",
@@ -348,6 +361,8 @@ export const en = {
       no_power: "not enough power",
       no_engineers: "not enough engineers",
       no_wafers: "out of wafers",
+      no_chips: "out of chips",
+      no_cash: "no money for PCBs",
       storage_full: "warehouse full",
     },
     reasons: {
@@ -376,7 +391,7 @@ export const en = {
       upgrade: "Upgrade",
       hire: "Hiring",
       fire: "Letting go",
-      configure: "Switching a test lab",
+      configure: "Switching",
       place_order: "Order",
       cancel_order: "Cancellation",
       cancel_construction: "Cancelling a construction",
@@ -514,7 +529,7 @@ export const en = {
     previewHint:
       "Only admins see this before the round ends. Players see the results once it is finished.",
     scoring:
-      "Score: up to {value} points for company value (against the most valuable company), {market} for the market share in chip sales by value (HBM counts double), {reputation} for reputation.",
+      "Score: up to {value} points for company value (against the most valuable company), {market} for the market share in sales of chips and modules by value (HBM counts double), {reputation} for reputation.",
     ranking: "Ranking",
     you: "you",
     value: "value",

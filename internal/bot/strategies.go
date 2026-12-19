@@ -87,37 +87,109 @@ func foundry(t *turn) {
 	}
 }
 
-// glut tells whether the chips on hand or in open sell orders exceed half a
-// day of the labs' output: the market takes no more, so more labs would only
-// cost salaries.
-func (t *turn) glut(labUse int64) bool {
-	var unsold, daily int64
-	for _, grade := range engine.Grades {
-		unsold += t.c.Amount(engine.Chip(grade))
-		for _, o := range t.orders(engine.Chip(grade), "sell") {
-			unsold += o.Amount
-		}
-		daily = max(daily, labUse*engine.ChipsPerWaferFor(grade, t.c.Archetype))
-	}
-	return unsold*2 > daily
+// moduleMargin is what one module of product earns over its chips at the
+// world's ask and its part.
+func (t *turn) moduleMargin(product string) int64 {
+	r := engine.Recipes[product]
+	return engine.WorldBid(t.w, engine.Module(product)) - r.Chips*engine.WorldAsk(t.w, r.Chip) - r.PartCost
 }
 
-// assembler buys wafers for a day of work, tests them into chips and adds labs
-// while the chips from a wafer, less the lab's upkeep, fetch 10% more than the
-// wafer costs. While its chips do not sell, it buys no wafers and adds no labs.
+// bestProduct is the product an assembly line of the level earns most with.
+func (t *turn) bestProduct(level int64) string {
+	best := ""
+	for _, p := range engine.Products {
+		if level >= engine.Recipes[p].MinLevel && (best == "" || t.moduleMargin(p) > t.moduleMargin(best)) {
+			best = p
+		}
+	}
+	return best
+}
+
+// tuneLines switches assembly lines to the best product once it earns 10%
+// more than the current one, or the current one earns nothing. It returns
+// the product of every running line after the switch.
+func (t *turn) tuneLines() map[int64]string {
+	products := map[int64]string{}
+	for _, b := range t.c.Buildings {
+		if b.Kind != "assembly_line" || !b.Operational() {
+			continue
+		}
+		current := cmp.Or(b.Setting, "dimm")
+		best := t.bestProduct(b.Level)
+		now, then := t.moduleMargin(current), t.moduleMargin(best)
+		products[b.ID] = current
+		if best != current && then > 0 && (now <= 0 || then*10 > now*11) {
+			t.do("configure", engine.Params{"building_id": b.ID, "product": best})
+			products[b.ID] = best
+		}
+	}
+	return products
+}
+
+// moduleGlut tells whether the modules on hand or in open sell orders exceed
+// half a day of the lines' output.
+func (t *turn) moduleGlut(lineUse int64) bool {
+	var unsold int64
+	for _, p := range engine.Products {
+		unsold += t.c.Amount(engine.Module(p))
+		for _, o := range t.orders(engine.Module(p), "sell") {
+			unsold += o.Amount
+		}
+	}
+	return unsold*2 > lineUse
+}
+
+// assembler buys chips for half a day of assembly, sells the modules and adds a
+// line while a module, less the line's upkeep, earns 10% more than its chips
+// and part cost. While its modules do not sell, it buys no chips and adds no
+// lines.
 func assembler(t *turn) {
 	t.keepStorage()
-	t.tune()
-	labUse := perDay(t, "test_lab")
-	glut := t.glut(labUse)
-	if !glut {
-		t.buy(engine.Wafer, labUse)
+	products := t.tuneLines()
+	lineUse := perDay(t, "assembly_line")
+	glut := t.moduleGlut(lineUse)
+	want := map[string]int64{}
+	for _, b := range t.c.Buildings {
+		if product, running := products[b.ID]; running && t.moduleMargin(product) > 0 {
+			r := engine.Recipes[product]
+			want[r.Chip] += engine.Buildings["assembly_line"].OutputPerDay * b.Level * r.Chips / 2
+		}
 	}
-	t.sellChips(labUse)
-	grade := t.bestGrade(1)
-	if !glut && (t.chipValue(grade)-t.upkeep("test_lab"))*10 > engine.WorldAsk(t.w, engine.Wafer)*11 {
-		t.grow("test_lab", grade)
+	for _, grade := range engine.Grades {
+		chip := engine.Chip(grade)
+		switch {
+		case want[chip] == 0:
+			// Chips of a product the lines no longer make; an open buy for
+			// them would trade with the sale.
+			for _, o := range t.orders(chip, "buy") {
+				t.cancel(o)
+			}
+			t.sell(chip, 0, 1)
+		case !glut:
+			t.buy(chip, want[chip])
+		}
 	}
+	for _, p := range engine.Products {
+		t.sell(engine.Module(p), 0, 1)
+	}
+	product := t.bestProduct(1)
+	r := engine.Recipes[product]
+	chips := engine.Buildings["assembly_line"].OutputPerDay * r.Chips * engine.WorldAsk(t.w, r.Chip) / 4
+	if !glut && t.linesBusy() && t.capital-engine.LevelCost("assembly_line", 1, t.c.Archetype)-t.reserve() > chips &&
+		t.moduleMargin(product)*10 > t.upkeep("assembly_line")*11 {
+		t.grow("assembly_line", product)
+	}
+}
+
+// linesBusy tells whether every assembly line is built and running, so a new
+// one would not just wait for chips or money too.
+func (t *turn) linesBusy() bool {
+	for _, b := range t.planned {
+		if b.Kind == "assembly_line" && (!b.Operational() || b.IdleReason != "") {
+			return false
+		}
+	}
+	return true
 }
 
 // trader makes a market in every item: it bids a cent above the world and asks

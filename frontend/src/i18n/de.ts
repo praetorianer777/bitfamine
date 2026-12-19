@@ -191,6 +191,9 @@ export const de: Messages = {
     flowWafers: "Wafer im Lager",
     flowLabs: "Testlabore",
     flowChips: "Chips",
+    flowLines: "Fließbänder",
+    flowModules: "Module",
+    flowModulesUnit: "Module",
     flowWafersUnit: "Wafer",
     flowStored: "belegt",
     flowInStock: "{n} im Lager",
@@ -213,8 +216,11 @@ export const de: Messages = {
     hintNoPower: "Zu wenig Strom: Eine Anlage steht still.",
     hintNoEngineers: "Zu wenig Engineers: Eine Anlage steht still.",
     hintNoWafers: "Deinen Testlaboren sind die Wafer ausgegangen.",
+    hintNoChips:
+      "Deinen Fließbändern sind die Chips ausgegangen: kaufe welche am Markt oder teste eigene.",
+    hintNoCash: "Deine Fließbänder stehen, weil das Geld für Platinen und Interposer fehlt.",
     hintStorage: "Dein Lager ist (fast) voll.",
-    hintSellChips: "Chips im Wert von etwa {value} liegen im Lager.",
+    hintSellChips: "Ware im Wert von etwa {value} liegt im Lager.",
     hintAllGood: "Alles läuft. Zurücklehnen – oder expandieren.",
     doBuild: "{kind} bauen · {cost}",
     doHire_one: "{count} Engineer einstellen · {cost}",
@@ -225,6 +231,8 @@ export const de: Messages = {
     readyIn: "fertig in {time}",
     fabOutput: "{n} Wafer pro Tag",
     labOutput: "{wafers} Wafer → {chips} {grade}-Chips pro Tag",
+    lineOutput: "{chips} {chip}-Chips → {n} {product} pro Tag",
+    productForLine: "Produkt fürs Fließband",
     upgradeHint: "Jede Stufe verdoppelt den Preis und bringt die Grundleistung einmal mehr.",
     engineersShort_one: "{count} Engineer",
     engineersShort_other: "{count} Engineers",
@@ -297,7 +305,7 @@ export const de: Messages = {
     strategies: {
       integrated: "Integriert: Fabs und Testlabore",
       foundry: "Foundry: verkauft Wafer",
-      assembler: "Montage: kauft Wafer, verkauft Chips",
+      assembler: "Montage: kauft Chips, verkauft Module",
       trader: "Händler: stellt Kurse",
     },
   },
@@ -321,6 +329,8 @@ export const de: Messages = {
       grid: "{capacity} kW mehr Strom für Fabs und Labore.",
       fab: "Stellt {output} Wafer am Tag her.",
       test_lab: "Testet {output} Wafer am Tag zu Chips.",
+      assembly_line:
+        "Baut {output} Module am Tag aus Chips: DIMMs, RDIMMs und ab Stufe 2 HBM-Stacks. Platinen und Interposer kauft es selbst zu.",
     },
     archetypeInfo: {
       fab_startup: "Fabs kosten 25 % weniger.",
@@ -334,6 +344,7 @@ export const de: Messages = {
       grid: "Netzanschluss",
       fab: "Fab",
       test_lab: "Testlabor",
+      assembly_line: "Fließband",
       building: "Gebäude",
     },
     grades: {
@@ -346,6 +357,9 @@ export const de: Messages = {
       "chip:commodity": "Commodity-DRAM",
       "chip:server": "Server-DRAM",
       "chip:hbm": "HBM",
+      "module:dimm": "Consumer-DIMM",
+      "module:rdimm": "Server-RDIMM",
+      "module:hbm_stack": "HBM-Stack",
     },
     sides: {
       buy: "Kauf",
@@ -355,6 +369,8 @@ export const de: Messages = {
       no_power: "zu wenig Strom",
       no_engineers: "zu wenig Engineers",
       no_wafers: "keine Wafer mehr",
+      no_chips: "keine Chips mehr",
+      no_cash: "kein Geld für Platinen",
       storage_full: "Lager voll",
     },
     reasons: {
@@ -383,7 +399,7 @@ export const de: Messages = {
       upgrade: "Ausbau",
       hire: "Einstellung",
       fire: "Entlassung",
-      configure: "Umstellung des Testlabors",
+      configure: "Umstellung",
       place_order: "Order",
       cancel_order: "Stornierung",
       cancel_construction: "Bauabbruch",
@@ -523,7 +539,7 @@ export const de: Messages = {
     previewHint:
       "Vor Rundenende sehen das nur Admins. Spieler sehen das Ergebnis, sobald die Runde beendet ist.",
     scoring:
-      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {market} für den Marktanteil am Chipumsatz (HBM zählt doppelt), {reputation} für den Ruf.",
+      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {market} für den Marktanteil am Umsatz mit Chips und Modulen (HBM zählt doppelt), {reputation} für den Ruf.",
     ranking: "Rangliste",
     you: "du",
     value: "Wert",

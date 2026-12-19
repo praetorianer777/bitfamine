@@ -46,6 +46,9 @@ func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Env
 		if free := c.Amount(item) - 2*Due(w, c.ID, item); free > 0 {
 			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), free/4))
 		}
+		if !Uses(c, item) {
+			continue
+		}
 		ceiling := bps(engine.WorldAsk(w, item), bps(9_500, rep))
 		budget := c.Capital / 3
 		if units := min(c.FreeStorage(), budget/max(1, ceiling)); units > 0 {
@@ -53,6 +56,32 @@ func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Env
 		}
 	}
 	return env
+}
+
+// Uses tells whether the company has a use for item beyond reselling it:
+// wafers for its test labs, chips of the grades its assembly lines take.
+// Brokers live from reselling, so they use everything.
+func Uses(c *engine.Company, item string) bool {
+	if c.Archetype == "broker" {
+		return true
+	}
+	for _, b := range c.Buildings {
+		switch b.Kind {
+		case "test_lab":
+			if item == engine.Wafer {
+				return true
+			}
+		case "assembly_line":
+			product := b.Setting
+			if product == "" {
+				product = "dimm"
+			}
+			if engine.Recipes[product].Chip == item {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // NPC describes what an NPC corporation trades, from its persona.

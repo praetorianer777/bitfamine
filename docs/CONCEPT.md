@@ -103,7 +103,7 @@ A fab at level 5 thus takes about 10.5 hours. Costs keep doubling per level.
 
 ### 4.7 Winning
 
-A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share in chip sales by value (HBM weighted double, since the AI boom wants it), and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
+A round ends after a fixed duration (e.g. 5 weeks). The score combines company value (assets + capital − debt), market share in sales of chips and modules by value (HBM chips and stacks weighted double, since the AI boom wants them), and reputation. Side titles at round end: "Most Sued", "Best Liar", "Biggest Gray-Market Profit", and so on, awarded by code from statistics.
 
 ## 5. LLM-driven dynamics
 

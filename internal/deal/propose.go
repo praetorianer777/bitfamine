@@ -210,7 +210,30 @@ func Find(ps []Proposal, key string) (Proposal, bool) {
 
 var itemKeys = map[string]string{
 	engine.Wafer: "wafer", engine.Chip("commodity"): "commodity", engine.Chip("server"): "server",
-	engine.Chip("hbm"): "hbm",
+	engine.Chip("hbm"): "hbm", engine.Module("dimm"): "dimm", engine.Module("rdimm"): "rdimm",
+	engine.Module("hbm_stack"): "hbm_stack",
+}
+
+var itemNames = map[string]string{
+	engine.Wafer: "wafers", engine.Chip("commodity"): "commodity DRAM", engine.Chip("server"): "server DRAM",
+	engine.Chip("hbm"): "HBM", engine.Module("dimm"): "consumer DIMMs", engine.Module("rdimm"): "server RDIMMs",
+	engine.Module("hbm_stack"): "HBM stacks",
+}
+
+// ItemKey is the short name of an item in LLM schemas, such as "commodity".
+func ItemKey(item string) string { return itemKeys[item] }
+
+// ItemName is how prompts name an item, such as "commodity DRAM".
+func ItemName(item string) string { return itemNames[item] }
+
+// ItemByKey is the item an LLM named by its key, "" for none.
+func ItemByKey(key string) string {
+	for item, k := range itemKeys {
+		if k == key {
+			return item
+		}
+	}
+	return ""
 }
 
 func budget(l Limits) string {

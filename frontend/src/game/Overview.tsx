@@ -1,6 +1,8 @@
 import {
   ArrowRight,
+  Boxes,
   CircuitBoard,
+  Cpu,
   Factory,
   FlaskConical,
   History,
@@ -138,7 +140,13 @@ export function Flow({ view }: { view: RoundView }) {
     view.buildings.some((b) => b.kind === kind && b.ready && b.idle_reason);
   const reasonOf = (kind: string) =>
     view.buildings.find((b) => b.kind === kind && b.ready && b.idle_reason)?.idle_reason;
-  const chipStock = view.market.filter((m) => m.item !== "wafer").reduce((s, m) => s + m.stock, 0);
+  const stockOf = (prefix: string) =>
+    view.market.filter((m) => m.item.startsWith(prefix)).reduce((s, m) => s + m.stock, 0);
+  const chipStock = stockOf("chip:");
+  const moduleStock = stockOf("module:");
+  const modulesPerDay = Object.values(p.modules).reduce((s, n) => s + n, 0);
+  const assembling = p.assembly_capacity > 0 || moduleStock > 0;
+  const lineReason = reasonOf("assembly_line");
   const chipsPerDay = Object.values(p.chips).reduce((s, n) => s + n, 0);
   const wafers = view.company.inventory.wafer ?? 0;
   const perDay = (n: number) => t("dashboard.perDay", { n: number(n) });
@@ -189,7 +197,27 @@ export function Flow({ view }: { view: RoundView }) {
           sub={t("dashboard.flowInStock", { n: number(chipStock) })}
           tone={chipsPerDay || chipStock ? "accent" : "neutral"}
         />
-        <Connector active={chipStock > 0 || wafers > 0} blocked={false} />
+        {assembling && (
+          <>
+            <Connector active={modulesPerDay > 0} blocked={lineReason === "no_chips"} />
+            <Node
+              icon={<Cpu className="size-5" />}
+              title={t("dashboard.flowLines")}
+              value={p.assembly_capacity ? perDay(modulesPerDay) : t("dashboard.none")}
+              sub={lineReason ? d.idle(lineReason) : t("dashboard.flowModulesUnit")}
+              tone={blocked("assembly_line") ? "bad" : p.assembly_capacity ? "accent" : "neutral"}
+            />
+            <Connector active={modulesPerDay > 0} blocked={false} />
+            <Node
+              icon={<Boxes className="size-5" />}
+              title={t("dashboard.flowModules")}
+              value={number(moduleStock)}
+              sub={t("dashboard.flowInStock", { n: number(moduleStock) })}
+              tone={moduleStock || modulesPerDay ? "accent" : "neutral"}
+            />
+          </>
+        )}
+        <Connector active={chipStock > 0 || wafers > 0 || moduleStock > 0} blocked={false} />
         <Node
           icon={<Landmark className="size-5" />}
           title={t("dashboard.marketTitle")}
@@ -238,7 +266,7 @@ export function Hints({
     });
   }
   const has = (kind: string) => view.buildings.some((b) => b.kind === kind);
-  if (!has("fab") && !has("test_lab")) {
+  if (!has("fab") && !has("test_lab") && !has("assembly_line")) {
     hints.push({
       key: "first",
       tone: "accent",
@@ -304,6 +332,12 @@ export function Hints({
         </Button>
       ),
     });
+  }
+  if (reasons.has("no_chips")) {
+    hints.push({ key: "chips", tone: "bad", text: t("dashboard.hintNoChips") });
+  }
+  if (reasons.has("no_cash")) {
+    hints.push({ key: "cash", tone: "bad", text: t("dashboard.hintNoCash") });
   }
   if (reasons.has("storage_full") || view.load.stored > view.load.storage * 0.85) {
     hints.push({

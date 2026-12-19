@@ -201,7 +201,8 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	setting := ""
-	if kind == "test_lab" {
+	switch kind {
+	case "test_lab":
 		setting = "commodity"
 		if _, given := p["grade"]; given {
 			if setting, err = choiceParam(p, "grade", Grades); err != nil {
@@ -209,6 +210,16 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 			}
 		}
 		if MinTestLabLevel[setting] > 1 {
+			return nil, reject("level_too_low")
+		}
+	case "assembly_line":
+		setting = "dimm"
+		if _, given := p["product"]; given {
+			if setting, err = choiceParam(p, "product", Products); err != nil {
+				return nil, err
+			}
+		}
+		if Recipes[setting].MinLevel > 1 {
 			return nil, reject("level_too_low")
 		}
 	}

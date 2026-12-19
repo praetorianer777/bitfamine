@@ -21,13 +21,13 @@ import (
 // actionFields lists the parameters each action takes. Anything else a client
 // sends is dropped; the engine validates the values.
 var actionFields = map[string][]string{
-	"build":               {"kind", "grade"},
+	"build":               {"kind", "grade", "product"},
 	"upgrade":             {"building_id"},
 	"cancel_construction": {"building_id"},
 	"cancel_queued":       {"queue_id"},
 	"hire":                {"count"},
 	"fire":                {"count"},
-	"configure":           {"building_id", "grade"},
+	"configure":           {"building_id", "grade", "product"},
 	"place_order":         {"item", "side", "price", "amount"},
 	"cancel_order":        {"order_id"},
 	"offer_contract": {"reply_to", "side", "to", "item", "units_per_day", "days", "start_in_days", "price",
