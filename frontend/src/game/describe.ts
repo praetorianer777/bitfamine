@@ -42,9 +42,16 @@ export function useDescribe(buildings: Building[] = []) {
   function action(kind: string, p: Params): string {
     switch (kind) {
       case "build":
-        return p.kind === "test_lab" && p.grade
-          ? t("game.actions.buildLab", { kind: building(p.kind), grade: grade(p.grade) })
-          : t("game.actions.build", { kind: building(p.kind) });
+        if (p.kind === "test_lab" && p.grade) {
+          return t("game.actions.buildLab", { kind: building(p.kind), grade: grade(p.grade) });
+        }
+        if (p.kind === "assembly_line" && p.product) {
+          return t("game.actions.buildLab", {
+            kind: building(p.kind),
+            grade: item(`module:${p.product}`),
+          });
+        }
+        return t("game.actions.build", { kind: building(p.kind) });
       case "upgrade":
         return t("game.actions.upgrade", { building: buildingName(p.building_id) });
       case "cancel_construction":
@@ -57,7 +64,7 @@ export function useDescribe(buildings: Building[] = []) {
       case "configure":
         return t("game.actions.configure", {
           building: buildingName(p.building_id),
-          grade: grade(p.grade),
+          grade: p.product ? item(`module:${p.product}`) : grade(p.grade),
         });
       case "place_order":
         return t("game.actions.place_order", {
@@ -138,8 +145,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
       case "configure_done":
         return t("game.events.configure_done", {
-          building: buildingName(p.building_id, "test_lab"),
-          grade: grade(p.grade),
+          building: buildingName(p.building_id, p.product ? "assembly_line" : "test_lab"),
+          grade: p.product ? item(`module:${p.product}`) : grade(p.grade),
         });
       case "payroll":
         return t("game.events.payroll", { amount: money(p.amount) });

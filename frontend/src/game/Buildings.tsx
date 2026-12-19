@@ -1,6 +1,7 @@
 import {
   Building2,
   Construction,
+  Cpu,
   Factory,
   FlaskConical,
   Hammer,
@@ -25,7 +26,13 @@ export const buildingIcons: Record<string, LucideIcon> = {
   grid: Zap,
   fab: Factory,
   test_lab: FlaskConical,
+  assembly_line: Cpu,
 };
+
+/** The setting a building runs on when none was chosen. */
+function defaultSetting(kind: string): string {
+  return kind === "assembly_line" ? "dimm" : "commodity";
+}
 
 function Levels({ level, max }: { level: number; max: number }) {
   return (
@@ -125,9 +132,11 @@ function BuildingCard({
 }) {
   const { t, credits, number } = useI18n();
   const d = useDescribe(view.buildings);
-  const [grade, setGrade] = useState(b.setting || "commodity");
+  const [setting, setSetting] = useState(b.setting || defaultSetting(b.kind));
   const Icon = buildingIcons[b.kind] ?? Building2;
-  const current = b.setting || "commodity";
+  const current = b.setting || defaultSetting(b.kind);
+  const choices = b.kind === "assembly_line" ? b.allowed_products : b.allowed_grades;
+  const field = b.kind === "assembly_line" ? "product" : "grade";
 
   let status = <Badge>{t("dashboard.ready")}</Badge>;
   if (!b.ready) {
@@ -145,6 +154,15 @@ function BuildingCard({
       wafers: number(b.output_per_day),
       chips: number(b.chips_per_day),
       grade: d.grade(current),
+    });
+  }
+  if (b.kind === "assembly_line") {
+    const recipe = view.rules.recipes[current];
+    output = t("dashboard.lineOutput", {
+      chips: number(b.output_per_day * (recipe?.chips ?? 0)),
+      chip: d.item(recipe?.chip ?? ""),
+      n: number(b.output_per_day),
+      product: d.item(`module:${current}`),
     });
   }
 
@@ -173,25 +191,25 @@ function BuildingCard({
       {!b.ready && <Timer b={b} view={view} fetchedAt={fetchedAt} />}
       {output && <p className="text-sm text-muted">{output}</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2">
-        {b.kind === "test_lab" && b.ready && (
+        {(b.kind === "test_lab" || b.kind === "assembly_line") && b.ready && (
           <>
             <Select
-              value={grade}
-              onChange={(e) => setGrade(e.target.value)}
+              value={setting}
+              onChange={(e) => setSetting(e.target.value)}
               aria-label={t("dashboard.switchTo")}
               className="w-auto py-1 text-sm"
             >
-              {b.allowed_grades.map((g) => (
+              {choices.map((g) => (
                 <option key={g} value={g}>
-                  {d.grade(g)}
+                  {b.kind === "assembly_line" ? d.item(`module:${g}`) : d.grade(g)}
                 </option>
               ))}
             </Select>
-            {grade !== current && (
+            {setting !== current && (
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => act("configure", { building_id: b.id, grade })}
+                onClick={() => act("configure", { building_id: b.id, [field]: setting })}
               >
                 {t("dashboard.switchTo")}
               </Button>
@@ -223,7 +241,9 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   const { t, label, credits, number } = useI18n();
   const d = useDescribe();
   const [grade, setGrade] = useState("server");
+  const [product, setProduct] = useState("dimm");
   const grades = view.rules.grades.filter((g) => (view.rules.min_test_lab_level[g] ?? 1) <= 1);
+  const products = view.rules.products.filter((p) => (view.rules.recipes[p]?.min_level ?? 1) <= 1);
   const Icon = buildingIcons[option.kind] ?? Building2;
   const facts = [formatDuration(option.build_seconds)];
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
@@ -260,6 +280,20 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
           ))}
         </Select>
       )}
+      {option.kind === "assembly_line" && (
+        <Select
+          value={product}
+          onChange={(e) => setProduct(e.target.value)}
+          aria-label={t("dashboard.productForLine")}
+          className="py-1 text-sm"
+        >
+          {products.map((p) => (
+            <option key={p} value={p}>
+              {d.item(`module:${p}`)}
+            </option>
+          ))}
+        </Select>
+      )}
       <Button
         className="mt-auto"
         variant="secondary"
@@ -268,7 +302,11 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         onClick={() =>
           act(
             "build",
-            option.kind === "test_lab" ? { kind: option.kind, grade } : { kind: option.kind },
+            option.kind === "test_lab"
+              ? { kind: option.kind, grade }
+              : option.kind === "assembly_line"
+                ? { kind: option.kind, product }
+                : { kind: option.kind },
           )
         }
       >
@@ -390,7 +428,7 @@ export function Buildings({
         }
       >
         {showBuild ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {view.build_options.map((option) => (
               <OptionCard key={option.kind} option={option} view={view} act={act} />
             ))}

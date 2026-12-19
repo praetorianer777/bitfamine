@@ -160,6 +160,7 @@ func strconvF(v float64) string { return fmt.Sprintf("%.2f", v) }
 func TestBuyerBudgetCapsTheTotalNotTheDay(t *testing.T) {
 	w := world(t)
 	buyer := w.Company(2)
+	buyer.Buildings = append(buyer.Buildings, engine.Building{ID: 99, Kind: "test_lab", Level: 1})
 	l, ok := ForCompany(w, buyer, w.Company(1)).Find(engine.Wafer, "buy")
 	if !ok || l.MaxValue != buyer.Capital/3 {
 		t.Fatalf("limits %+v", l)

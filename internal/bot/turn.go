@@ -99,7 +99,11 @@ func (t *turn) build(kind, grade string) bool {
 		return false
 	}
 	p := engine.Params{"kind": kind}
-	if grade != "" {
+	switch {
+	case grade == "":
+	case kind == "assembly_line":
+		p["product"] = grade
+	default:
 		p["grade"] = grade
 	}
 	t.do("build", p)
@@ -217,6 +221,12 @@ func (t *turn) sell(item string, keep, batch int64) {
 func (t *turn) buy(item string, want int64) {
 	price := engine.WorldAsk(t.w, item)
 	have := t.c.Amount(item)
+	// A sale left from before, say of chips a line stopped using, would trade
+	// with the purchase.
+	for _, o := range t.orders(item, "sell") {
+		t.cancel(o)
+		have += o.Amount
+	}
 	for _, o := range t.orders(item, "buy") {
 		if o.Price < price {
 			t.cancel(o)

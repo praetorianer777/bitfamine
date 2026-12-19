@@ -2,7 +2,7 @@
 // world state alone.
 //
 // The score has three parts, in points: company value against the most valuable
-// company, market share in chip sales, and reputation.
+// company, market share in sales of chips and modules, and reputation.
 package score
 
 import (
@@ -16,8 +16,9 @@ import (
 const (
 	ValuePoints  = 600
 	MarketPoints = 250
-	// HBMWeight multiplies HBM sales in the market share: HBM is what the AI
-	// boom wants, but a lone HBM maker must not win the whole share.
+	// HBMWeight multiplies sales of HBM chips and stacks in the market share:
+	// HBM is what the AI boom wants, but a lone HBM maker must not win the
+	// whole share.
 	HBMWeight        = 2
 	ReputationPoints = 150
 	MaxReputation    = 100
@@ -120,10 +121,9 @@ func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
 	return capital, goods
 }
 
-// Compute ranks the companies of people and bots. NPC corporations are part
-// of the world, not competitors: they get no rank and no titles (see #42).
-// chipSales is the company's chip revenue before fees, HBM weighted.
-func chipSales(c *engine.Company) int64 {
+// sales is the company's revenue from chips and modules before fees, HBM
+// chips and stacks weighted.
+func sales(c *engine.Company) int64 {
 	var sum int64
 	for _, grade := range engine.Grades {
 		value := c.Stats.SoldValue[engine.Chip(grade)]
@@ -132,9 +132,18 @@ func chipSales(c *engine.Company) int64 {
 		}
 		sum += value
 	}
+	for _, p := range engine.Products {
+		value := c.Stats.SoldValue[engine.Module(p)]
+		if p == "hbm_stack" {
+			value *= HBMWeight
+		}
+		sum += value
+	}
 	return sum
 }
 
+// Compute ranks the companies of people and bots. NPC corporations are part
+// of the world, not competitors: they get no rank and no titles (see #42).
 func Compute(w *engine.World) Result {
 	var companies []*engine.Company
 	for i := range w.Companies {
@@ -154,7 +163,7 @@ func Compute(w *engine.World) Result {
 		}
 		s.Value = s.Capital + s.Goods + s.Buildings
 		bestValue = max(bestValue, s.Value)
-		marketTotal += chipSales(c)
+		marketTotal += sales(c)
 		standings[i] = s
 	}
 	for i := range standings {
@@ -164,8 +173,8 @@ func Compute(w *engine.World) Result {
 			s.ValuePoints = ValuePoints * s.Value / bestValue
 		}
 		if marketTotal > 0 {
-			s.MarketShareBPS = 10_000 * chipSales(c) / marketTotal
-			s.MarketPoints = MarketPoints * chipSales(c) / marketTotal
+			s.MarketShareBPS = 10_000 * sales(c) / marketTotal
+			s.MarketPoints = MarketPoints * sales(c) / marketTotal
 		}
 		s.ReputationPoints = ReputationPoints * min(max(0, s.Reputation), MaxReputation) / MaxReputation
 		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints

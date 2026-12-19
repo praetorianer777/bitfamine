@@ -233,3 +233,31 @@ func TestOptionsLeaveOutPointlessMoves(t *testing.T) {
 		t.Error("offers building with less than three days of costs in the bank")
 	}
 }
+
+func TestModuleAssemblerIsOfferedLinesAndChips(t *testing.T) {
+	w := engine.NewWorld("seed", 96)
+	c, err := engine.FoundCompany(w, "Qwen Modules", "module_assembler", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Strategy = game.LLMStrategy
+	schema := string(Plan(w, c, 3360, nil).Schema())
+	if !strings.Contains(schema, `"assembly_line"`) || strings.Contains(schema, `"const":"commodity"`) {
+		t.Fatalf("a new module assembler is not offered a line, or may buy chips: %s", schema)
+	}
+	c.Buildings = append(c.Buildings, engine.Building{ID: 50, Kind: "assembly_line", Level: 1, Setting: "dimm"})
+	turn := Plan(w, c, 3360, nil)
+	if !strings.Contains(string(turn.Schema()), `"const":"commodity"`) {
+		t.Error("a line making DIMMs may not buy commodity chips")
+	}
+	if !strings.Contains(turn.Facts(), "Assembly line #50 makes consumer DIMMs") {
+		t.Errorf("the situation does not describe the line:\n%s", turn.Facts())
+	}
+	actions, err := turn.Parse(`{"plan":"Switch.","actions":[{"action":"build","kind":"assembly_line","product":"rdimm"}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0].Params["product"] != "rdimm" {
+		t.Fatalf("actions %+v", actions)
+	}
+}

@@ -219,21 +219,6 @@ func (t *Turn) Default() Choice {
 	return best
 }
 
-var itemKeys = map[string]string{wafer: "wafer", commodity: "commodity", server: "server", hbm: "hbm"}
-
-var itemNames = map[string]string{
-	wafer: "wafers", commodity: "commodity DRAM", server: "server DRAM", hbm: "HBM",
-}
-
-func itemByKey(key string) string {
-	for item, k := range itemKeys {
-		if k == key {
-			return item
-		}
-	}
-	return ""
-}
-
 func cr(cents int64) string { return engine.FormatCredits(cents) }
 
 // Facts is the fact bundle the LLM decides from. Every number a statement
@@ -248,12 +233,12 @@ func (t *Turn) Facts() string {
 		if !slices.Contains(p.Buys, item) && !slices.Contains(p.Sells, item) {
 			continue
 		}
-		stock = append(stock, fmt.Sprintf("%d %s", c.Amount(item), itemNames[item]))
+		stock = append(stock, fmt.Sprintf("%d %s", c.Amount(item), deal.ItemName(item)))
 		switch change := p.Economy.Daily[item]; {
 		case change < 0:
-			daily = append(daily, fmt.Sprintf("you use %d %s", -change, itemNames[item]))
+			daily = append(daily, fmt.Sprintf("you use %d %s", -change, deal.ItemName(item)))
 		case change > 0:
-			daily = append(daily, fmt.Sprintf("you make %d %s", change, itemNames[item]))
+			daily = append(daily, fmt.Sprintf("you make %d %s", change, deal.ItemName(item)))
 		}
 	}
 	fmt.Fprintf(&b, "Your stock: %s.\n", strings.Join(stock, ", "))
@@ -263,7 +248,7 @@ func (t *Turn) Facts() string {
 	var orders []string
 	for _, o := range w.Market.Orders {
 		if o.CompanyID == c.ID {
-			orders = append(orders, fmt.Sprintf("%s %d %s at %s cr", o.Side, o.Amount, itemNames[o.Item], cr(o.Price)))
+			orders = append(orders, fmt.Sprintf("%s %d %s at %s cr", o.Side, o.Amount, deal.ItemName(o.Item), cr(o.Price)))
 		}
 	}
 	if len(orders) > 0 {
@@ -276,7 +261,7 @@ func (t *Turn) Facts() string {
 			last = cr(price)
 		}
 		fmt.Fprintf(&b, "- %s: bid %s, ask %s, last trade %s\n",
-			itemNames[item], cr(engine.WorldBid(w, item)), cr(engine.WorldAsk(w, item)), last)
+			deal.ItemName(item), cr(engine.WorldBid(w, item)), cr(engine.WorldAsk(w, item)), last)
 	}
 	if len(t.Memory) > 0 {
 		b.WriteString("Recently:\n")
@@ -305,7 +290,7 @@ func (t *Turn) Request() llm.Request {
 	b.WriteString("Allowed actions:\n")
 	for _, o := range t.Options {
 		fmt.Fprintf(&b, "- %s %s: amount 1 to %d, price %s to %s cr\n",
-			o.Side, itemNames[o.Item], o.MaxAmount, cr(o.MinPrice), cr(o.MaxPrice))
+			o.Side, deal.ItemName(o.Item), o.MaxAmount, cr(o.MinPrice), cr(o.MaxPrice))
 	}
 	b.WriteString("- wait: place no order this turn\n")
 	b.WriteString("A new order replaces your open order for the same item and side.")
@@ -351,7 +336,7 @@ func (t *Turn) Schema() json.RawMessage {
 	for _, o := range t.Options {
 		shapes = append(shapes, shape(map[string]any{
 			"action": map[string]any{"const": o.Side},
-			"item":   map[string]any{"const": itemKeys[o.Item]},
+			"item":   map[string]any{"const": deal.ItemKey(o.Item)},
 			"amount": map[string]any{"type": "integer", "minimum": 1, "maximum": o.MaxAmount},
 			"price":  map[string]any{"type": "number", "minimum": float64(o.MinPrice) / 100, "maximum": float64(o.MaxPrice) / 100},
 		}, "action", "item", "amount", "price"))
@@ -393,7 +378,7 @@ func (t *Turn) Parse(content string) (Choice, error) {
 		}
 		choice.Offer, choice.OfferMessage = &terms, offer.Message
 	} else if reply.Action != "wait" {
-		item := itemByKey(reply.Item)
+		item := deal.ItemByKey(reply.Item)
 		o, ok := t.option(reply.Action, item)
 		if !ok {
 			return Choice{}, fmt.Errorf("%s %s is not allowed", reply.Action, reply.Item)

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
@@ -156,7 +157,7 @@ func remember(w *engine.World, events []game.StoredEvent) (memory, names []strin
 			verb, prep = "sold", "to"
 		}
 		memory = append(memory, fmt.Sprintf("day %d: %s %d %s %s %s at %s cr on average",
-			k.day, verb, s.amount, itemNames[k.item], prep, k.other, cr(s.value/s.amount)))
+			k.day, verb, s.amount, deal.ItemName(k.item), prep, k.other, cr(s.value/s.amount)))
 	}
 	return memory, names, said
 }

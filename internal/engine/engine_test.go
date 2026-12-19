@@ -404,7 +404,7 @@ func TestIdleReasonsAreReportedOnce(t *testing.T) {
 func idleByKind(c *Company) map[string][]string {
 	out := map[string][]string{}
 	for _, b := range c.Buildings {
-		if isProducer(b.Kind) {
+		if IsProducer(b.Kind) {
 			out[b.Kind] = append(out[b.Kind], b.IdleReason)
 		}
 	}
@@ -541,5 +541,56 @@ func TestFormatCredits(t *testing.T) {
 		if got := FormatCredits(cents); got != want {
 			t.Errorf("%d: %q, want %q", cents, got, want)
 		}
+	}
+}
+
+func TestAssemblyLineTurnsChipsIntoModules(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "assembly_line")
+	c := w.Company(2)
+	c.Add(Chip("commodity"), 1_000)
+	capital := c.Capital
+	w, _ = run(w, tpd, nil)
+	c = w.Company(2)
+	made := c.Amount(Module("dimm"))
+	if made != 1_000/8 {
+		t.Fatalf("made %d dimms", made)
+	}
+	if c.Amount(Chip("commodity")) != 1_000-made*8 || c.Stats.Parts != made*Recipes["dimm"].PartCost {
+		t.Fatalf("chips %d, parts %d", c.Amount(Chip("commodity")), c.Stats.Parts)
+	}
+	if line := firstOfKind(t, c, "assembly_line"); line.IdleReason != "no_chips" {
+		t.Fatalf("idle %q", line.IdleReason)
+	}
+	if c.Capital >= capital-made*Recipes["dimm"].PartCost {
+		t.Fatal("parts were not paid")
+	}
+}
+
+func TestAssemblyLineNeedsCashForParts(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "assembly_line")
+	c := w.Company(2)
+	c.Add(Chip("commodity"), 10_000)
+	c.Capital = 10 * Credit
+	w, _ = run(w, tpd/4, nil)
+	c = w.Company(2)
+	if c.Amount(Module("dimm")) != 10 || firstOfKind(t, c, "assembly_line").IdleReason != "no_cash" {
+		t.Fatalf("dimms %d, idle %q", c.Amount(Module("dimm")), firstOfKind(t, c, "assembly_line").IdleReason)
+	}
+}
+
+func TestHBMStacksNeedLineLevelTwo(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "assembly_line")
+	line := firstOfKind(t, w.Company(2), "assembly_line").ID
+	_, events := Step(w, []Action{act(2, "configure", Params{"building_id": line, "product": "hbm_stack"})})
+	if got := reasons(events); !slices.Equal(got, []string{"level_too_low"}) {
+		t.Fatalf("reasons %v", got)
+	}
+	_, events = Step(w, []Action{act(2, "build", Params{"kind": "assembly_line", "product": "hbm_stack"})})
+	if got := reasons(events); !slices.Equal(got, []string{"level_too_low"}) {
+		t.Fatalf("build reasons %v", got)
+	}
+	w, events = Step(w, []Action{act(2, "configure", Params{"building_id": line, "product": "rdimm"})})
+	if got := kinds(events, 2); len(got) == 0 || got[0] != "configure_done" || firstOfKind(t, w.Company(2), "assembly_line").Setting != "rdimm" {
+		t.Fatalf("events %v", got)
 	}
 }

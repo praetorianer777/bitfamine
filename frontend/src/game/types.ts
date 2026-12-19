@@ -32,6 +32,7 @@ export type Building = {
   producer: boolean;
   upgrade_cost: number | null;
   allowed_grades: string[];
+  allowed_products: string[];
   output_per_day: number;
   chips_per_day: number;
   build_seconds: number;
@@ -183,6 +184,8 @@ export type RoundView = {
     tested: number;
     tested_capacity: number;
     chips: Record<string, number>;
+    modules: Record<string, number>;
+    assembly_capacity: number;
   };
   costs: {
     salaries: number;
@@ -210,6 +213,8 @@ export type RoundView = {
     min_test_lab_level: Record<string, number>;
     chips_per_wafer: Record<string, number>;
     grades: string[];
+    products: string[];
+    recipes: Record<string, { chip: string; chips: number; part_cost: number; min_level: number }>;
     items: string[];
     contracts: {
       slots: number;

@@ -23,7 +23,8 @@ type Building struct {
 	Constructing bool `json:"constructing,omitempty"`
 	// Progress counts unit-seconds of output toward the next whole unit.
 	Progress int64 `json:"progress"`
-	// Setting is the grade a test lab produces; empty means commodity.
+	// Setting is the grade a test lab produces, empty meaning commodity, or
+	// the product an assembly line makes, empty meaning dimm.
 	Setting    string `json:"setting,omitempty"`
 	IdleReason string `json:"idle_reason,omitempty"`
 }
@@ -79,6 +80,8 @@ type Stats struct {
 	Trades   int64 `json:"trades"`
 	Salaries int64 `json:"salaries"`
 	Invested int64 `json:"invested"`
+	// Parts is what assembling paid for PCBs and interposers.
+	Parts int64 `json:"parts,omitempty"`
 	// Power, Maintenance and Storage are the running costs paid.
 	Power       int64 `json:"power,omitempty"`
 	Maintenance int64 `json:"maintenance,omitempty"`
