@@ -46,9 +46,6 @@ type Company struct {
 	// Persona names the character that plays an NPC corporation, see package
 	// npc. The engine ignores it.
 	Persona string `json:"persona,omitempty"`
-	// Model names the LLM backend an LLM player plays on; empty for the
-	// game's main model.
-	Model string `json:"model,omitempty"`
 	// NPC is set for NPC corporations only.
 	NPC *NPCEconomy `json:"npc,omitempty"`
 	// PowerUsed sums the kW drawn by running producers in every tick since

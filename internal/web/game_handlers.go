@@ -371,6 +371,7 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(), "personas": personas,
 		"llm_styles": rival.Styles(), "llm_on": s.Jobs != nil && s.Jobs.LLM != nil, "speeds": engine.Speeds,
+		"llm_backends": s.backends(),
 	})
 }
 
@@ -432,7 +433,7 @@ func (s *Server) adminAddLLMPlayer(w http.ResponseWriter, r *http.Request, _ *au
 		Style     string `json:"style"`
 		Model     string `json:"model"`
 	}
-	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) {
+	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) || !s.hasBackend(body.Model) {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}

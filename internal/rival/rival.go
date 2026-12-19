@@ -68,9 +68,7 @@ func run(ctx context.Context, env *jobs.Env, job jobs.Job) error {
 	if err != nil || t == nil {
 		return err
 	}
-	req := t.Request()
-	req.Backend = t.Company.Model
-	call, err := env.Chat(ctx, req)
+	call, err := env.Chat(ctx, t.Request())
 	if err != nil {
 		return err
 	}

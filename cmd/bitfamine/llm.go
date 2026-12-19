@@ -39,7 +39,13 @@ var jobHandlers = map[string]jobs.Handler{
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
 	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3,
-		Workers: settings.LLM.Slots, Thinking: kinds(settings.LLM.Thinking)}
+		Workers: settings.LLM.Slots, Thinking: kinds(settings.LLM.Thinking),
+		Route: func(ctx context.Context, job jobs.Job) (string, error) {
+			if job.RoundID == 0 || job.SubjectID == 0 {
+				return "", nil
+			}
+			return game.LLMModel(ctx, conn, job.RoundID, job.SubjectID)
+		}}
 	// Assigned only when on: a nil *llm.Client in the interface would not be nil.
 	if client, err := newLLM(settings); err == nil {
 		queue.LLM = client
