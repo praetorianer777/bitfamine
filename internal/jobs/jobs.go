@@ -66,6 +66,10 @@ type Queue struct {
 	LLM Chatter
 	// Backends are further servers that a request names in llm.Request.Backend.
 	Backends map[string]Backend
+	// Route names the backend for a job's requests that name none, such as
+	// the one an admin chose for the company the job plays; nil or "" means
+	// the main server.
+	Route    func(ctx context.Context, job Job) (string, error)
 	Model    string
 	Handlers map[string]Handler
 	// MaxAttempts counts runs of the handler before the fallback takes over.
@@ -336,6 +340,17 @@ type Call struct {
 // Chat sends req to the model and stores the call, also when it fails.
 func (e *Env) Chat(ctx context.Context, req llm.Request) (Call, error) {
 	client, thinking := e.queue.LLM, e.queue.Thinking
+	if req.Backend == "" && e.queue.Route != nil {
+		backend, err := e.queue.Route(ctx, e.job)
+		if err != nil {
+			return Call{}, err
+		}
+		// A backend taken out of the configuration since the admin chose it
+		// falls back to the main server instead of failing every turn.
+		if _, ok := e.queue.Backends[backend]; ok {
+			req.Backend = backend
+		}
+	}
 	if req.Backend != "" {
 		b, ok := e.queue.Backends[req.Backend]
 		if !ok || b.LLM == nil {

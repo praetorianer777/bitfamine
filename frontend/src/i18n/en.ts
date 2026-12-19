@@ -263,6 +263,14 @@ export const en = {
     llmArchetype: "Company type",
     llmStyle: "Play style",
     llmOff: "No LLM connected: the bot strategy plays.",
+    llmModel: "LLM",
+    mainModel: "Main model ({model})",
+    models: "LLMs of the AI companies ({n})",
+    modelsHint:
+      "Which LLM plays each Qwen player and AI corporation. A change applies from the next turn.",
+    modelFor: "LLM for {name}",
+    modelNPC: "Corporation",
+    modelPlayer: "Qwen",
     llmHint:
       "Qwen plays a company under the same rules as people and is ranked with them. Six times a game day it picks up to four actions.",
     llmStyles: {
@@ -602,6 +610,7 @@ export const en = {
     round_not_finished: "The results are shown once the round is finished.",
     already_joined: "You already play in this round.",
     round_full: "This round is full.",
+    not_llm_played: "No LLM plays this company.",
     company_name_taken: "That company name is taken.",
     unknown_action: "Unknown action.",
     invalid_params: "The action has invalid values.",

@@ -409,3 +409,24 @@ func TestRequestsGoToTheirBackend(t *testing.T) {
 		t.Error("an unknown backend was accepted")
 	}
 }
+
+func TestJobsFollowTheirRoute(t *testing.T) {
+	main, other := &recordingLLM{}, &recordingLLM{}
+	h := newHarness(t, main)
+	h.queue.Backends = map[string]Backend{"other": {LLM: other}}
+	route := "other"
+	h.queue.Route = func(context.Context, Job) (string, error) { return route, nil }
+	for _, want := range []*recordingLLM{other, main} {
+		main.last, other.last = llm.Request{}, llm.Request{}
+		if _, err := Enqueue(t.Context(), h.conn, Job{Kind: "note", Payload: []byte("x")}, h.clock); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.queue.Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(want.last.Messages) == 0 {
+			t.Errorf("route %q did not reach its server", route)
+		}
+		route = "gone"
+	}
+}

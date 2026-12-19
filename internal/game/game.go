@@ -238,7 +238,7 @@ func JoinRound(ctx context.Context, conn *sql.DB, roundID, accountID int64, comp
 			return refuse("already_joined")
 		}
 		var err error
-		companyID, err = foundCompany(ctx, tx, roundID, companyName, archetype, "", "", "", now)
+		companyID, err = foundCompany(ctx, tx, roundID, companyName, archetype, "", "", now)
 		if err != nil {
 			return err
 		}
@@ -267,13 +267,13 @@ func AddBot(ctx context.Context, conn *sql.DB, roundID int64, companyName, strat
 			name = fmt.Sprintf("%s bot %d", strategy, n+1)
 		}
 		var err error
-		companyID, err = foundCompany(ctx, tx, roundID, name, s.Archetype, strategy, "", "", now)
+		companyID, err = foundCompany(ctx, tx, roundID, name, s.Archetype, strategy, "", now)
 		return err
 	})
 	return companyID, err
 }
 
-func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetype, strategy, persona, model string, now time.Time) (int64, error) {
+func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetype, strategy, persona string, now time.Time) (int64, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n < 3 || n > 40 {
 		return 0, refuse("invalid_company_name")
@@ -307,7 +307,6 @@ func foundCompany(ctx context.Context, tx *sql.Tx, roundID int64, name, archetyp
 	}
 	company.Strategy = strategy
 	company.Persona = persona
-	company.Model = model
 	return company.ID, saveState(ctx, tx, roundID, w, now, true)
 }
 
@@ -336,8 +335,11 @@ func AddLLMPlayer(ctx context.Context, conn *sql.DB, roundID int64, companyName,
 			name = fmt.Sprintf("Qwen %d", n+1)
 		}
 		var err error
-		companyID, err = foundCompany(ctx, tx, roundID, name, archetype, LLMStrategy, style, model, now)
-		return err
+		companyID, err = foundCompany(ctx, tx, roundID, name, archetype, LLMStrategy, style, now)
+		if err != nil || model == "" {
+			return err
+		}
+		return SetLLMModel(ctx, tx, roundID, companyID, model)
 	})
 	return companyID, err
 }

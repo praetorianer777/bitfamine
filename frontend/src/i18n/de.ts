@@ -269,6 +269,14 @@ export const de: Messages = {
     llmArchetype: "Firmentyp",
     llmStyle: "Spielstil",
     llmOff: "Kein LLM angebunden: Es spielt die Bot-Strategie.",
+    llmModel: "LLM",
+    mainModel: "Hauptmodell ({model})",
+    models: "LLMs der KI-Firmen ({n})",
+    modelsHint:
+      "Welches LLM für jeden Qwen-Spieler und KI-Konzern spielt. Eine Änderung gilt ab dem nächsten Zug.",
+    modelFor: "LLM für {name}",
+    modelNPC: "Konzern",
+    modelPlayer: "Qwen",
     llmHint:
       "Qwen spielt eine Firma nach denselben Regeln wie Menschen und zählt in der Rangliste. Sechsmal pro Spieltag wählt es bis zu vier Aktionen.",
     llmStyles: {
@@ -611,6 +619,7 @@ export const de: Messages = {
     round_not_finished: "Das Ergebnis gibt es, sobald die Runde beendet ist.",
     already_joined: "Du spielst in dieser Runde schon mit.",
     round_full: "Diese Runde ist voll.",
+    not_llm_played: "Diese Firma spielt kein LLM.",
     company_name_taken: "Dieser Firmenname ist vergeben.",
     unknown_action: "Unbekannte Aktion.",
     invalid_params: "Die Aktion enthält ungültige Werte.",

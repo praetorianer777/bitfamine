@@ -8,6 +8,8 @@ import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
 
 type Persona = { key: string; name: string };
+type Backend = { name: string; model: string };
+type LLMCompany = { id: number; name: string; npc: boolean; backend: string };
 type RoundList = {
   rounds: RoundSummary[];
   now: number;
@@ -16,7 +18,66 @@ type RoundList = {
   llm_styles: string[];
   speeds: number[];
   llm_on: boolean;
+  llm_backends: Backend[];
 };
+
+function BackendOptions({ backends }: { backends: Backend[] }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {backends.map((b) => (
+        <option key={b.name} value={b.name}>
+          {b.name === ""
+            ? t("adminRounds.mainModel", { model: b.model || "–" })
+            : `${b.name}${b.model ? ` · ${b.model}` : ""}`}
+        </option>
+      ))}
+    </>
+  );
+}
+
+function LLMModels({ round, backends }: { round: RoundSummary; backends: Backend[] }) {
+  const { t, error: describeError } = useI18n();
+  const list = useApi<{ companies: LLMCompany[] }>(`/api/admin/rounds/${round.id}/llm-models`);
+  const { error, run } = useAction();
+
+  async function choose(company: LLMCompany, backend: string) {
+    if (
+      await run(() =>
+        api.put(`/api/admin/rounds/${round.id}/llm-models/${company.id}`, { backend }),
+      )
+    ) {
+      await list.reload();
+    }
+  }
+
+  const companies = list.data?.companies ?? [];
+  if (companies.length === 0) return null;
+  return (
+    <details className="rounded-lg border border-rule/70 px-3 py-2">
+      <summary className="cursor-pointer text-sm font-semibold">
+        {t("adminRounds.models", { n: companies.length })}
+      </summary>
+      <p className="mt-2 text-xs text-muted">{t("adminRounds.modelsHint")}</p>
+      <ul className="mt-2 space-y-2">
+        {companies.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-2">
+            <span className="w-56 truncate">{c.name}</span>
+            <Badge>{c.npc ? t("adminRounds.modelNPC") : t("adminRounds.modelPlayer")}</Badge>
+            <Select
+              value={c.backend}
+              onChange={(e) => choose(c, e.target.value)}
+              aria-label={t("adminRounds.modelFor", { name: c.name })}
+            >
+              <BackendOptions backends={backends} />
+            </Select>
+          </li>
+        ))}
+      </ul>
+      {(error || list.error) && <Alert>{describeError(error || list.error || "")}</Alert>}
+    </details>
+  );
+}
 
 const llmArchetypes = ["fab_startup", "module_assembler", "broker"];
 
@@ -24,22 +85,25 @@ function AddLLMPlayer({
   round,
   styles,
   llmOn,
+  backends,
   reload,
 }: {
   round: RoundSummary;
   styles: string[];
   llmOn: boolean;
+  backends: Backend[];
   reload: () => Promise<void>;
 }) {
   const { t, label, error: describeError } = useI18n();
   const [archetype, setArchetype] = useState(llmArchetypes[0] ?? "");
   const [style, setStyle] = useState(styles[0] ?? "");
   const [name, setName] = useState("");
+  const [model, setModel] = useState("");
   const { busy, error, run } = useAction();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const body = { name, archetype, style };
+    const body = { name, archetype, style, model };
     if (await run(() => api.post(`/api/admin/rounds/${round.id}/llm-players`, body))) {
       setName("");
       await reload();
@@ -74,6 +138,15 @@ function AddLLMPlayer({
           </option>
         ))}
       </Select>
+      {backends.length > 1 && (
+        <Select
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          aria-label={t("adminRounds.llmModel")}
+        >
+          <BackendOptions backends={backends} />
+        </Select>
+      )}
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -200,6 +273,7 @@ function RoundRow({
   personas,
   styles,
   llmOn,
+  backends,
   reload,
 }: {
   round: RoundSummary;
@@ -207,6 +281,7 @@ function RoundRow({
   personas: Persona[];
   styles: string[];
   llmOn: boolean;
+  backends: Backend[];
   reload: () => Promise<void>;
 }) {
   const { t, label, error: describeError } = useI18n();
@@ -314,10 +389,19 @@ function RoundRow({
         <AddBot round={round} strategies={strategies} reload={reload} />
       )}
       {round.status === "open" && round.players < round.max_players && styles.length > 0 && (
-        <AddLLMPlayer round={round} styles={styles} llmOn={llmOn} reload={reload} />
+        <AddLLMPlayer
+          round={round}
+          styles={styles}
+          llmOn={llmOn}
+          backends={backends}
+          reload={reload}
+        />
       )}
       {round.status === "open" && personas.length > 0 && (
         <AddNPC round={round} personas={personas} reload={reload} />
+      )}
+      {backends.length > 1 && round.status !== "finished" && (
+        <LLMModels key={`${round.id}-${round.players}`} round={round} backends={backends} />
       )}
       {error && <Alert>{describeError(error)}</Alert>}
     </li>
@@ -424,6 +508,7 @@ export function AdminRounds() {
               personas={list.data?.personas ?? []}
               styles={list.data?.llm_styles ?? []}
               llmOn={list.data?.llm_on ?? false}
+              backends={list.data?.llm_backends ?? []}
               reload={list.reload}
             />
           ))}

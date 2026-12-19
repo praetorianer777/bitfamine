@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/llm"
@@ -571,5 +572,47 @@ func TestContractsCanBeNegotiatedOverTheAPI(t *testing.T) {
 	}
 	if status, body := c.act(round, "cancel_contract", map[string]any{"contract_id": 1}); status != 201 {
 		t.Errorf("cancel: %d %v", status, body)
+	}
+}
+
+func TestAdminPutsLLMCompaniesOnBackends(t *testing.T) {
+	c := newClient(t)
+	c.server.Settings.LLM = config.LLM{Model: "small", Backends: map[string]config.LLM{"big": {Model: "large"}}}
+	c.login("root", true)
+	round := c.newRound()
+	players := fmt.Sprintf("/api/admin/rounds/%d/llm-players", round)
+	if status, body := c.do("POST", players, map[string]any{"archetype": "fab_startup", "style": "hbm", "model": "big"}); status != 201 {
+		t.Fatalf("add on big: %d %v", status, body)
+	}
+	if status, _ := c.do("POST", players, map[string]any{"archetype": "fab_startup", "style": "hbm", "model": "huge"}); status != 400 {
+		t.Fatalf("unknown backend accepted: %d", status)
+	}
+	c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/npcs", round), map[string]any{"persona": "lithic"})
+	c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/bots", round), map[string]any{"strategy": "trader"})
+
+	status, list := c.do("GET", fmt.Sprintf("/api/admin/rounds/%d/llm-models", round), nil)
+	companies, _ := list["companies"].([]any)
+	if status != 200 || len(companies) != 2 || len(list["backends"].([]any)) != 2 {
+		t.Fatalf("models: %d %v", status, list)
+	}
+	player, npcCompany := companies[0].(map[string]any), companies[1].(map[string]any)
+	if player["backend"] != "big" || npcCompany["backend"] != "" || npcCompany["npc"] != true {
+		t.Fatalf("companies %v", companies)
+	}
+
+	set := func(company any, backend string) int {
+		status, _ := c.do("PUT", fmt.Sprintf("/api/admin/rounds/%d/llm-models/%v", round, company), map[string]any{"backend": backend})
+		return status
+	}
+	if set(npcCompany["id"], "big") != 200 || set(player["id"], "") != 200 {
+		t.Fatal("switching backends failed")
+	}
+	_, list = c.do("GET", fmt.Sprintf("/api/admin/rounds/%d/llm-models", round), nil)
+	companies = list["companies"].([]any)
+	if companies[0].(map[string]any)["backend"] != "" || companies[1].(map[string]any)["backend"] != "big" {
+		t.Fatalf("after switching %v", companies)
+	}
+	if set(npcCompany["id"], "huge") != 400 {
+		t.Error("an unknown backend was set")
 	}
 }
