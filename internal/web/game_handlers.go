@@ -430,12 +430,13 @@ func (s *Server) adminAddLLMPlayer(w http.ResponseWriter, r *http.Request, _ *au
 		Name      string `json:"name"`
 		Archetype string `json:"archetype"`
 		Style     string `json:"style"`
+		Model     string `json:"model"`
 	}
 	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	companyID, err := game.AddLLMPlayer(r.Context(), s.DB, id, body.Name, body.Archetype, body.Style, s.now())
+	companyID, err := game.AddLLMPlayer(r.Context(), s.DB, id, body.Name, body.Archetype, body.Style, body.Model, s.now())
 	if err != nil {
 		s.fail(w, r, err)
 		return

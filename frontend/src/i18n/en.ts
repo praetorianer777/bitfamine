@@ -547,6 +547,9 @@ export const en = {
     rejectedCount: "Rejected",
     tokenTotal: "Tokens in / out",
     cached: "Prompt from cache",
+    promptSpeed: "Reading prompts",
+    outputSpeed: "Writing replies",
+    perSecond: "{n} tokens/s",
     jobKind: "Job kind",
     fallbackHint:
       '"Fallback" means the LLM was off, too late or only gave unusable answers, so the default policy decided.',

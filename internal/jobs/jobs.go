@@ -63,7 +63,9 @@ type Chatter interface {
 type Queue struct {
 	DB *sql.DB
 	// LLM is nil when the model is off; every job then runs its fallback.
-	LLM      Chatter
+	LLM Chatter
+	// Backends are further servers that a request names in llm.Request.Backend.
+	Backends map[string]Backend
 	Model    string
 	Handlers map[string]Handler
 	// MaxAttempts counts runs of the handler before the fallback takes over.
@@ -71,7 +73,10 @@ type Queue struct {
 	// Workers is how many jobs run at once, at least one. It should match
 	// the LLM server's parallel slots.
 	Workers int
-	Now     func() time.Time
+	// Thinking lists the job kinds whose requests let the model reason
+	// before it answers; they get ThinkingTokens more room for it.
+	Thinking map[string]bool
+	Now      func() time.Time
 }
 
 // Enqueue adds a job that is due at once.
@@ -305,6 +310,15 @@ func (q *Queue) fallBack(ctx context.Context, handler Handler, job Job, reason s
 	return q.finish(ctx, job.ID, "fallback", reason)
 }
 
+// Backend is a further LLM server with its own job kinds that think.
+type Backend struct {
+	LLM      Chatter
+	Thinking map[string]bool
+}
+
+// ThinkingTokens is the room a reasoning request gets on top of its answer.
+const ThinkingTokens = 4000
+
 // Env gives a running handler logged access to the model.
 type Env struct {
 	queue *Queue
@@ -321,13 +335,25 @@ type Call struct {
 
 // Chat sends req to the model and stores the call, also when it fails.
 func (e *Env) Chat(ctx context.Context, req llm.Request) (Call, error) {
-	resp, chatErr := e.queue.LLM.Chat(ctx, req)
+	client, thinking := e.queue.LLM, e.queue.Thinking
+	if req.Backend != "" {
+		b, ok := e.queue.Backends[req.Backend]
+		if !ok || b.LLM == nil {
+			return Call{}, fmt.Errorf("jobs: no LLM backend %q", req.Backend)
+		}
+		client, thinking = b.LLM, b.Thinking
+	}
+	if thinking[e.job.Kind] {
+		req.Thinking = true
+		req.MaxTokens += ThinkingTokens
+	}
+	resp, chatErr := client.Chat(ctx, req)
 	messages, err := json.Marshal(req.Messages)
 	if err != nil {
 		return Call{}, err
 	}
 	params, err := json.Marshal(map[string]any{
-		"temperature": req.Temperature, "max_tokens": req.MaxTokens, "thinking": req.Thinking,
+		"temperature": req.Temperature, "max_tokens": req.MaxTokens, "thinking": req.Thinking, "backend": req.Backend,
 	})
 	if err != nil {
 		return Call{}, err
@@ -346,10 +372,11 @@ func (e *Env) Chat(ctx context.Context, req llm.Request) (Call, error) {
 	}
 	res, err := e.queue.DB.ExecContext(context.WithoutCancel(ctx), `INSERT INTO llm_call
 		(job_id, prompt_hash, model, params_json, messages_json, schema_json, output, error,
-		 prompt_tokens, cached_tokens, completion_tokens, duration_ms, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 prompt_tokens, cached_tokens, completion_tokens, duration_ms, prompt_ms, generation_ms, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.job.ID, PromptHash(req), model, string(params), string(messages), schema, resp.Content, errText,
-		resp.PromptTokens, resp.CachedTokens, resp.CompletionTokens, resp.Duration.Milliseconds(), e.queue.now().Unix())
+		resp.PromptTokens, resp.CachedTokens, resp.CompletionTokens, resp.Duration.Milliseconds(),
+		resp.PromptTime.Milliseconds(), resp.GenerationTime.Milliseconds(), e.queue.now().Unix())
 	if err != nil {
 		return Call{}, errors.Join(chatErr, err)
 	}

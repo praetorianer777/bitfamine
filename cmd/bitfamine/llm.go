@@ -17,7 +17,10 @@ import (
 )
 
 func newLLM(settings config.Settings) (*llm.Client, error) {
-	s := settings.LLM
+	return llmClient(settings.LLM)
+}
+
+func llmClient(s config.LLM) (*llm.Client, error) {
 	if s.URL == "" {
 		return nil, errors.New("the LLM is off: set BITFAMINE_LLM_URL")
 	}
@@ -36,12 +39,31 @@ var jobHandlers = map[string]jobs.Handler{
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
 	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3,
-		Workers: settings.LLM.Slots}
+		Workers: settings.LLM.Slots, Thinking: kinds(settings.LLM.Thinking)}
 	// Assigned only when on: a nil *llm.Client in the interface would not be nil.
 	if client, err := newLLM(settings); err == nil {
 		queue.LLM = client
 	}
+	for name, backend := range settings.LLM.Backends {
+		client, err := llmClient(backend)
+		if err != nil {
+			continue
+		}
+		if queue.Backends == nil {
+			queue.Backends = map[string]jobs.Backend{}
+		}
+		queue.Backends[name] = jobs.Backend{LLM: client, Thinking: kinds(backend.Thinking)}
+		queue.Workers += backend.Slots
+	}
 	return queue
+}
+
+func kinds(list []string) map[string]bool {
+	set := map[string]bool{}
+	for _, k := range list {
+		set[k] = true
+	}
+	return set
 }
 
 var pingSchema = json.RawMessage(`{

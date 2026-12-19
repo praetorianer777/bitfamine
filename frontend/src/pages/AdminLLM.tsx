@@ -32,6 +32,8 @@ type Stats = {
   prompt_tokens: number;
   cached_tokens: number;
   completion_tokens: number;
+  prompt_per_second: number;
+  output_per_second: number;
   jobs: Record<string, Record<string, number>>;
 };
 
@@ -264,7 +266,7 @@ export function AdminLLM() {
               </Badge>
             }
           >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-9">
               <Tile label={t("llmLog.calls")} value={number(stats.calls)} />
               <Tile label={t("llmLog.avg")} value={`${number(stats.avg_ms)} ms`} />
               <Tile label={t("llmLog.max")} value={`${number(stats.max_ms)} ms`} />
@@ -285,6 +287,22 @@ export function AdminLLM() {
               <Tile
                 label={t("llmLog.cached")}
                 value={`${number(stats.prompt_tokens ? Math.round((100 * stats.cached_tokens) / stats.prompt_tokens) : 0)} %`}
+              />
+              <Tile
+                label={t("llmLog.promptSpeed")}
+                value={
+                  stats.prompt_per_second
+                    ? t("llmLog.perSecond", { n: number(stats.prompt_per_second) })
+                    : "–"
+                }
+              />
+              <Tile
+                label={t("llmLog.outputSpeed")}
+                value={
+                  stats.output_per_second
+                    ? t("llmLog.perSecond", { n: number(stats.output_per_second) })
+                    : "–"
+                }
               />
             </div>
             {Object.keys(stats.jobs).length > 0 && (

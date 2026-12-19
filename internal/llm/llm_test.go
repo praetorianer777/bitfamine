@@ -71,7 +71,7 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"model":   "qwen",
 			"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": ` {"ok":true} `}, "finish_reason": finish}},
 			"usage":   map[string]int{"prompt_tokens": 12, "completion_tokens": 3},
-			"timings": map[string]int{"cache_n": 8, "prompt_n": 4},
+			"timings": map[string]any{"cache_n": 8, "prompt_n": 4, "prompt_ms": 20.5, "predicted_ms": 150.0},
 		})
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -113,7 +113,7 @@ func TestChatSendsSchemaAndThinking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Content != `{"ok":true}` || resp.PromptTokens != 12 || resp.CachedTokens != 8 || resp.CompletionTokens != 3 || resp.Model != "qwen" {
+	if resp.Content != `{"ok":true}` || resp.PromptTokens != 12 || resp.CachedTokens != 8 || resp.PromptTime != 20500*time.Microsecond || resp.GenerationTime != 150*time.Millisecond || resp.CompletionTokens != 3 || resp.Model != "qwen" {
 		t.Errorf("response %+v", resp)
 	}
 	format := f.last["response_format"].(map[string]any)

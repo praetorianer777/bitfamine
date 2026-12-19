@@ -131,7 +131,7 @@ var roundUsage = `usage:
   bitfamine round start|pause|resume|finish|delete ID
   bitfamine round advance ID [-count 1]   run ticks ahead of the clock (testing)
   bitfamine round add-bot ID -strategy S [-name NAME]   strategies: ` + strings.Join(bot.Names(), ", ") + `
-  bitfamine round add-llm ID [-archetype A] [-style S] [-name NAME]   styles: ` + strings.Join(rival.Styles(), ", ") + `
+  bitfamine round add-llm ID [-archetype A] [-style S] [-name NAME] [-model BACKEND]   styles: ` + strings.Join(rival.Styles(), ", ") + `
   bitfamine round add-npc ID -persona P                 personas: ` + strings.Join(npc.Keys(), ", ") + `, all
 `
 
@@ -222,8 +222,9 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 		archetype := flags.String("archetype", "fab_startup", "the company type")
 		style := flags.String("style", rival.Styles()[0], "the play style")
 		name := flags.String("name", "", "company name; generated when empty")
+		model := flags.String("model", "", "the LLM backend it plays on, from BITFAMINE_LLM_BACKENDS; the main model when empty")
 		flags.Parse(args[1:])
-		company, err := game.AddLLMPlayer(ctx, conn, id, *name, *archetype, *style, now)
+		company, err := game.AddLLMPlayer(ctx, conn, id, *name, *archetype, *style, *model, now)
 		if err != nil {
 			return err
 		}
