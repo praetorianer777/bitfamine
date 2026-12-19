@@ -55,7 +55,7 @@ The world has three customer segments. Each has a demand in units per day for it
 | Consumer (PCs, phones) | Consumer DIMM | 1,500 | 24 cr | high (1.5) |
 | Server (cloud, enterprise) | Server RDIMM | 800 | 62 cr | medium (1.0) |
 | AI (training clusters) | HBM stack | 120 | 280 cr | low (0.5) |
-| AI compute | Compute unit-days | 400 | 9 cr | low (0.5) |
+| AI compute | Compute unit-days | 2,000 | 9 cr | low (0.5) |
 | Industrial (chips) | Chips, per grade | as WorldDailyVolume today | as BasePrices today | high (1.5) |
 
 The base demand of a segment scales with the number of companies in the round (×1 at 6 companies, linear), so small and large rounds behave alike.
@@ -92,7 +92,7 @@ Every building stays available to every company, as CONCEPT.md §4.1 promises ("
 | Fab Startup | office, grid, warehouse, fab | fab, test lab | fab level-ups −25 % | Wafers and chips |
 | Module Assembler | office, grid, warehouse, assembly line | assembly line, test lab | no scrap in assembly (others lose 15 % of the chips) | Buys chips, sells modules |
 | Broker | office, warehouse level 2 | warehouse, trading desk | fees 0.5 % instead of 2 %, sees the order book depth and segment supply | Trades, stores, closes contracts |
-| Data Center | office, warehouse, grid level 2, data center hall | data center hall, grid | two compute contracts at start | Buys modules, sells compute |
+| Data Center | office, warehouse, grid level 2, data center hall | data center hall, grid | two compute contracts at start (not built yet) | Buys modules, sells compute |
 
 Start capital is adjusted so that every start kit is worth the same in the score: 15,000 credits, cash plus the starting buildings at their book value (half their cost). A fab startup starts with about 14,560 credits in cash, a module assembler with 12,975, a broker with 14,675. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
 
@@ -101,17 +101,17 @@ Start capital is adjusted so that every start kit is worth the same in the score
 | Building | Cost | Build time | Per level | Needs |
 |---|---|---|---|---|
 | Assembly line | 3,500 cr | 12 h | assembles 200 modules a day (level 2: HBM stacks too) | 400 kW, 2 engineers |
-| Data center hall | 8,000 cr | 36 h | 50 slots for installed modules | 3,000 kW, 1 engineer |
+| Data center hall | 8,000 cr | 90 min | 50 slots for installed modules | 3,000 kW, 1 engineer |
 | Trading desk | 2,500 cr | 8 h | +2 contract slots, −0.25 % fee | 50 kW, 1 engineer |
 
 ### 5.2 Data center
 
 A data center hall holds modules that are installed in it. Installed modules leave the market and the stock:
 
-- one installed server RDIMM yields 1 compute unit a day
+- one installed server RDIMM yields 2 compute units a day (1 left a full hall of RDIMMs below its power bill)
 - one installed HBM stack yields 12 compute units a day
 
-Installed modules wear out: 2 % fail per day and need replacing. This makes the data center a steady buyer of the modules that other players make. The data center sells compute only by contract, to the AI segment and the AI corporations. Compute cannot be stored.
+Installed modules wear out: 2 % fail per day and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
 
 ## 6. Running costs
 

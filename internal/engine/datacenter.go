@@ -1,0 +1,106 @@
+package engine
+
+// Data centers (docs/ECONOMY.md §5.2): halls hold installed modules, which
+// yield compute every tick while the hall has power and engineers. Compute is
+// not stored: at every midnight it goes to the contracts that buy it, the rest
+// to the AI segment at the world's bid up to its demand, and what the segment
+// does not take is lost. Then a share of the installed modules wears out.
+
+// install moves modules from stock into a hall.
+func install(w *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "building_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	b := c.Building(id)
+	if b == nil || b.Kind != "data_hall" {
+		return nil, reject("invalid_building_id")
+	}
+	if !b.Operational() {
+		return nil, reject("not_ready")
+	}
+	item, err := choiceParam(p, "item", HallModules)
+	if err != nil {
+		return nil, err
+	}
+	amount, err := intParam(p, "amount", 1, MaxOrderAmount)
+	if err != nil {
+		return nil, err
+	}
+	if c.Amount(item) < amount {
+		return nil, reject("not_enough_stock")
+	}
+	if b.InstalledModules()+amount > b.Slots() {
+		return nil, reject("no_slots")
+	}
+	c.Add(item, -amount)
+	if b.Installed == nil {
+		b.Installed = map[string]int64{}
+	}
+	b.Installed[item] += amount
+	return map[string]any{"building_id": b.ID, "item": item, "amount": amount}, nil
+}
+
+// runHall adds the compute the hall yields in this tick to the company's.
+func runHall(w *World, c *Company, b *Building) string {
+	perDay := b.ComputePerDay()
+	if perDay == 0 {
+		return "no_modules"
+	}
+	seconds := max(0, min(w.TickSeconds(), w.Time-b.ReadyAt))
+	b.Progress += perDay * w.SpeedFactor() * seconds
+	made := b.Progress / DaySeconds
+	b.Progress %= DaySeconds
+	c.Compute += made
+	count(&c.Stats.Produced, Compute, made)
+	return ""
+}
+
+// settleCompute sells the compute that no contract took to the AI segment and
+// wears out installed modules. It runs after the contract deliveries.
+func settleCompute(w *World, events *[]Event) {
+	demand := Demand(w, Compute)
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.Compute > 0 {
+			units := min(c.Compute, demand)
+			demand -= units
+			if units > 0 {
+				value := units * WorldBid(w, Compute)
+				c.Capital += value
+				c.Stats.Revenue += value
+				count(&c.Stats.Sold, Compute, units)
+				count(&c.Stats.SoldValue, Compute, value)
+				s := w.Market.Segments[Compute]
+				s.Flow += units
+				w.Market.Segments[Compute] = s
+			}
+			emit(events, w, "compute_sold", c.ID, map[string]any{
+				"units": units, "lost": c.Compute - units, "price": WorldBid(w, Compute)})
+			c.Compute = 0
+		}
+		for j := range c.Buildings {
+			b := &c.Buildings[j]
+			worn := map[string]any{}
+			for _, item := range HallModules {
+				if b.Installed[item] == 0 {
+					continue
+				}
+				if b.Wear == nil {
+					b.Wear = map[string]int64{}
+				}
+				milli := b.Installed[item]*WearBPSPerDay/10 + b.Wear[item]
+				lost := min(b.Installed[item], milli/1000)
+				b.Wear[item] = milli - lost*1000
+				b.Installed[item] -= lost
+				if lost > 0 {
+					worn[item] = lost
+					count(&c.Stats.Worn, item, lost)
+				}
+			}
+			if len(worn) > 0 {
+				emit(events, w, "modules_worn", c.ID, map[string]any{"building_id": b.ID, "worn": worn})
+			}
+		}
+	}
+}

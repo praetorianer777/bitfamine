@@ -79,7 +79,7 @@ function LLMModels({ round, backends }: { round: RoundSummary; backends: Backend
   );
 }
 
-const llmArchetypes = ["fab_startup", "module_assembler", "broker"];
+const llmArchetypes = ["fab_startup", "module_assembler", "broker", "data_center"];
 
 function AddLLMPlayer({
   round,

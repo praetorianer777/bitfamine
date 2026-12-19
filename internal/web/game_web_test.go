@@ -428,7 +428,7 @@ func TestAdminAddsLLMPlayers(t *testing.T) {
 	if status, _ := c.do("POST", path, map[string]any{"archetype": "fab_startup", "style": "reckless"}); status != 400 {
 		t.Fatalf("unknown style accepted: %d", status)
 	}
-	if status, body := c.do("POST", path, map[string]any{"archetype": "data_center", "style": "hbm"}); status != 400 || body["error"] != "invalid_archetype" {
+	if status, body := c.do("POST", path, map[string]any{"archetype": engine.NPCArchetype, "style": "hbm"}); status != 400 || body["error"] != "invalid_archetype" {
 		t.Fatalf("archetype without fallback: %d %v", status, body)
 	}
 	_, list := c.do("GET", "/api/admin/rounds", nil)
@@ -638,4 +638,32 @@ func TestAssemblyLinesCanBeBuiltOverTheAPI(t *testing.T) {
 		}
 	}
 	t.Fatalf("no assembly line in %v", view["buildings"])
+}
+
+func TestDataCentersStartWithAHall(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	c.join(round, "Root Compute", "data_center")
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{}); status != 200 {
+		t.Fatalf("start: %d %v", status, body)
+	}
+	view := c.view(round)
+	var hall map[string]any
+	for _, b := range view["buildings"].([]any) {
+		if b := b.(map[string]any); b["kind"] == "data_hall" {
+			hall = b
+		}
+	}
+	if hall == nil || hall["slots"] != 50.0 || hall["compute_per_day"] != 0.0 {
+		t.Fatalf("hall %v", hall)
+	}
+	items := view["rules"].(map[string]any)["contract_items"].([]any)
+	if items[len(items)-1] != engine.Compute {
+		t.Errorf("contract items %v", items)
+	}
+	status, body := c.act(round, "install", map[string]any{"building_id": hall["id"], "item": "module:rdimm", "amount": 1})
+	if status != 201 {
+		t.Errorf("install was not queued: %d %v", status, body)
+	}
 }

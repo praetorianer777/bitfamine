@@ -227,6 +227,9 @@ export const en = {
     lineOutput: "{chips} {chip} chips → {n} {product} per day",
     offCore: "+50 % off-core",
     offCoreHint: "This building is outside your business and costs you 50 % more.",
+    hallOutput: "{installed} of {slots} slots used · {compute} compute a day",
+    installWhat: "Which modules to install",
+    install: "Install {n}",
     productForLine: "Product for the assembly line",
     upgradeHint: "A level doubles the cost and adds the base output once more.",
     engineersShort_one: "{count} engineer",
@@ -300,6 +303,7 @@ export const en = {
       integrated: "Integrated: fabs and test labs",
       foundry: "Foundry: sells wafers",
       assembler: "Assembler: buys chips, sells modules",
+      datacenter: "Data center: buys modules, sells compute",
       trader: "Trader: makes a market",
     },
   },
@@ -325,6 +329,8 @@ export const en = {
       test_lab: "Tests {output} wafers a day into chips.",
       assembly_line:
         "Assembles {output} modules a day from chips: DIMMs, RDIMMs and, from level 2, HBM stacks. It buys the PCBs and interposers itself.",
+      data_hall:
+        "Has {capacity} slots for server RDIMMs (2 compute a day) and HBM stacks (12). Compute goes to contracts and the AI market at midnight; 2 % of the modules wear out every day.",
     },
     archetypeInfo: {
       fab_startup:
@@ -334,7 +340,7 @@ export const en = {
       broker:
         "Starts with a large warehouse and more cash, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 %; producers cost 50 % more.",
       data_center:
-        "Starts with more cash and needs modules for its halls (coming soon). Producers cost 50 % more.",
+        "Starts with a data center hall, buys server RDIMMs and HBM stacks, installs them and sells compute to the AI market and by contract. Other producers cost 50 % more.",
     },
     buildings: {
       office: "Office",
@@ -343,6 +349,7 @@ export const en = {
       fab: "Fab",
       test_lab: "Test lab",
       assembly_line: "Assembly line",
+      data_hall: "Data center hall",
       building: "Building",
     },
     grades: {
@@ -358,6 +365,7 @@ export const en = {
       "module:dimm": "Consumer DIMM",
       "module:rdimm": "Server RDIMM",
       "module:hbm_stack": "HBM stack",
+      compute: "compute",
     },
     sides: {
       buy: "buy",
@@ -367,6 +375,7 @@ export const en = {
       no_power: "not enough power",
       no_engineers: "not enough engineers",
       no_wafers: "out of wafers",
+      no_modules: "no modules installed",
       no_chips: "out of chips",
       no_cash: "no money for PCBs",
       storage_full: "warehouse full",
@@ -389,6 +398,9 @@ export const en = {
       negotiation_over: "the negotiation has reached its last round",
       no_contract_slot: "you have no free contract slot",
       partner_has_no_contract_slot: "the partner has no free contract slot",
+      no_slots: "the hall has too few free slots",
+      not_enough_stock: "you do not hold enough of them",
+      not_ready: "the building is not finished yet",
       partner_cannot_prepay: "the partner cannot pay the prepayment",
       invalid: "the value for {field} is invalid",
     },
@@ -399,6 +411,7 @@ export const en = {
       fire: "Letting go",
       configure: "Switching",
       place_order: "Order",
+      install: "Installation",
       cancel_order: "Cancellation",
       cancel_construction: "Cancelling a construction",
       cancel_queued: "Removing from the build queue",
@@ -419,6 +432,7 @@ export const en = {
       configure: "Switch {building} to {grade}",
       place_order: "{side} {amount} {item} at {price}",
       cancel_order: "Cancel order #{order_id}",
+      install: "Install {amount} {item} in {building}",
       cancel_construction: "Cancel the construction of {building}",
       cancel_queued: "Remove from the build queue",
       offer_contract: "Offer a contract: {side} {units} {item} a day, {days} days, at {price}",
@@ -442,6 +456,11 @@ export const en = {
         "Running costs: {amount} (power {power}, maintenance {maintenance}, storage {storage}).",
       overdrawn: "Your account is overdrawn: {capital}.",
       place_order_done: "Order #{order_id} placed: {side} {amount} {item} at {price}.",
+      install_done: "Installed {amount} {item} in {building}.",
+      compute_sold: "Sold {units} compute to the AI market at {price}.",
+      compute_lost:
+        "Sold {units} compute to the AI market at {price}; nobody wanted {lost}, which was lost.",
+      modules_worn: "Worn out in {building}: {worn}.",
       cancel_order_done: "Order #{order_id} cancelled.",
       build_queued: "Added to the build queue: {kind}.",
       upgrade_queued: "Added to the build queue: upgrade of {building}.",

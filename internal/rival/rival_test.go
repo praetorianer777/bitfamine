@@ -3,6 +3,7 @@ package rival
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -126,7 +127,7 @@ func TestLLMPlayerIsRanked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := game.AddLLMPlayer(ctx, conn, round, "", "data_center", "hbm", "", now); !game.IsRefusal(err) {
+	if _, err := game.AddLLMPlayer(ctx, conn, round, "", engine.NPCArchetype, "hbm", "", now); !game.IsRefusal(err) {
 		t.Errorf("an archetype without a fallback bot was accepted: %v", err)
 	}
 	id, err := game.AddLLMPlayer(ctx, conn, round, "", "fab_startup", "hbm", "", now)
@@ -276,5 +277,46 @@ func TestModuleAssemblerIsOfferedLinesAndChips(t *testing.T) {
 	}
 	if len(actions) != 1 || actions[0].Params["product"] != "rdimm" {
 		t.Fatalf("actions %+v", actions)
+	}
+}
+
+func TestDataCenterInstallsModulesAndSellsCompute(t *testing.T) {
+	w := engine.NewWorld("seed", 96)
+	c, err := engine.FoundCompany(w, "Qwen Halls", "data_center", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Strategy = game.LLMStrategy
+	c.Add(engine.Module("hbm_stack"), 5)
+	var hall int64
+	for _, b := range c.Buildings {
+		if b.Kind == "data_hall" {
+			hall = b.ID
+		}
+	}
+	turn := Plan(w, c, 3360, nil)
+	schema := string(turn.Schema())
+	if !strings.Contains(schema, `"install"`) || !strings.Contains(schema, `"const":"rdimm"`) {
+		t.Fatalf("a data center may not install or buy RDIMMs: %s", schema)
+	}
+	if strings.Contains(schema, `"data_hall"`) || strings.Contains(schema, `"fab"`) {
+		t.Error("offers a second hall with free slots, or a fab")
+	}
+	if !strings.Contains(turn.Facts(), fmt.Sprintf("hall #%d holds 0 of 50 modules", hall)) {
+		t.Errorf("the situation does not describe the hall:\n%s", turn.Facts())
+	}
+	actions, err := turn.Parse(fmt.Sprintf(`{"plan":"Install the stacks.","actions":[
+		{"action":"install","building_id":%d,"item":"hbm_stack","amount":5}]}`, hall))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, events := engine.Step(w, actions)
+	for _, e := range events {
+		if e.Kind == "action_rejected" {
+			t.Errorf("rejected %v", e.Payload)
+		}
+	}
+	if b := next.Company(c.ID).Building(hall); b.Installed[engine.Module("hbm_stack")] != 5 {
+		t.Errorf("installed %v", b.Installed)
 	}
 }

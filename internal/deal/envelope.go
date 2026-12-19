@@ -42,6 +42,10 @@ func buyLimits(w *engine.World, item string, ceilingBPS, units, budget int64) Li
 func ForCompany(w *engine.World, c *engine.Company, partner *engine.Company) Envelope {
 	rep := reputationBPS(partner)
 	var env Envelope
+	// Compute is sold from what the halls make a day, not from stock.
+	if free := Capacity(c, engine.Compute) - Due(w, c.ID, engine.Compute); free > 0 {
+		env = append(env, sellLimits(w, engine.Compute, bps(10_500, 20_000-rep), free))
+	}
 	for _, item := range engine.Items {
 		if free := c.Amount(item) - 2*Due(w, c.ID, item); free > 0 {
 			env = append(env, sellLimits(w, item, bps(10_500, 20_000-rep), free/4))
@@ -69,6 +73,10 @@ func Uses(c *engine.Company, item string) bool {
 		switch b.Kind {
 		case "test_lab":
 			if item == engine.Wafer {
+				return true
+			}
+		case "data_hall":
+			if engine.ComputePerModule[item] > 0 {
 				return true
 			}
 		case "assembly_line":

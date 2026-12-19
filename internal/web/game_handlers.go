@@ -28,6 +28,7 @@ var actionFields = map[string][]string{
 	"hire":                {"count"},
 	"fire":                {"count"},
 	"configure":           {"building_id", "grade", "product"},
+	"install":             {"building_id", "item", "amount"},
 	"place_order":         {"item", "side", "price", "amount"},
 	"cancel_order":        {"order_id"},
 	"offer_contract": {"reply_to", "side", "to", "item", "units_per_day", "days", "start_in_days", "price",

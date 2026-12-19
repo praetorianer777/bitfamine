@@ -1,6 +1,7 @@
 package deal
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -65,15 +66,30 @@ func Proposals(w *engine.World, me *engine.Company, envelope func(partner *engin
 
 // makes says whether the company has buildings that produce the item.
 func makes(c *engine.Company, item string) bool {
+	return Capacity(c, item) > 0
+}
+
+// Capacity is how much of item the company's buildings make a day at full
+// output, 0 for what they do not make.
+func Capacity(c *engine.Company, item string) int64 {
+	var sum int64
 	for _, b := range c.Buildings {
-		if item == engine.Wafer && b.Kind == "fab" {
-			return true
+		if !b.Operational() {
+			continue
 		}
-		if b.Kind == "test_lab" && engine.Chip(b.Setting) == item {
-			return true
+		spec := engine.Buildings[b.Kind]
+		switch {
+		case item == engine.Wafer && b.Kind == "fab":
+			sum += spec.OutputPerDay * b.Level
+		case b.Kind == "test_lab" && engine.Chip(b.Setting) == item:
+			sum += spec.OutputPerDay * b.Level * engine.ChipsPerWafer[b.Setting]
+		case b.Kind == "assembly_line" && engine.Module(cmp.Or(b.Setting, "dimm")) == item:
+			sum += spec.OutputPerDay * b.Level
+		case b.Kind == "data_hall" && item == engine.Compute:
+			sum += b.ComputePerDay()
 		}
 	}
-	return false
+	return sum
 }
 
 // Draft is the rule's opening offer: its ideal price, five days, the most
@@ -93,6 +109,9 @@ func (p Proposal) Draft(me int64) engine.Terms {
 		t.Seller, t.Buyer = p.Partner.ID, me
 		if stock := p.Partner.Amount(l.Item); stock > 0 {
 			t.UnitsPerDay = max(1, min(t.UnitsPerDay, stock/t.Days))
+		}
+		if l.Item == engine.Compute {
+			t.UnitsPerDay = max(1, min(t.UnitsPerDay, Capacity(p.Partner, l.Item)))
 		}
 		t.PrepayBPS = min(l.MaxPrepayBPS, 1_000)
 		t.PenaltyPerUnit = max(l.MinPenaltyPerUnit, t.Price/2)
@@ -211,13 +230,13 @@ func Find(ps []Proposal, key string) (Proposal, bool) {
 var itemKeys = map[string]string{
 	engine.Wafer: "wafer", engine.Chip("commodity"): "commodity", engine.Chip("server"): "server",
 	engine.Chip("hbm"): "hbm", engine.Module("dimm"): "dimm", engine.Module("rdimm"): "rdimm",
-	engine.Module("hbm_stack"): "hbm_stack",
+	engine.Module("hbm_stack"): "hbm_stack", engine.Compute: "compute",
 }
 
 var itemNames = map[string]string{
 	engine.Wafer: "wafers", engine.Chip("commodity"): "commodity DRAM", engine.Chip("server"): "server DRAM",
 	engine.Chip("hbm"): "HBM", engine.Module("dimm"): "consumer DIMMs", engine.Module("rdimm"): "server RDIMMs",
-	engine.Module("hbm_stack"): "HBM stacks",
+	engine.Module("hbm_stack"): "HBM stacks", engine.Compute: "compute (unit-days)",
 }
 
 // ItemKey is the short name of an item in LLM schemas, such as "commodity".

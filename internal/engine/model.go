@@ -30,6 +30,37 @@ type Building struct {
 	// ChipCredit is the thousandths of a chip an assembly line took from
 	// stock beyond what its modules used, as it takes whole chips only.
 	ChipCredit int64 `json:"chip_credit,omitempty"`
+	// Installed are the modules in a data center hall, by item.
+	Installed map[string]int64 `json:"installed,omitempty"`
+	// Wear is the thousandths of a module per item that wore out beyond the
+	// whole modules taken out.
+	Wear map[string]int64 `json:"wear,omitempty"`
+}
+
+// Slots is how many modules the building holds; only halls hold any.
+func (b *Building) Slots() int64 {
+	if b.Kind != "data_hall" {
+		return 0
+	}
+	return Buildings[b.Kind].Capacity * b.Level
+}
+
+// InstalledModules counts the modules in the building.
+func (b *Building) InstalledModules() int64 {
+	var n int64
+	for _, v := range b.Installed {
+		n += v
+	}
+	return n
+}
+
+// ComputePerDay is what the building yields a day with its modules.
+func (b *Building) ComputePerDay() int64 {
+	var n int64
+	for item, v := range b.Installed {
+		n += v * ComputePerModule[item]
+	}
+	return n
 }
 
 func (b *Building) Operational() bool { return !b.Constructing }
@@ -55,7 +86,9 @@ type Company struct {
 	// PowerUsed sums the kW drawn by running producers in every tick since
 	// the last midnight; it is billed and reset then.
 	PowerUsed int64 `json:"power_used,omitempty"`
-	Stats     Stats `json:"stats"`
+	// Compute is what the company's halls made since the last midnight.
+	Compute int64 `json:"compute,omitempty"`
+	Stats   Stats `json:"stats"`
 	// Queue holds the constructions that start when a slot frees, in order.
 	Queue []QueuedConstruction `json:"queue,omitempty"`
 }
@@ -92,6 +125,8 @@ type Stats struct {
 
 	ContractsFulfilled int64 `json:"contracts_fulfilled,omitempty"`
 	ContractsBroken    int64 `json:"contracts_broken,omitempty"`
+	// Worn counts the installed modules that wore out, by item.
+	Worn map[string]int64 `json:"worn,omitempty"`
 }
 
 func count(m *map[string]int64, item string, amount int64) {
@@ -252,10 +287,15 @@ func (w *World) Clone() *World {
 		c := &clone.Companies[i]
 		c.Inventory = cloneMap(c.Inventory)
 		c.Buildings = slices.Clone(c.Buildings)
+		for j := range c.Buildings {
+			c.Buildings[j].Installed = cloneMap(c.Buildings[j].Installed)
+			c.Buildings[j].Wear = cloneMap(c.Buildings[j].Wear)
+		}
 		c.Queue = slices.Clone(c.Queue)
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
+		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		if c.NPC != nil {
 			economy := *c.NPC
 			economy.Daily = cloneMap(economy.Daily)

@@ -23,6 +23,7 @@ var strategies = []Strategy{
 	{Name: "foundry", Archetype: "fab_startup", play: foundry},
 	{Name: "assembler", Archetype: "module_assembler", play: assembler},
 	{Name: "trader", Archetype: "broker", play: trader},
+	{Name: "datacenter", Archetype: "data_center", play: datacenter},
 }
 
 // Names lists the strategies in a stable order.

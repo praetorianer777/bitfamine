@@ -65,6 +65,11 @@ type production struct {
 	// Modules is what running assembly lines make a day, by product.
 	Modules          map[string]int64 `json:"modules"`
 	AssemblyCapacity int64            `json:"assembly_capacity"`
+	// Compute is what running halls yield a day, ComputeToday what they made
+	// since midnight; it is sold at the coming one at ComputeBid.
+	Compute      int64 `json:"compute"`
+	ComputeToday int64 `json:"compute_today"`
+	ComputeBid   int64 `json:"compute_bid"`
 }
 
 // sinceView sums up what changed since the player last looked.
@@ -127,6 +132,9 @@ type buildingView struct {
 	BuildSeconds int64 `json:"build_seconds"`
 	// Refund is what cancelling the running construction pays back.
 	Refund *int64 `json:"refund"`
+	// Slots and ComputePerDay describe a data center hall.
+	Slots         int64 `json:"slots"`
+	ComputePerDay int64 `json:"compute_per_day"`
 }
 
 // queuedView is a construction in the build queue with what it will cost and
@@ -188,7 +196,11 @@ type rules struct {
 	Grades            []string          `json:"grades"`
 	Products          []string          `json:"products"`
 	Recipes           map[string]recipe `json:"recipes"`
+	ComputePerModule  map[string]int64  `json:"compute_per_module"`
+	HallModules       []string          `json:"hall_modules"`
+	WearBPS           int64             `json:"wear_bps"`
 	Items             []string          `json:"items"`
+	ContractItems     []string          `json:"contract_items"`
 	Contracts         contractRules     `json:"contracts"`
 }
 
@@ -198,11 +210,12 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Day: w.Tick/w.TicksPerDay + 1,
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory},
-		Orders:     []engine.Order{},
-		Offers:     []engine.Offer{},
-		Contracts:  []engine.Contract{},
-		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{}},
-		Costs:      engine.DailyCosts(w, c),
+		Orders:    []engine.Order{},
+		Offers:    []engine.Offer{},
+		Contracts: []engine.Contract{},
+		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
+			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute)},
+		Costs: engine.DailyCosts(w, c),
 	}
 	if view.Company.Inventory == nil {
 		view.Company.Inventory = map[string]int64{}
@@ -254,6 +267,11 @@ func buildView(w *engine.World, companyID int64) roundView {
 			if running {
 				view.Production.Tested += row.OutputPerDay
 				view.Production.Chips[grade] += row.ChipsPerDay
+			}
+		case "data_hall":
+			row.Slots, row.ComputePerDay = b.Slots(), b.ComputePerDay()
+			if running {
+				view.Production.Compute += row.ComputePerDay
 			}
 		case "assembly_line":
 			view.Production.AssemblyCapacity += row.OutputPerDay
@@ -359,7 +377,11 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Grades:            engine.Grades,
 		Products:          engine.Products,
 		Recipes:           recipes,
+		ComputePerModule:  engine.ComputePerModule,
+		HallModules:       engine.HallModules,
+		WearBPS:           engine.WearBPSPerDay,
 		Items:             engine.Items,
+		ContractItems:     engine.ContractItems,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,

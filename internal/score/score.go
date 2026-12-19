@@ -2,7 +2,7 @@
 // world state alone.
 //
 // The score has three parts, in points: company value against the most valuable
-// company, market share in sales of chips and modules, and reputation.
+// company, market share in sales of chips, modules and compute, and reputation.
 package score
 
 import (
@@ -105,6 +105,11 @@ func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
 	for item, amount := range c.Inventory {
 		goods += amount * engine.WorldBid(w, item)
 	}
+	for _, b := range c.Buildings {
+		for item, amount := range b.Installed {
+			goods += amount * engine.WorldBid(w, item)
+		}
+	}
 	for _, o := range w.Market.Orders {
 		if o.CompanyID != c.ID {
 			continue
@@ -118,8 +123,8 @@ func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
 	return capital, goods
 }
 
-// sales is the company's revenue from chips and modules before fees, HBM
-// chips and stacks weighted.
+// sales is the company's revenue from chips, modules and compute before fees,
+// HBM chips and stacks weighted.
 func sales(c *engine.Company) int64 {
 	var sum int64
 	for _, grade := range engine.Grades {
@@ -136,7 +141,7 @@ func sales(c *engine.Company) int64 {
 		}
 		sum += value
 	}
-	return sum
+	return sum + c.Stats.SoldValue[engine.Compute]
 }
 
 // Compute ranks the companies of people and bots. NPC corporations are part
