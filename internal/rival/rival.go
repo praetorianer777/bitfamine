@@ -245,7 +245,9 @@ func (t *Turn) options() []any {
 		if len(kinds) > 0 {
 			shapes = append(shapes, shape("build", map[string]any{"kind": enum(kinds)}, "kind"))
 		}
-		if engine.LevelCost("test_lab", 1, c.Archetype) <= spendable {
+		// A lab without a fab has to buy every wafer, the dead end small
+		// models walked into most.
+		if t.levels("fab") > 0 && engine.LevelCost("test_lab", 1, c.Archetype) <= spendable {
 			var grades []string
 			for _, g := range engine.Grades {
 				if engine.MinTestLabLevel[g] <= 1 {
@@ -752,6 +754,10 @@ func (t *Turn) situation() string {
 	}
 	fabSpec, labSpec := engine.Buildings["fab"], engine.Buildings["test_lab"]
 	switch {
+	case c.Archetype == "module_assembler" && t.levels("assembly_line") == 0:
+		b.WriteString("- You make nothing yet. As a module assembler you buy chips and assemble them into modules: " +
+			"build an assembly line first, then buy the chips it needs. A fab and test labs come much later, if ever.\n")
+	case c.Archetype == "module_assembler":
 	case t.levels("fab") == 0 && t.levels("test_lab") == 0:
 		fmt.Fprintf(&b, "- You produce nothing yet. A fab makes %d wafers a day, worth %s cr each at the bid. A test lab "+
 			"turns %d wafers a day into chips worth %s cr per wafer making %s, but it needs wafers: build a fab "+

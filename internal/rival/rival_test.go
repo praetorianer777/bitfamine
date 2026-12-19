@@ -29,6 +29,7 @@ func company(t *testing.T) (*engine.World, *engine.Company) {
 func TestParseTurnsRepliesIntoActions(t *testing.T) {
 	w, c := company(t)
 	c.Add(engine.Wafer, 50)
+	c.Buildings = append(c.Buildings, engine.Building{ID: w.NewID(), Kind: "fab", Level: 1})
 	turn := Plan(w, c, 3360, nil)
 	actions, err := turn.Parse(`{"plan":"Build a fab and sell wafers.","actions":[
 		{"action":"build","kind":"fab"},
@@ -48,7 +49,7 @@ func TestParseTurnsRepliesIntoActions(t *testing.T) {
 			t.Errorf("rejected %v", e.Payload)
 		}
 	}
-	if len(next.Company(c.ID).Buildings) != 5 {
+	if len(next.Company(c.ID).Buildings) != 6 {
 		t.Errorf("buildings %v", next.Company(c.ID).Buildings)
 	}
 
@@ -228,6 +229,9 @@ func TestOptionsLeaveOutPointlessMoves(t *testing.T) {
 	if !strings.Contains(turn.Facts(), "build a fab first") {
 		t.Error("the situation does not point a new company to a fab")
 	}
+	if strings.Contains(schema, `"test_lab"`) {
+		t.Error("offers a test lab without a fab to feed it")
+	}
 	c.Capital = engine.DailyCosts(w, c).Total * 2
 	if strings.Contains(string(Plan(w, c, 3360, nil).Schema()), `"build"`) {
 		t.Error("offers building with less than three days of costs in the bank")
@@ -242,6 +246,9 @@ func TestModuleAssemblerIsOfferedLinesAndChips(t *testing.T) {
 	}
 	c.Strategy = game.LLMStrategy
 	schema := string(Plan(w, c, 3360, nil).Schema())
+	if !strings.Contains(Plan(w, c, 3360, nil).Facts(), "build an assembly line first") {
+		t.Error("a new module assembler is not pointed to an assembly line")
+	}
 	if !strings.Contains(schema, `"assembly_line"`) || strings.Contains(schema, `"const":"commodity"`) {
 		t.Fatalf("a new module assembler is not offered a line, or may buy chips: %s", schema)
 	}
