@@ -27,6 +27,9 @@ type Building struct {
 	// the product an assembly line makes, empty meaning dimm.
 	Setting    string `json:"setting,omitempty"`
 	IdleReason string `json:"idle_reason,omitempty"`
+	// ChipCredit is the thousandths of a chip an assembly line took from
+	// stock beyond what its modules used, as it takes whole chips only.
+	ChipCredit int64 `json:"chip_credit,omitempty"`
 }
 
 func (b *Building) Operational() bool { return !b.Constructing }
@@ -299,15 +302,15 @@ func FoundCompany(w *World, name, archetype string, isNPC bool) (*Company, error
 		ID:         int64(len(w.Companies)) + 1,
 		Name:       name,
 		Archetype:  archetype,
-		Capital:    StartCapital,
+		Capital:    StartCapitalFor(archetype),
 		Engineers:  StartEngineers,
 		Reputation: StartReputation,
 		Inventory:  map[string]int64{},
 		IsNPC:      isNPC,
 	}
-	for _, kind := range StartBuildings {
+	for _, b := range StartKits[archetype] {
 		company.Buildings = append(company.Buildings,
-			Building{ID: w.NewID(), Kind: kind, Level: 1, ReadyAt: 0})
+			Building{ID: w.NewID(), Kind: b.Kind, Level: b.Level, Setting: b.Setting, ReadyAt: 0})
 	}
 	w.Companies = append(w.Companies, company)
 	return &w.Companies[len(w.Companies)-1], nil

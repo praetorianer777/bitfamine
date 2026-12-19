@@ -23,7 +23,15 @@ func company(t *testing.T) (*engine.World, *engine.Company) {
 		t.Fatal(err)
 	}
 	c.Strategy, c.Persona = game.LLMStrategy, "hbm"
+	bare(c)
 	return w, c
+}
+
+// bare leaves a company only office, warehouse and grid with 10,000 credits,
+// the state before the start kits.
+func bare(c *engine.Company) {
+	c.Buildings = c.Buildings[:3]
+	c.Capital = 10_000 * engine.Credit
 }
 
 func TestParseTurnsRepliesIntoActions(t *testing.T) {
@@ -75,7 +83,8 @@ func TestFactsAndRulesTellWhatMatters(t *testing.T) {
 	turn := Plan(w, c, 3360, []string{"your build was rejected: not_enough_capital"})
 	req := turn.Request()
 	for _, want := range []string{"counts double in the market share", "fab: costs 4500.00 cr", "One wafer becomes 12 commodity or 7 server or 2 hbm chips",
-		"up to 600 points for company value", "power at 0.20 cr per kW", "maintenance of 0.5 %", "0.05 cr per unit a day"} {
+		"up to 600 points for company value", "power at 0.20 cr per kW", "maintenance of 0.5 %", "0.05 cr per unit a day",
+		"15 % of the chips a line uses fail", "outside your business (fab, test_lab) cost 50 % more", "assembly_line: costs 5250.00 cr"} {
 		if !strings.Contains(req.Messages[0].Content, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
@@ -245,6 +254,7 @@ func TestModuleAssemblerIsOfferedLinesAndChips(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Strategy = game.LLMStrategy
+	bare(c)
 	schema := string(Plan(w, c, 3360, nil).Schema())
 	if !strings.Contains(Plan(w, c, 3360, nil).Facts(), "build an assembly line first") {
 		t.Error("a new module assembler is not pointed to an assembly line")

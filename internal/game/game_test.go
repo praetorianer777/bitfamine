@@ -438,7 +438,7 @@ func TestBotsPlayThroughTheActionQueue(t *testing.T) {
 	if bot.Name != "foundry bot 2" || bot.Strategy != "foundry" {
 		t.Fatalf("bot company %q plays %q", bot.Name, bot.Strategy)
 	}
-	if len(bot.Buildings) <= len(engine.StartBuildings) || len(state.Company(human).Buildings) != len(engine.StartBuildings) {
+	if len(bot.Buildings) <= len(engine.StartKits["fab_startup"]) || len(state.Company(human).Buildings) != len(engine.StartKits[state.Company(human).Archetype]) {
 		t.Fatalf("buildings: bot %d, human %d", len(bot.Buildings), len(state.Company(human).Buildings))
 	}
 	var stored int

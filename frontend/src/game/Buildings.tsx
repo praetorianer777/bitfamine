@@ -159,7 +159,7 @@ function BuildingCard({
   if (b.kind === "assembly_line") {
     const recipe = view.rules.recipes[current];
     output = t("dashboard.lineOutput", {
-      chips: number(b.output_per_day * (recipe?.chips ?? 0)),
+      chips: number(Math.ceil((b.output_per_day * (recipe?.chip_milli ?? 0)) / 1000)),
       chip: d.item(recipe?.chip ?? ""),
       n: number(b.output_per_day),
       product: d.item(`module:${current}`),
@@ -256,7 +256,14 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         <Icon className="size-6 text-accent" />
         <div>
           <p className="font-semibold">{d.building(option.kind)}</p>
-          <p className="font-mono text-sm text-accent">{credits(option.cost)}</p>
+          <p className="font-mono text-sm text-accent">
+            {credits(option.cost)}
+            {option.off_core && (
+              <span className="ml-2 text-xs text-muted" title={t("dashboard.offCoreHint")}>
+                {t("dashboard.offCore")}
+              </span>
+            )}
+          </p>
         </div>
       </div>
       <p className="text-sm">

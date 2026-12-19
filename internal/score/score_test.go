@@ -29,6 +29,7 @@ func byID(r Result, id int64) Standing {
 func TestValueCountsCapitalGoodsOrdersAndBuildings(t *testing.T) {
 	w := world(t, "fab_startup")
 	c := &w.Companies[0]
+	c.Buildings = c.Buildings[:3]
 	c.Add(engine.Wafer, 10)
 	w, _ = engine.Step(w, []engine.Action{
 		{CompanyID: 1, Kind: "place_order", Params: engine.Params{
@@ -37,7 +38,7 @@ func TestValueCountsCapitalGoodsOrdersAndBuildings(t *testing.T) {
 			"item": engine.Chip("hbm"), "side": "buy", "price": 100, "amount": 3}},
 	})
 	s := byID(Compute(w), 1)
-	if s.Capital != engine.StartCapital || s.Goods != 10*engine.WorldBid(w, engine.Wafer) {
+	if s.Capital != engine.StartCapitalFor("fab_startup") || s.Goods != 10*engine.WorldBid(w, engine.Wafer) {
 		t.Fatalf("capital %d goods %d", s.Capital, s.Goods)
 	}
 	start := (engine.Buildings["office"].Cost + engine.Buildings["warehouse"].Cost + engine.Buildings["grid"].Cost) / 2

@@ -85,10 +85,10 @@ func TestDashboard(t *testing.T) {
 	c.join(round, "<b>Acme</b>", "fab_startup")
 	view := c.view(round)
 	company := view["company"].(map[string]any)
-	if company["name"] != "<b>Acme</b>" || company["capital"] != float64(engine.StartCapital) {
+	if company["name"] != "<b>Acme</b>" || company["capital"] != float64(engine.StartCapitalFor("fab_startup")) {
 		t.Fatalf("company %v", company)
 	}
-	if len(view["buildings"].([]any)) != 3 || len(view["market"].([]any)) != len(engine.Items) {
+	if len(view["buildings"].([]any)) != len(engine.StartKits["fab_startup"]) || len(view["market"].([]any)) != len(engine.Items) {
 		t.Fatalf("view %v", view)
 	}
 	options := view["build_options"].([]any)
@@ -129,7 +129,7 @@ func TestBuildTakesEffectAtOnceAndOrdersAtTheTick(t *testing.T) {
 	}
 	view := c.view(round)
 	capital := view["company"].(map[string]any)["capital"]
-	if capital != float64(engine.StartCapital-engine.LevelCost("fab", 1, "fab_startup")) {
+	if capital != float64(engine.StartCapitalFor("fab_startup")-engine.LevelCost("fab", 1, "fab_startup")) {
 		t.Fatalf("capital %v", capital)
 	}
 	buildings := view["buildings"].([]any)
@@ -351,7 +351,7 @@ func TestSinceLastVisit(t *testing.T) {
 		t.Fatalf("inventory %v", since["inventory"])
 	}
 	production := view["production"].(map[string]any)
-	if production["wafers"] != 100.0 || production["wafer_capacity"] != 100.0 {
+	if production["wafers"] != 200.0 || production["wafer_capacity"] != 200.0 {
 		t.Fatalf("production %v", production)
 	}
 	costs := view["costs"].(map[string]any)
@@ -630,7 +630,7 @@ func TestAssemblyLinesCanBeBuiltOverTheAPI(t *testing.T) {
 	}
 	view := c.view(round)
 	for _, b := range view["buildings"].([]any) {
-		if b := b.(map[string]any); b["kind"] == "assembly_line" {
+		if b := b.(map[string]any); b["kind"] == "assembly_line" && b["id"] != view["buildings"].([]any)[3].(map[string]any)["id"] {
 			if b["setting"] != "rdimm" {
 				t.Fatalf("line %v", b)
 			}

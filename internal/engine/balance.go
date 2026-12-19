@@ -1,5 +1,7 @@
 package engine
 
+import "slices"
+
 // Tunable numbers of the simulation.
 //
 // Money is counted in cents (1 credit = 100), power in kW. Rates given "per day"
@@ -52,9 +54,14 @@ const (
 )
 
 const (
-	StartCapital    = 10_000 * Credit
-	StartEngineers  = 5
-	StartReputation = 50
+	// StartKitValue is what every start kit is worth in the score, cash plus
+	// the buildings at their book value, so no archetype starts ahead.
+	StartKitValue = 15_000 * Credit
+	// BookValuePercent is the share of their building cost that buildings are
+	// worth: nobody pays full price for a used fab.
+	BookValuePercent = 50
+	StartEngineers   = 5
+	StartReputation  = 50
 
 	HireCost                   = 300 * Credit
 	SalaryPerDay               = 50 * Credit
@@ -86,7 +93,41 @@ const (
 	StorageCostPerUnitDay = 5
 )
 
-var StartBuildings = []string{"office", "warehouse", "grid"}
+// KitBuilding is a building a company starts with.
+type KitBuilding struct {
+	Kind    string
+	Level   int64
+	Setting string
+}
+
+// StartKits are the buildings each archetype starts with: the core of its
+// business. Data centers get their hall once there is one.
+var StartKits = map[string][]KitBuilding{
+	"fab_startup":      {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 1, ""}, {"fab", 1, ""}},
+	"module_assembler": {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 1, ""}, {"assembly_line", 1, "dimm"}},
+	"broker":           {{"office", 1, ""}, {"warehouse", 2, ""}},
+	"data_center":      {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 2, ""}},
+}
+
+// CoreBuildings are the producers an archetype builds at the normal price;
+// other producers cost OffCoreSurchargePercent more. Support buildings cost
+// the same for everyone.
+var CoreBuildings = map[string][]string{
+	"fab_startup":      {"fab", "test_lab"},
+	"module_assembler": {"assembly_line", "test_lab"},
+}
+
+// StartCapitalFor is the cash an archetype starts with: the kit value less
+// the book value of its start buildings.
+func StartCapitalFor(archetype string) int64 {
+	var cost int64
+	for _, b := range StartKits[archetype] {
+		for level := int64(1); level <= b.Level; level++ {
+			cost += LevelCost(b.Kind, level, archetype)
+		}
+	}
+	return StartKitValue - cost*BookValuePercent/100
+}
 
 type BuildingSpec struct {
 	Cost int64 `json:"cost"`
@@ -118,9 +159,22 @@ var ChipsPerWafer = map[string]int64{"commodity": 12, "server": 7, "hbm": 2}
 var MinTestLabLevel = map[string]int64{"commodity": 1, "server": 1, "hbm": 2}
 
 const (
-	FabStartupFabDiscountPercent     = 25
-	ModuleAssemblerYieldBonusPercent = 15
+	FabStartupFabDiscountPercent = 25
+	OffCoreSurchargePercent      = 50
+	// AssemblyScrapPercent of the chips an assembly line uses fail; module
+	// assemblers lose none.
+	AssemblyScrapPercent = 15
 )
+
+// ChipMilliPerModule is how many chips, in thousandths, one module of the
+// product uses up with the archetype's scrap.
+func ChipMilliPerModule(product, archetype string) int64 {
+	scrap := int64(AssemblyScrapPercent)
+	if archetype == "module_assembler" {
+		scrap = 0
+	}
+	return Recipes[product].Chips * 1000 * 100 / (100 - scrap)
+}
 
 // LevelCost is the cost of bringing a building of `kind` up to `level`
 // (level 1 is a new building).
@@ -129,7 +183,17 @@ func LevelCost(kind string, level int64, archetype string) int64 {
 	if kind == "fab" && archetype == "fab_startup" {
 		cost = cost * (100 - FabStartupFabDiscountPercent) / 100
 	}
+	if OffCore(kind, archetype) {
+		cost = cost * (100 + OffCoreSurchargePercent) / 100
+	}
 	return cost
+}
+
+// OffCore tells whether kind is a producer outside the archetype's core
+// business, which costs it a surcharge. NPC corporations build nothing.
+func OffCore(kind, archetype string) bool {
+	_, player := StartKits[archetype]
+	return player && IsProducer(kind) && !slices.Contains(CoreBuildings[archetype], kind)
 }
 
 // LevelBuildSeconds is how long bringing a building of `kind` up to `level`
@@ -140,14 +204,6 @@ func LevelBuildSeconds(kind string, level, speed int64) int64 {
 		seconds = seconds * BuildTimeGrowthPercent / 100
 	}
 	return max(1, seconds/max(1, speed))
-}
-
-func ChipsPerWaferFor(grade, archetype string) int64 {
-	chips := ChipsPerWafer[grade]
-	if archetype == "module_assembler" {
-		chips = chips * (100 + ModuleAssemblerYieldBonusPercent) / 100
-	}
-	return chips
 }
 
 var BasePrices = map[string]int64{

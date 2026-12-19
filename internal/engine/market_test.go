@@ -13,9 +13,11 @@ func newMarketWorld(t *testing.T) *World {
 	for _, c := range []struct{ name, archetype string }{
 		{"Seller", "fab_startup"}, {"Buyer", "data_center"}, {"Broker", "broker"},
 	} {
-		if _, err := FoundCompany(w, c.name, c.archetype, false); err != nil {
+		company, err := FoundCompany(w, c.name, c.archetype, false)
+		if err != nil {
 			t.Fatal(err)
 		}
+		bare(company)
 	}
 	w.Company(1).Add(hbm, 1_000)
 	w.Company(3).Add(hbm, 1_000)
@@ -63,11 +65,11 @@ func TestPlayersTradeAtRestingPrice(t *testing.T) {
 	w, _ := Step(newMarketWorld(t), []Action{order(1, "sell", 2_450, 100, hbm)})
 	w, events := Step(w, []Action{order(2, "buy", 2_550, 60, hbm)})
 	seller, buyer := w.Company(1), w.Company(2)
-	if buyer.Amount(hbm) != 60 || buyer.Capital != StartCapital-60*2_450 {
+	if buyer.Amount(hbm) != 60 || buyer.Capital != bareCapital-60*2_450 {
 		t.Fatalf("buyer %d hbm, %d capital", buyer.Amount(hbm), buyer.Capital)
 	}
 	fee := TradeFee(60*2_450, "fab_startup")
-	if seller.Capital != StartCapital+60*2_450-fee {
+	if seller.Capital != bareCapital+60*2_450-fee {
 		t.Fatalf("seller capital %d", seller.Capital)
 	}
 	if len(w.Market.Orders) != 1 || w.Market.Orders[0].Amount != 40 {
@@ -92,12 +94,12 @@ func TestPlayerTradesDoNotMoveReferencePrice(t *testing.T) {
 
 func TestBuyEscrowAndCancelRefund(t *testing.T) {
 	w, _ := Step(newMarketWorld(t), []Action{order(2, "buy", 100, 50, Wafer)})
-	if w.Company(2).Capital != StartCapital-100*50 {
+	if w.Company(2).Capital != bareCapital-100*50 {
 		t.Fatalf("capital %d", w.Company(2).Capital)
 	}
 	id := w.Market.Orders[0].ID
 	w, events := Step(w, []Action{act(2, "cancel_order", Params{"order_id": id})})
-	if w.Company(2).Capital != StartCapital || len(w.Market.Orders) != 0 {
+	if w.Company(2).Capital != bareCapital || len(w.Market.Orders) != 0 {
 		t.Fatalf("capital %d orders %d", w.Company(2).Capital, len(w.Market.Orders))
 	}
 	if !slices.Contains(kinds(events, anyCompany), "cancel_order_done") {
@@ -147,7 +149,7 @@ func TestOrderValidation(t *testing.T) {
 		if got := reasons(events); !slices.Equal(got, []string{c.reason}) {
 			t.Errorf("%v: reasons %v, want %s", c.action.Params, got, c.reason)
 		}
-		if w.Company(2).Capital != StartCapital {
+		if w.Company(2).Capital != bareCapital {
 			t.Errorf("%v: capital changed", c.action.Params)
 		}
 	}
@@ -190,7 +192,7 @@ func TestWorldSellsAtItsAskAndPriceRises(t *testing.T) {
 	ask := WorldAsk(w, hbm)
 	quiet, _ := Step(w, nil)
 	w, _ = Step(w, []Action{order(2, "buy", 10*reference, 5, hbm)})
-	if w.Company(2).Amount(hbm) != 5 || w.Company(2).Capital != StartCapital-5*ask {
+	if w.Company(2).Amount(hbm) != 5 || w.Company(2).Capital != bareCapital-5*ask {
 		t.Fatalf("hbm %d capital %d", w.Company(2).Amount(hbm), w.Company(2).Capital)
 	}
 	if FairPrice(w, hbm) <= FairPrice(quiet, hbm) {
@@ -348,7 +350,7 @@ func TestStatsCountSalesAndFees(t *testing.T) {
 	if seller.Sold[hbm] != 15 || seller.Trades < 2 || buyer.Trades != 1 || buyer.Sold != nil {
 		t.Fatalf("seller %+v buyer %+v", seller, buyer)
 	}
-	if seller.Fees == 0 || seller.Revenue != next.Company(1).Capital-StartCapital {
+	if seller.Fees == 0 || seller.Revenue != next.Company(1).Capital-bareCapital {
 		t.Fatalf("revenue %d fees %d capital %d", seller.Revenue, seller.Fees, next.Company(1).Capital)
 	}
 }

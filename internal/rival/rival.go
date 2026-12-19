@@ -569,7 +569,7 @@ func rules(archetype string, speed int64) string {
 	}
 	var chips []string
 	for _, g := range engine.Grades {
-		chips = append(chips, fmt.Sprintf("%d %s", engine.ChipsPerWaferFor(g, archetype), g))
+		chips = append(chips, fmt.Sprintf("%d %s", engine.ChipsPerWafer[g], g))
 	}
 	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d.\n",
 		strings.Join(chips, " or "), engine.MinTestLabLevel["hbm"])
@@ -583,7 +583,18 @@ func rules(archetype string, speed int64) string {
 		}
 		modules = append(modules, m)
 	}
-	fmt.Fprintf(&b, "- An assembly line makes %s; the part is paid from capital as it assembles.\n", strings.Join(modules, ", "))
+	fmt.Fprintf(&b, "- An assembly line makes %s; the part is paid from capital as it assembles.", strings.Join(modules, ", "))
+	if archetype == "module_assembler" {
+		b.WriteString(" Your lines scrap no chips.\n")
+	} else {
+		fmt.Fprintf(&b, " %d %% of the chips a line uses fail and are lost.\n", engine.AssemblyScrapPercent)
+	}
+	if core, ok := engine.CoreBuildings[archetype]; ok {
+		fmt.Fprintf(&b, "- Producers outside your business (%s) cost %d %% more; the costs above include it.\n",
+			strings.Join(core, ", "), engine.OffCoreSurchargePercent)
+	} else if _, player := engine.StartKits[archetype]; player {
+		fmt.Fprintf(&b, "- Every producer costs you %d %% more; the costs above include it.\n", engine.OffCoreSurchargePercent)
+	}
 	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes %d.%d times as long. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
@@ -702,7 +713,8 @@ func (t *Turn) assembles() bool {
 // and its part.
 func (t *Turn) moduleMargin(product string) int64 {
 	r := engine.Recipes[product]
-	return engine.WorldBid(t.World, engine.Module(product)) - r.Chips*engine.WorldAsk(t.World, r.Chip) - r.PartCost
+	chips := engine.ChipMilliPerModule(product, t.Company.Archetype) * engine.WorldAsk(t.World, r.Chip) / 1000
+	return engine.WorldBid(t.World, engine.Module(product)) - chips - r.PartCost
 }
 
 // betterProducts are the products the line can make that earn at least 10%
@@ -748,7 +760,7 @@ func (t *Turn) situation() string {
 	wafers := c.Amount(engine.Wafer)
 	bestValue, bestGrade := int64(0), "commodity"
 	for _, g := range engine.Grades {
-		if v := engine.ChipsPerWaferFor(g, c.Archetype) * engine.WorldBid(w, engine.Chip(g)); engine.MinTestLabLevel[g] <= 1 && v > bestValue {
+		if v := engine.ChipsPerWafer[g] * engine.WorldBid(w, engine.Chip(g)); engine.MinTestLabLevel[g] <= 1 && v > bestValue {
 			bestValue, bestGrade = v, g
 		}
 	}
@@ -789,7 +801,7 @@ func (t *Turn) situation() string {
 			product = "dimm"
 		}
 		r := engine.Recipes[product]
-		need := engine.Buildings["assembly_line"].OutputPerDay * line.Level * r.Chips
+		need := engine.Buildings["assembly_line"].OutputPerDay * line.Level * engine.ChipMilliPerModule(product, c.Archetype) / 1000
 		fmt.Fprintf(&b, "- Assembly line #%d makes %s and needs %d %s chips a day; you hold %d. Each module earns about %s cr over its chips at the ask.\n",
 			line.ID, deal.ItemName(engine.Module(product)), need, strings.TrimPrefix(r.Chip, "chip:"), c.Amount(r.Chip), cr(t.moduleMargin(product)))
 	}
@@ -817,7 +829,7 @@ func (t *Turn) situation() string {
 // switching back and forth as something to do.
 func (t *Turn) betterGrades(lab engine.Building) []string {
 	value := func(g string) int64 {
-		return engine.ChipsPerWaferFor(g, t.Company.Archetype) * engine.WorldBid(t.World, engine.Chip(g))
+		return engine.ChipsPerWafer[g] * engine.WorldBid(t.World, engine.Chip(g))
 	}
 	current := lab.Setting
 	if current == "" {
