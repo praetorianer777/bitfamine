@@ -269,18 +269,17 @@ func (t *Turn) options() []any {
 	if n := min(t.freeOffice(), spendable/engine.HireCost); n > 0 {
 		shapes = append(shapes, shape("hire", map[string]any{"count": intRange(1, n)}, "count"))
 	}
-	if c.Engineers > 0 {
-		shapes = append(shapes, shape("fire", map[string]any{"count": intRange(1, c.Engineers)}, "count"))
+	if spare := c.Engineers - t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l }); spare > 0 {
+		shapes = append(shapes, shape("fire", map[string]any{"count": intRange(1, spare)}, "count"))
 	}
-	var labs []int64
-	for _, b := range c.Buildings {
-		if b.Kind == "test_lab" {
-			labs = append(labs, b.ID)
+	for _, lab := range c.Buildings {
+		if lab.Kind != "test_lab" {
+			continue
 		}
-	}
-	if len(labs) > 0 {
-		shapes = append(shapes, shape("configure", map[string]any{
-			"building_id": enum(labs), "grade": enum(engine.Grades)}, "building_id", "grade"))
+		if grades := t.betterGrades(lab); len(grades) > 0 {
+			shapes = append(shapes, shape("configure", map[string]any{
+				"building_id": map[string]any{"const": lab.ID}, "grade": enum(grades)}, "building_id", "grade"))
+		}
 	}
 	for _, item := range engine.Items {
 		if held := c.Amount(item); held > 0 {
@@ -718,4 +717,24 @@ func (t *Turn) situation() string {
 		b.WriteString("- You have fewer engineers than your fabs and labs need, so some will stand idle: hire.\n")
 	}
 	return b.String()
+}
+
+// betterGrades are the grades the lab can make whose chips from a wafer fetch
+// at least 10% more than its current grade's. A small model otherwise keeps
+// switching back and forth as something to do.
+func (t *Turn) betterGrades(lab engine.Building) []string {
+	value := func(g string) int64 {
+		return engine.ChipsPerWaferFor(g, t.Company.Archetype) * engine.WorldBid(t.World, engine.Chip(g))
+	}
+	current := lab.Setting
+	if current == "" {
+		current = "commodity"
+	}
+	var out []string
+	for _, g := range engine.Grades {
+		if g != current && engine.MinTestLabLevel[g] <= lab.Level && value(g)*10 >= value(current)*11 {
+			out = append(out, g)
+		}
+	}
+	return out
 }
