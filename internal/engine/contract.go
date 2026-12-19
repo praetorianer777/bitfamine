@@ -145,7 +145,7 @@ func termsParams(w *World, c *Company, p Params) (Terms, error) {
 	if side == "buy" {
 		t.Seller, t.Buyer = to, c.ID
 	}
-	if t.Item, err = choiceParam(p, "item", Items); err != nil {
+	if t.Item, err = choiceParam(p, "item", ContractItems); err != nil {
 		return Terms{}, err
 	}
 	fields := []struct {
@@ -354,11 +354,19 @@ func deliverContracts(w *World, events *[]Event) {
 		seller, buyer := w.Company(t.Seller), w.Company(t.Buyer)
 		// Only the seller's stock counts against the seller: units that do not
 		// fit into the buyer's storage are not delivered, but cost no penalty.
-		available := min(t.UnitsPerDay, seller.Amount(t.Item))
-		units := min(available, buyer.FreeStorage())
-		if units > 0 {
-			seller.Add(t.Item, -units)
-			buyer.Add(t.Item, units)
+		var available, units int64
+		if t.Item == Compute {
+			// Compute is used where it is made; the buyer stores nothing.
+			available = min(t.UnitsPerDay, seller.Compute)
+			units = available
+			seller.Compute -= units
+		} else {
+			available = min(t.UnitsPerDay, seller.Amount(t.Item))
+			units = min(available, buyer.FreeStorage())
+			if units > 0 {
+				seller.Add(t.Item, -units)
+				buyer.Add(t.Item, units)
+			}
 		}
 		value := units * t.Price
 		credit := min(k.Prepaid, value*t.PrepayBPS/10_000)

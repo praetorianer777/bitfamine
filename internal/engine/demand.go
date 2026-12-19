@@ -29,7 +29,10 @@ func ensureSegments(w *World) {
 	if w.Market.Segments == nil {
 		w.Market.Segments = map[string]Segment{}
 	}
-	for _, item := range Items {
+	for _, item := range SegmentItems {
+		if _, ok := w.Market.Prices[item]; !ok {
+			w.Market.Prices[item] = BasePrices[item]
+		}
 		if _, ok := w.Market.Segments[item]; !ok {
 			demand := WorldDailyVolume[item] * 1000
 			w.Market.Segments[item] = Segment{Demand: demand, Outside: demand * OutsideSupplyStartPercent / 100}
@@ -139,7 +142,7 @@ func ratioPow(num, den, p, q int64) int64 {
 func settleSegments(w *World) {
 	window := SupplyWindowDays * w.TicksPerDay
 	approach := PriceApproachBPSPerHour * 24 / w.TicksPerDay
-	for _, item := range Items {
+	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
 		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / window
 		s.Flow = 0
@@ -161,7 +164,7 @@ func settleSegments(w *World) {
 // dailyMarket grows demand by its trend and lets outside suppliers react to the
 // price: they cut output while it is below their cost and expand while it is high.
 func dailyMarket(w *World) {
-	for _, item := range Items {
+	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
 		s.Demand = s.Demand * (10_000 + DemandTrendBPSPerDay[item]) / 10_000
 		base, price := BasePrices[item], w.Market.Prices[item]

@@ -75,6 +75,12 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "cancel_order":
         return t("game.actions.cancel_order", { order_id: num(p.order_id) });
+      case "install":
+        return t("game.actions.install", {
+          amount: num(Number(p.amount)),
+          item: item(p.item),
+          building: buildingName(p.building_id),
+        });
       case "offer_contract":
         return t("game.actions.offer_contract", {
           side: side(p.side),
@@ -220,6 +226,25 @@ export function useDescribe(buildings: Building[] = []) {
           exit_fee: money(p.exit_fee),
           refund: money(p.refund),
           delivered: num(p.delivered),
+        });
+      case "install_done":
+        return t("game.events.install_done", {
+          amount: num(p.amount),
+          item: item(p.item),
+          building: buildingName(p.building_id),
+        });
+      case "compute_sold":
+        return t(p.lost ? "game.events.compute_lost" : "game.events.compute_sold", {
+          units: num(p.units),
+          lost: num(p.lost),
+          price: money(p.price),
+        });
+      case "modules_worn":
+        return t("game.events.modules_worn", {
+          building: buildingName(p.building_id),
+          worn: Object.entries((p.worn ?? {}) as Record<string, number>)
+            .map(([i, n]) => `${num(n)} ${item(i)}`)
+            .join(", "),
         });
       case "trade":
         return t("game.events.trade", {

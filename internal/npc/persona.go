@@ -10,6 +10,9 @@
 package npc
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/praetorianer777/bitfamine/internal/deal"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 )
@@ -24,6 +27,9 @@ type Persona struct {
 	Economy     engine.NPCEconomy
 	Buys        []string
 	Sells       []string
+	// Compute is what the corporation rents a day from data centers, by
+	// contract only.
+	Compute int64
 	// MaxPayBPS caps buy prices as a share of the world ask, MinSellBPS
 	// floors sell prices as a share of the world bid.
 	MaxPayBPS  int64
@@ -54,6 +60,7 @@ var personas = []Persona{
 		Capital:   150_000 * engine.Credit,
 		Economy:   engine.NPCEconomy{Income: 25_000 * engine.Credit, Daily: map[string]int64{hbm: -800, server: -2_000}},
 		Buys:      []string{hbm, server},
+		Compute:   400,
 		MaxPayBPS: 15_000, FallbackBuyBPS: 10_000,
 		Wire: []string{
 			"Omnivore Compute reaffirms that its demand for memory is \"structurally unbounded\".",
@@ -70,6 +77,7 @@ var personas = []Persona{
 		Capital:   120_000 * engine.Credit,
 		Economy:   engine.NPCEconomy{Daily: map[string]int64{hbm: -300, server: -500, commodity: -3_000}},
 		Buys:      []string{hbm, server, commodity},
+		Compute:   200,
 		MaxPayBPS: 20_000, FallbackBuyBPS: 11_000,
 		Wire: []string{
 			"SynthMind Labs says its next demo will \"redefine memory itself\".",
@@ -115,7 +123,13 @@ var personas = []Persona{
 
 // Deal is what the persona trades, for its contract envelope.
 func (p Persona) Deal() deal.NPC {
-	return deal.NPC{Buys: p.Buys, Sells: p.Sells, MaxPayBPS: p.MaxPayBPS, MinSellBPS: p.MinSellBPS, Daily: p.Economy.Daily}
+	n := deal.NPC{Buys: p.Buys, Sells: p.Sells, MaxPayBPS: p.MaxPayBPS, MinSellBPS: p.MinSellBPS, Daily: p.Economy.Daily}
+	if p.Compute > 0 {
+		n.Buys = append(slices.Clone(p.Buys), engine.Compute)
+		n.Daily = maps.Clone(p.Economy.Daily)
+		n.Daily[engine.Compute] = -p.Compute
+	}
+	return n
 }
 
 // Personas lists every NPC persona in a stable order.

@@ -235,6 +235,9 @@ export const de: Messages = {
     offCore: "+50 % fachfremd",
     offCoreHint: "Dieses Gebäude gehört nicht zu deinem Geschäft und kostet dich 50 % mehr.",
     productForLine: "Produkt fürs Fließband",
+    hallOutput: "{installed} von {slots} Plätzen belegt · {compute} Rechenleistung pro Tag",
+    installWhat: "Welche Module einbauen",
+    install: "{n} einbauen",
     upgradeHint: "Jede Stufe verdoppelt den Preis und bringt die Grundleistung einmal mehr.",
     engineersShort_one: "{count} Engineer",
     engineersShort_other: "{count} Engineers",
@@ -309,6 +312,7 @@ export const de: Messages = {
       foundry: "Foundry: verkauft Wafer",
       assembler: "Montage: kauft Chips, verkauft Module",
       trader: "Händler: stellt Kurse",
+      datacenter: "Rechenzentrum: kauft Module, verkauft Rechenleistung",
     },
   },
   game: {
@@ -333,6 +337,8 @@ export const de: Messages = {
       test_lab: "Testet {output} Wafer am Tag zu Chips.",
       assembly_line:
         "Baut {output} Module am Tag aus Chips: DIMMs, RDIMMs und ab Stufe 2 HBM-Stacks. Platinen und Interposer kauft es selbst zu.",
+      data_hall:
+        "Hat {capacity} Plätze für Server-RDIMMs (2 Rechenleistung am Tag) und HBM-Stacks (12). Rechenleistung geht um Mitternacht an Verträge und den KI-Markt; 2 % der Module verschleißen täglich.",
     },
     archetypeInfo: {
       fab_startup:
@@ -342,7 +348,7 @@ export const de: Messages = {
       broker:
         "Startet mit einem großen Lager und mehr Geld, handelt an der Börse und über Verträge. Zahlt 0,5 % Handelsgebühr statt 2 %; Produktionsgebäude kosten 50 % mehr.",
       data_center:
-        "Startet mit mehr Geld und braucht Module für seine Rechenhallen (die kommen bald). Produktionsgebäude kosten 50 % mehr.",
+        "Startet mit einer Rechenhalle, kauft Server-RDIMMs und HBM-Stacks, baut sie ein und verkauft Rechenleistung an den KI-Markt und per Vertrag. Andere Produktionsgebäude kosten 50 % mehr.",
     },
     buildings: {
       office: "Büro",
@@ -351,6 +357,7 @@ export const de: Messages = {
       fab: "Fab",
       test_lab: "Testlabor",
       assembly_line: "Fließband",
+      data_hall: "Rechenhalle",
       building: "Gebäude",
     },
     grades: {
@@ -366,6 +373,7 @@ export const de: Messages = {
       "module:dimm": "Consumer-DIMM",
       "module:rdimm": "Server-RDIMM",
       "module:hbm_stack": "HBM-Stack",
+      compute: "Rechenleistung",
     },
     sides: {
       buy: "Kauf",
@@ -377,6 +385,7 @@ export const de: Messages = {
       no_wafers: "keine Wafer mehr",
       no_chips: "keine Chips mehr",
       no_cash: "kein Geld für Platinen",
+      no_modules: "keine Module eingebaut",
       storage_full: "Lager voll",
     },
     reasons: {
@@ -398,6 +407,9 @@ export const de: Messages = {
       no_contract_slot: "du hast keinen freien Vertragsplatz",
       partner_has_no_contract_slot: "der Partner hat keinen freien Vertragsplatz",
       partner_cannot_prepay: "der Partner kann die Vorauszahlung nicht leisten",
+      no_slots: "die Halle hat nicht genug freie Plätze",
+      not_enough_stock: "du hast nicht genug davon auf Lager",
+      not_ready: "das Gebäude ist noch nicht fertig",
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
@@ -407,6 +419,7 @@ export const de: Messages = {
       fire: "Entlassung",
       configure: "Umstellung",
       place_order: "Order",
+      install: "Einbau",
       cancel_order: "Stornierung",
       cancel_construction: "Bauabbruch",
       cancel_queued: "Entfernen aus der Bauliste",
@@ -427,6 +440,7 @@ export const de: Messages = {
       configure: "{building} auf {grade} umstellen",
       place_order: "{side}: {amount} {item} zu {price}",
       cancel_order: "Order #{order_id} stornieren",
+      install: "{amount} {item} in {building} einbauen",
       cancel_construction: "Bau von {building} abbrechen",
       cancel_queued: "Aus der Bauliste entfernen",
       offer_contract: "Vertrag anbieten: {side} {units} {item} am Tag, {days} Tage, zu {price}",
@@ -451,6 +465,11 @@ export const de: Messages = {
       overdrawn: "Dein Konto ist überzogen: {capital}.",
       place_order_done: "Order #{order_id} aufgegeben: {side} {amount} {item} zu {price}.",
       cancel_order_done: "Order #{order_id} storniert.",
+      install_done: "{amount} {item} in {building} eingebaut.",
+      compute_sold: "{units} Rechenleistung an den KI-Markt verkauft, zu {price}.",
+      compute_lost:
+        "{units} Rechenleistung an den KI-Markt verkauft, zu {price}; {lost} wollte niemand und verfielen.",
+      modules_worn: "In {building} sind verschlissen: {worn}.",
       build_queued: "In die Bauliste aufgenommen: {kind}.",
       upgrade_queued: "In die Bauliste aufgenommen: Ausbau von {building}.",
       construction_started: "Bau aus der Bauliste begonnen: {building}, Stufe {level}.",

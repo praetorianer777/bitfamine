@@ -41,6 +41,27 @@ var Recipes = map[string]Recipe{
 var Items = []string{Wafer, Chip("commodity"), Chip("server"), Chip("hbm"),
 	Module("dimm"), Module("rdimm"), Module("hbm_stack")}
 
+// Compute is what data center halls make from installed modules. It cannot be
+// stored or traded on the exchange: it goes to contracts and the AI segment at
+// every midnight.
+const Compute = "compute"
+
+// SegmentItems are the items the world has a segment for: the exchange items
+// and compute.
+var SegmentItems = append(slices.Clone(Items), Compute)
+
+// ContractItems are what contracts can be about.
+var ContractItems = SegmentItems
+
+// ComputePerModule is the compute a day one installed module yields.
+var ComputePerModule = map[string]int64{Module("rdimm"): 2, Module("hbm_stack"): 12}
+
+// HallModules are the modules a data center hall takes, in this order.
+var HallModules = []string{Module("rdimm"), Module("hbm_stack")}
+
+// WearBPSPerDay of the installed modules fail every midnight.
+const WearBPSPerDay = 200
+
 var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
 
 // NPCArchetype marks NPC corporations; players cannot pick it.
@@ -101,12 +122,12 @@ type KitBuilding struct {
 }
 
 // StartKits are the buildings each archetype starts with: the core of its
-// business. Data centers get their hall once there is one.
+// business.
 var StartKits = map[string][]KitBuilding{
 	"fab_startup":      {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 1, ""}, {"fab", 1, ""}},
 	"module_assembler": {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 1, ""}, {"assembly_line", 1, "dimm"}},
 	"broker":           {{"office", 1, ""}, {"warehouse", 2, ""}},
-	"data_center":      {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 2, ""}},
+	"data_center":      {{"office", 1, ""}, {"warehouse", 1, ""}, {"grid", 2, ""}, {"data_hall", 1, ""}},
 }
 
 // CoreBuildings are the producers an archetype builds at the normal price;
@@ -115,6 +136,7 @@ var StartKits = map[string][]KitBuilding{
 var CoreBuildings = map[string][]string{
 	"fab_startup":      {"fab", "test_lab"},
 	"module_assembler": {"assembly_line", "test_lab"},
+	"data_center":      {"data_hall"},
 }
 
 // StartCapitalFor is the cash an archetype starts with: the kit value less
@@ -140,7 +162,7 @@ type BuildingSpec struct {
 }
 
 // BuildingKinds is ordered as players see the build menu.
-var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab", "assembly_line"}
+var BuildingKinds = []string{"office", "warehouse", "grid", "fab", "test_lab", "assembly_line", "data_hall"}
 
 var Buildings = map[string]BuildingSpec{
 	"office":    {Cost: 2_000 * Credit, BuildMinutes: 10, Capacity: 10},
@@ -152,6 +174,8 @@ var Buildings = map[string]BuildingSpec{
 		OutputPerDay: 60},
 	"assembly_line": {Cost: 3_500 * Credit, BuildMinutes: 40, PowerKW: 400, Engineers: 2,
 		OutputPerDay: 200},
+	// Capacity is the module slots per level.
+	"data_hall": {Cost: 8_000 * Credit, BuildMinutes: 90, PowerKW: 3_000, Engineers: 1, Capacity: 50},
 }
 
 var ChipsPerWafer = map[string]int64{"commodity": 12, "server": 7, "hbm": 2}
@@ -214,6 +238,7 @@ var BasePrices = map[string]int64{
 	Module("dimm"):      24 * Credit,
 	Module("rdimm"):     62 * Credit,
 	Module("hbm_stack"): 280 * Credit,
+	Compute:             9 * Credit,
 }
 
 const (
@@ -274,6 +299,7 @@ var DemandTrendBPSPerDay = map[string]int64{
 	Module("dimm"):      0,
 	Module("rdimm"):     50,
 	Module("hbm_stack"): 200,
+	Compute:             300,
 }
 
 // PriceExponent is 1/elasticity as a fraction {p, q}: the fair price moves with
@@ -286,6 +312,7 @@ var PriceExponent = map[string][2]int64{
 	Module("dimm"):      {2, 3},
 	Module("rdimm"):     {1, 1},
 	Module("hbm_stack"): {2, 1},
+	Compute:             {2, 1},
 }
 
 // WorldDailyVolume is each segment's demand per day at round start, for
@@ -298,6 +325,7 @@ var WorldDailyVolume = map[string]int64{
 	Module("dimm"):      1_500,
 	Module("rdimm"):     800,
 	Module("hbm_stack"): 120,
+	Compute:             2_000,
 }
 
 func TradeFee(value int64, archetype string) int64 {

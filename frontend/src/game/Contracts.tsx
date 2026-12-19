@@ -27,7 +27,8 @@ const toCredits = (cents: number) => (cents / 100).toFixed(2);
 
 function draftFrom(view: RoundView, to: number, side: "sell" | "buy", item: string): Draft {
   const row = view.market.find((m) => m.item === item);
-  const price = row ? (side === "sell" ? row.ask : row.bid) : 100;
+  let price = row ? (side === "sell" ? row.ask : row.bid) : 100;
+  if (item === "compute") price = view.production.compute_bid;
   return {
     to,
     side,
@@ -204,7 +205,7 @@ function OfferForm({
               disabled={draft.replyTo !== undefined}
               onChange={(e) => set({ item: e.target.value })}
             >
-              {view.rules.items.map((item) => (
+              {view.rules.contract_items.map((item) => (
                 <option key={item} value={item}>
                   {d.item(item)}
                 </option>

@@ -218,6 +218,9 @@ func (t *Turn) levels(kind string) int64 {
 func (t *Turn) needed(kind string) bool {
 	c := t.Company
 	fab := engine.Buildings["fab"]
+	if c.Archetype == "data_center" {
+		fab = engine.Buildings["data_hall"]
+	}
 	switch kind {
 	case "warehouse":
 		return c.StoredUnits()*2 > engine.Buildings["warehouse"].Capacity*t.levels("warehouse")
@@ -238,7 +241,7 @@ func (t *Turn) options() []any {
 	if t.constructing() < engine.MaxConcurrentConstructions {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
-			if kind != "test_lab" && kind != "assembly_line" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
+			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
 				kinds = append(kinds, kind)
 			}
 		}
@@ -266,6 +269,11 @@ func (t *Turn) options() []any {
 			}
 			shapes = append(shapes, shape("build", map[string]any{
 				"kind": map[string]any{"const": "assembly_line"}, "product": enum(products)}, "kind", "product"))
+		}
+		// A hall only pays for a data center, and only once the halls it has
+		// are full.
+		if c.Archetype == "data_center" && t.freeSlots() == 0 && engine.LevelCost("data_hall", 1, c.Archetype) <= spendable {
+			shapes = append(shapes, shape("build", map[string]any{"kind": map[string]any{"const": "data_hall"}}, "kind"))
 		}
 		var upgradable []int64
 		for _, b := range c.Buildings {
@@ -295,6 +303,21 @@ func (t *Turn) options() []any {
 			if products := t.betterProducts(b); len(products) > 0 {
 				shapes = append(shapes, shape("configure", map[string]any{
 					"building_id": map[string]any{"const": b.ID}, "product": enum(products)}, "building_id", "product"))
+			}
+		case "data_hall":
+			room := b.Slots() - b.InstalledModules()
+			var items []string
+			var held int64
+			for _, item := range engine.HallModules {
+				if n := c.Amount(item); n > 0 {
+					items = append(items, deal.ItemKey(item))
+					held = max(held, n)
+				}
+			}
+			if b.Operational() && room > 0 && len(items) > 0 {
+				shapes = append(shapes, shape("install", map[string]any{
+					"building_id": map[string]any{"const": b.ID}, "item": enum(items), "amount": intRange(1, min(room, held)),
+				}, "building_id", "item", "amount"))
 			}
 		}
 	}
@@ -426,9 +449,22 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 				"price": max(engine.MinPrice, int64(a.Price*100+0.5)), "amount": a.Amount})
 		case "cancel":
 			add("cancel_order", engine.Params{"order_id": a.OrderID})
+		case "install":
+			add("install", engine.Params{"building_id": a.BuildingID, "item": deal.ItemByKey(a.Item), "amount": a.Amount})
 		}
 	}
 	return out, nil
+}
+
+// freeSlots counts the empty module slots in the company's finished halls.
+func (t *Turn) freeSlots() int64 {
+	var free int64
+	for _, b := range t.Company.Buildings {
+		if b.Kind == "data_hall" && b.Operational() {
+			free += b.Slots() - b.InstalledModules()
+		}
+	}
+	return free
 }
 
 // Facts describes the company's situation, the rules and the scoring.
@@ -564,6 +600,8 @@ func rules(archetype string, speed int64) string {
 			fmt.Fprintf(&b, ", turns %d wafers a day per level into chips, needs %d kW and %d engineer per level", s.OutputPerDay, s.PowerKW, s.Engineers)
 		case "assembly_line":
 			fmt.Fprintf(&b, ", assembles %d modules a day per level from chips, needs %d kW and %d engineers per level", s.OutputPerDay, s.PowerKW, s.Engineers)
+		case "data_hall":
+			fmt.Fprintf(&b, ", holds %d modules per level that yield compute, needs %d kW and %d engineer per level while it runs", s.Capacity, s.PowerKW, s.Engineers)
 		}
 		b.WriteString("\n")
 	}
@@ -595,6 +633,9 @@ func rules(archetype string, speed int64) string {
 	} else if _, player := engine.StartKits[archetype]; player {
 		fmt.Fprintf(&b, "- Every producer costs you %d %% more; the costs above include it.\n", engine.OffCoreSurchargePercent)
 	}
+	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %d %% of the installed modules wear out every midnight. Compute cannot be stored: at midnight it goes to your compute contracts, the rest to the AI market at its bid as far as the market wants it, and what is left is lost.\n",
+		engine.Buildings["data_hall"].Capacity, engine.ComputePerModule[engine.Module("rdimm")],
+		engine.ComputePerModule[engine.Module("hbm_stack")], engine.WearBPSPerDay/100)
 	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes %d.%d times as long. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
@@ -603,7 +644,7 @@ func rules(archetype string, speed int64) string {
 		cr(engine.PowerCostPerKWDay), percent(engine.MaintenanceBPSPerDay), cr(engine.StorageCostPerUnitDay))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
-	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips and modules by value, where HBM chips and stacks count %d times, and up to %d for reputation.\n",
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, and up to %d for reputation.\n",
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)
 	return b.String()
 }
@@ -766,6 +807,22 @@ func (t *Turn) situation() string {
 	}
 	fabSpec, labSpec := engine.Buildings["fab"], engine.Buildings["test_lab"]
 	switch {
+	case c.Archetype == "data_center":
+		for _, hall := range c.Buildings {
+			if hall.Kind != "data_hall" || !hall.Operational() {
+				continue
+			}
+			fmt.Fprintf(&b, "- Data center hall #%d holds %d of %d modules (%d server RDIMMs, %d HBM stacks) and yields %d compute a day.\n",
+				hall.ID, hall.InstalledModules(), hall.Slots(), hall.Installed[engine.Module("rdimm")],
+				hall.Installed[engine.Module("hbm_stack")], hall.ComputePerDay())
+		}
+		var each []string
+		for _, item := range engine.HallModules {
+			each = append(each, fmt.Sprintf("a %s costs about %s cr and yields %s cr of compute a day",
+				deal.ItemName(item), cr(engine.WorldAsk(w, item)), cr(engine.ComputePerModule[item]*engine.WorldBid(w, engine.Compute))))
+		}
+		fmt.Fprintf(&b, "- Compute sells at %s cr a unit. %s. Buy modules and install them into free slots; a fab, labs and lines are not your business.\n",
+			cr(engine.WorldBid(w, engine.Compute)), strings.Join(each, "; "))
 	case c.Archetype == "module_assembler" && t.levels("assembly_line") == 0:
 		b.WriteString("- You make nothing yet. As a module assembler you buy chips and assemble them into modules: " +
 			"build an assembly line first, then buy the chips it needs. A fab and test labs come much later, if ever.\n")

@@ -273,3 +273,73 @@ func (t *turn) quote(item, side string, price, amount int64) {
 		t.place(item, side, price, amount)
 	}
 }
+
+// slotEarning is what one module of item earns a day in a hall: its compute
+// at the world's bid, less its wear at the ask and its share of the hall's
+// running costs.
+func (t *turn) slotEarning(item string) int64 {
+	s := engine.Buildings["data_hall"]
+	hall := s.PowerKW*engine.PowerCostPerKWDay +
+		engine.LevelCost("data_hall", 1, t.c.Archetype)*engine.MaintenanceBPSPerDay/10_000 +
+		s.Engineers*engine.SalaryPerDay
+	return engine.ComputePerModule[item]*engine.WorldBid(t.w, engine.Compute) -
+		engine.WorldAsk(t.w, item)*engine.WearBPSPerDay/10_000 - hall/s.Capacity
+}
+
+// bestHallModule is the module that earns most per slot and pays for itself
+// within ten days, "" for none.
+func (t *turn) bestHallModule() string {
+	best := ""
+	for _, item := range engine.HallModules {
+		earning := t.slotEarning(item)
+		if earning <= 0 || engine.WorldAsk(t.w, item) > earning*10 {
+			continue
+		}
+		if best == "" || earning*engine.WorldAsk(t.w, best) > t.slotEarning(best)*engine.WorldAsk(t.w, item) {
+			best = item
+		}
+	}
+	return best
+}
+
+// datacenter fills its halls with the module that earns most per credit,
+// installs what it holds and adds a hall once all are full and it can afford
+// to fill a fifth of the next one.
+func datacenter(t *turn) {
+	t.keepStorage()
+	var free int64
+	stock := map[string]int64{}
+	for _, item := range engine.HallModules {
+		stock[item] = t.c.Amount(item)
+	}
+	for _, b := range t.c.Buildings {
+		if b.Kind != "data_hall" || !b.Operational() {
+			continue
+		}
+		room := b.Slots() - b.InstalledModules()
+		for _, item := range engine.HallModules {
+			if n := min(room, stock[item]); n > 0 {
+				t.do("install", engine.Params{"building_id": b.ID, "item": item, "amount": n})
+				room -= n
+				stock[item] -= n
+			}
+		}
+		free += room
+	}
+	best := t.bestHallModule()
+	if best == "" {
+		return
+	}
+	var held int64
+	for _, n := range stock {
+		held += n
+	}
+	if free > held {
+		t.buy(best, free-held)
+	}
+	fill := engine.Buildings["data_hall"].Capacity / 5 * engine.WorldAsk(t.w, best)
+	if free == 0 && !t.underway("data_hall") &&
+		t.capital-engine.LevelCost("data_hall", 1, t.c.Archetype)-t.reserve() > fill {
+		t.grow("data_hall", "")
+	}
+}

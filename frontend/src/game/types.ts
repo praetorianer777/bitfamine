@@ -38,6 +38,10 @@ export type Building = {
   build_seconds: number;
   /** What cancelling the running construction pays back. */
   refund: number | null;
+  /** Modules installed in a data center hall, by item. */
+  installed?: Record<string, number>;
+  slots: number;
+  compute_per_day: number;
 };
 
 export type QueuedConstruction = {
@@ -187,6 +191,9 @@ export type RoundView = {
     chips: Record<string, number>;
     modules: Record<string, number>;
     assembly_capacity: number;
+    compute: number;
+    compute_today: number;
+    compute_bid: number;
   };
   costs: {
     salaries: number;
@@ -220,6 +227,10 @@ export type RoundView = {
       { chip: string; chips: number; part_cost: number; min_level: number; chip_milli: number }
     >;
     items: string[];
+    contract_items: string[];
+    compute_per_module: Record<string, number>;
+    hall_modules: string[];
+    wear_bps: number;
     contracts: {
       slots: number;
       max_open_offers: number;

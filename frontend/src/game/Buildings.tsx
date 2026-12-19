@@ -7,6 +7,7 @@ import {
   Hammer,
   type LucideIcon,
   Plus,
+  Server,
   Warehouse,
   X,
   Zap,
@@ -27,6 +28,7 @@ export const buildingIcons: Record<string, LucideIcon> = {
   fab: Factory,
   test_lab: FlaskConical,
   assembly_line: Cpu,
+  data_hall: Server,
 };
 
 /** The setting a building runs on when none was chosen. */
@@ -166,6 +168,14 @@ function BuildingCard({
     });
   }
 
+  if (b.kind === "data_hall") {
+    output = t("dashboard.hallOutput", {
+      installed: number(Object.values(b.installed ?? {}).reduce((a, n) => a + n, 0)),
+      slots: number(b.slots),
+      compute: number(b.compute_per_day),
+    });
+  }
+
   const planned = view.build_queue.filter((q) => q.building_id === b.id).length;
   const nextLevel = b.level + 1 + planned;
   const upgradeCost = b.upgrade_cost === null ? null : b.upgrade_cost * 2 ** planned;
@@ -216,6 +226,7 @@ function BuildingCard({
             )}
           </>
         )}
+        {b.kind === "data_hall" && b.ready && <InstallForm b={b} view={view} act={act} />}
         {upgradeCost !== null && nextLevel <= view.rules.max_building_level && (
           <Button
             size="sm"
@@ -234,6 +245,41 @@ function BuildingCard({
         {!b.ready && <CancelButton b={b} act={act} />}
       </div>
     </li>
+  );
+}
+
+function InstallForm({ b, view, act }: { b: Building; view: RoundView; act: Act }) {
+  const { t, number } = useI18n();
+  const d = useDescribe();
+  const held = view.rules.hall_modules.filter((m) => (view.company.inventory[m] ?? 0) > 0);
+  const [item, setItem] = useState(held[0] ?? "");
+  const installed = Object.values(b.installed ?? {}).reduce((a, n) => a + n, 0);
+  const room = b.slots - installed;
+  const chosen = held.includes(item) ? item : (held[0] ?? "");
+  const amount = Math.min(room, view.company.inventory[chosen] ?? 0);
+  if (held.length === 0 || room <= 0) return null;
+  return (
+    <>
+      <Select
+        value={chosen}
+        onChange={(e) => setItem(e.target.value)}
+        aria-label={t("dashboard.installWhat")}
+        className="w-auto py-1 text-sm"
+      >
+        {held.map((m) => (
+          <option key={m} value={m}>
+            {d.item(m)} ({number(view.company.inventory[m] ?? 0)})
+          </option>
+        ))}
+      </Select>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => act("install", { building_id: b.id, item: chosen, amount })}
+      >
+        {t("dashboard.install", { n: number(amount) })}
+      </Button>
+    </>
   );
 }
 

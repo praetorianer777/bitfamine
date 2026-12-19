@@ -26,6 +26,7 @@ var actions = map[string]handler{
 	"withdraw_offer":  withdrawOffer,
 	"cancel_contract": cancelContract,
 
+	"install":             install,
 	"cancel_construction": cancelConstruction,
 	"cancel_queued":       cancelQueued,
 }
@@ -73,6 +74,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
 		deliverContracts(w, &events)
+		settleCompute(w, &events)
 		payDay(w, &events)
 		dailyMarket(w)
 	}
@@ -236,7 +238,7 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 // IsProducer tells whether buildings of kind make goods and so draw power and
 // need engineers while they run.
 func IsProducer(kind string) bool {
-	return kind == "fab" || kind == "test_lab" || kind == "assembly_line"
+	return kind == "fab" || kind == "test_lab" || kind == "assembly_line" || kind == "data_hall"
 }
 
 func produce(w *World, c *Company, events *[]Event) {
@@ -266,6 +268,8 @@ func produce(w *World, c *Company, events *[]Event) {
 				reason = runFab(w, c, b)
 			case "test_lab":
 				reason = runTestLab(w, c, b)
+			case "data_hall":
+				reason = runHall(w, c, b)
 			default:
 				reason = runAssembly(w, c, b)
 			}
