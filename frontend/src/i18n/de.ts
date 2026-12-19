@@ -556,6 +556,9 @@ export const de: Messages = {
     rejectedCount: "Verworfen",
     tokenTotal: "Tokens ein / aus",
     cached: "Prompt aus dem Cache",
+    promptSpeed: "Prompt lesen",
+    outputSpeed: "Antwort schreiben",
+    perSecond: "{n} Tokens/s",
     jobKind: "Auftragsart",
     fallbackHint:
       "„Ersatz“ heißt: Das LLM war aus, zu spät oder lieferte nur Unbrauchbares; dann hat die Standardstrategie entschieden.",

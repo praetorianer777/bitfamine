@@ -45,6 +45,9 @@ type Request struct {
 	Thinking    bool
 	Temperature float64
 	MaxTokens   int
+	// Backend names the server the request goes to; empty for the main one.
+	// The client does not read it, the job queue routes by it.
+	Backend string
 }
 
 type Response struct {
@@ -55,6 +58,11 @@ type Response struct {
 	CachedTokens     int
 	CompletionTokens int
 	Duration         time.Duration
+	// PromptTime and GenerationTime are the server's own timings for reading
+	// the uncached prompt and writing the reply; zero when it does not
+	// report them, as OpenRouter does not.
+	PromptTime     time.Duration
+	GenerationTime time.Duration
 }
 
 var (
@@ -210,7 +218,14 @@ type completionRequest struct {
 	MaxTokens      int             `json:"max_tokens,omitempty"`
 	ResponseFormat *responseFormat `json:"response_format,omitempty"`
 	TemplateArgs   map[string]bool `json:"chat_template_kwargs"`
-	CachePrompt    bool            `json:"cache_prompt"`
+	// Reasoning is OpenRouter's switch for thinking models, which otherwise
+	// spend the whole token budget on thoughts; llama.cpp ignores it.
+	Reasoning   reasoning `json:"reasoning"`
+	CachePrompt bool      `json:"cache_prompt"`
+}
+
+type reasoning struct {
+	Enabled bool `json:"enabled"`
 }
 
 type responseFormat struct {
@@ -238,7 +253,9 @@ type completionResponse struct {
 	} `json:"usage"`
 	// Timings is llama.cpp's own report; cache_n counts reused prompt tokens.
 	Timings struct {
-		CacheN int `json:"cache_n"`
+		CacheN      int     `json:"cache_n"`
+		PromptMS    float64 `json:"prompt_ms"`
+		PredictedMS float64 `json:"predicted_ms"`
 	} `json:"timings"`
 }
 
@@ -249,6 +266,7 @@ func (c *Client) complete(ctx context.Context, req Request) (Response, error) {
 		Temperature:  req.Temperature,
 		MaxTokens:    req.MaxTokens,
 		TemplateArgs: map[string]bool{"enable_thinking": req.Thinking},
+		Reasoning:    reasoning{Enabled: req.Thinking},
 		CachePrompt:  true,
 	}
 	if req.Schema != nil {
@@ -300,5 +318,7 @@ func (c *Client) complete(ctx context.Context, req Request) (Response, error) {
 		CachedTokens:     max(out.Usage.PromptTokensDetails.CachedTokens, out.Timings.CacheN),
 		CompletionTokens: out.Usage.CompletionTokens,
 		Duration:         time.Since(started),
+		PromptTime:       time.Duration(out.Timings.PromptMS * float64(time.Millisecond)),
+		GenerationTime:   time.Duration(out.Timings.PredictedMS * float64(time.Millisecond)),
 	}, nil
 }

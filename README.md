@@ -100,6 +100,8 @@ UI texts live in `frontend/src/i18n/en.ts` and `de.ts`; the German catalog has t
 | `BITFAMINE_LLM_FREE_SLOTS` | `1` | Idle server slots left for other services; the game waits while there are no more than this |
 | `BITFAMINE_LLM_TIMEOUT` | `120` | Seconds per request |
 | `BITFAMINE_LLM_RETRIES` | `3` | Retries for busy or failing servers, with growing pauses |
+| `BITFAMINE_LLM_THINKING` | – | Comma-separated LLM job kinds that may reason before answering, e.g. `player_turn`; the others ask the model not to. The server must not force reasoning off (`--reasoning-budget 0`) |
+| `BITFAMINE_LLM_BACKENDS` | – | Comma-separated names of further LLM servers, e.g. `q5,openrouter`, each configured like the main one as `BITFAMINE_LLM_<NAME>_URL`, `_KEY`, `_MODEL`, `_SLOTS`, `_FREE_SLOTS`, `_THINKING`. `bitfamine round add-llm -model q5` lets an LLM player play on one; everything else uses the main server |
 
 - Concept and design: [docs/CONCEPT.md](docs/CONCEPT.md)
 - Roadmap: see the GitHub milestones and issues

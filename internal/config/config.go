@@ -28,6 +28,12 @@ type LLM struct {
 	FreeSlots int
 	Timeout   time.Duration
 	Retries   int
+	// Thinking lists the LLM job kinds that may reason before answering.
+	Thinking []string
+	// Backends are further LLM servers by name, for LLM players that play on
+	// a model of their own; each is configured like the main one with the
+	// name in the variables, as BITFAMINE_LLM_<NAME>_URL.
+	Backends map[string]LLM
 }
 
 func FromEnv() (Settings, error) {
@@ -51,25 +57,53 @@ func FromEnv() (Settings, error) {
 	}
 	s.SchedulerInterval = time.Duration(seconds) * time.Second
 
-	s.LLM = LLM{
-		URL:   strings.TrimSpace(envString("BITFAMINE_LLM_URL", "")),
-		Key:   envString("BITFAMINE_LLM_KEY", ""),
-		Model: envString("BITFAMINE_LLM_MODEL", ""),
-	}
-	if s.LLM.Slots, err = envInt("BITFAMINE_LLM_SLOTS", 1); err != nil {
+	if s.LLM, err = llmFromEnv("BITFAMINE_LLM_"); err != nil {
 		return s, err
 	}
-	if s.LLM.FreeSlots, err = envCount("BITFAMINE_LLM_FREE_SLOTS", 1); err != nil {
-		return s, err
-	}
-	if seconds, err = envInt("BITFAMINE_LLM_TIMEOUT", 120); err != nil {
-		return s, err
-	}
-	s.LLM.Timeout = time.Duration(seconds) * time.Second
-	if s.LLM.Retries, err = envCount("BITFAMINE_LLM_RETRIES", 3); err != nil {
-		return s, err
+	for _, name := range strings.Split(envString("BITFAMINE_LLM_BACKENDS", ""), ",") {
+		if name = strings.ToLower(strings.TrimSpace(name)); name == "" {
+			continue
+		}
+		backend, err := llmFromEnv("BITFAMINE_LLM_" + strings.ToUpper(name) + "_")
+		if err != nil {
+			return s, err
+		}
+		if backend.URL == "" {
+			return s, fmt.Errorf("LLM backend %s has no URL", name)
+		}
+		if s.LLM.Backends == nil {
+			s.LLM.Backends = map[string]LLM{}
+		}
+		s.LLM.Backends[name] = backend
 	}
 	return s, nil
+}
+
+func llmFromEnv(prefix string) (LLM, error) {
+	l := LLM{
+		URL:   strings.TrimSpace(envString(prefix+"URL", "")),
+		Key:   envString(prefix+"KEY", ""),
+		Model: envString(prefix+"MODEL", ""),
+	}
+	var err error
+	if l.Slots, err = envInt(prefix+"SLOTS", 1); err != nil {
+		return l, err
+	}
+	if l.FreeSlots, err = envCount(prefix+"FREE_SLOTS", 1); err != nil {
+		return l, err
+	}
+	seconds, err := envInt(prefix+"TIMEOUT", 120)
+	if err != nil {
+		return l, err
+	}
+	l.Timeout = time.Duration(seconds) * time.Second
+	for _, kind := range strings.Split(envString(prefix+"THINKING", ""), ",") {
+		if kind = strings.TrimSpace(kind); kind != "" {
+			l.Thinking = append(l.Thinking, kind)
+		}
+	}
+	l.Retries, err = envCount(prefix+"RETRIES", 3)
+	return l, err
 }
 
 func envString(name, fallback string) string {

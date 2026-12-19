@@ -116,10 +116,10 @@ func TestLLMPlayerIsRanked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := game.AddLLMPlayer(ctx, conn, round, "", "data_center", "hbm", now); !game.IsRefusal(err) {
+	if _, err := game.AddLLMPlayer(ctx, conn, round, "", "data_center", "hbm", "", now); !game.IsRefusal(err) {
 		t.Errorf("an archetype without a fallback bot was accepted: %v", err)
 	}
-	id, err := game.AddLLMPlayer(ctx, conn, round, "", "fab_startup", "hbm", now)
+	id, err := game.AddLLMPlayer(ctx, conn, round, "", "fab_startup", "hbm", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}

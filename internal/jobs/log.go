@@ -19,6 +19,11 @@ type Stats struct {
 	PromptTokens     int64 `json:"prompt_tokens"`
 	CachedTokens     int64 `json:"cached_tokens"`
 	CompletionTokens int64 `json:"completion_tokens"`
+	// PromptPerSecond and OutputPerSecond are the server's speed for reading
+	// uncached prompt tokens and writing reply tokens, over the calls that
+	// report timings; 0 without any.
+	PromptPerSecond int64 `json:"prompt_per_second"`
+	OutputPerSecond int64 `json:"output_per_second"`
 	// Jobs counts jobs per kind and status.
 	Jobs map[string]map[string]int64 `json:"jobs"`
 }
@@ -35,9 +40,14 @@ func LoadStats(ctx context.Context, q db.Querier, roundID int64) (Stats, error) 
 	var s Stats
 	err := q.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(c.error != ''), 0), coalesce(sum(c.rejected != ''), 0),
 			CAST(coalesce(avg(c.duration_ms), 0) AS INTEGER), coalesce(max(c.duration_ms), 0),
-			coalesce(sum(c.prompt_tokens), 0), coalesce(sum(c.cached_tokens), 0), coalesce(sum(c.completion_tokens), 0)
+			coalesce(sum(c.prompt_tokens), 0), coalesce(sum(c.cached_tokens), 0), coalesce(sum(c.completion_tokens), 0),
+			CAST(coalesce(1000.0 * sum(CASE WHEN c.prompt_ms > 0 THEN c.prompt_tokens - c.cached_tokens END) /
+				nullif(sum(c.prompt_ms), 0), 0) AS INTEGER),
+			CAST(coalesce(1000.0 * sum(CASE WHEN c.generation_ms > 0 THEN c.completion_tokens END) /
+				nullif(sum(c.generation_ms), 0), 0) AS INTEGER)
 		FROM llm_call c JOIN llm_job j ON j.id = c.job_id WHERE `+where, args...).
-		Scan(&s.Calls, &s.Failed, &s.Rejected, &s.AvgMillis, &s.MaxMillis, &s.PromptTokens, &s.CachedTokens, &s.CompletionTokens)
+		Scan(&s.Calls, &s.Failed, &s.Rejected, &s.AvgMillis, &s.MaxMillis, &s.PromptTokens, &s.CachedTokens, &s.CompletionTokens,
+			&s.PromptPerSecond, &s.OutputPerSecond)
 	if err != nil {
 		return s, err
 	}

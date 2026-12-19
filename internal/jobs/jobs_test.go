@@ -29,7 +29,8 @@ func (f *fakeLLM) Chat(_ context.Context, _ llm.Request) (llm.Response, error) {
 	if i < len(f.replies) {
 		reply = f.replies[i]
 	}
-	return llm.Response{Content: reply, Model: "qwen", PromptTokens: 10, CompletionTokens: 2, Duration: 30 * time.Millisecond}, nil
+	return llm.Response{Content: reply, Model: "qwen", PromptTokens: 10, CachedTokens: 4, CompletionTokens: 2,
+		Duration: 30 * time.Millisecond, PromptTime: 20 * time.Millisecond, GenerationTime: 100 * time.Millisecond}, nil
 }
 
 type harness struct {
@@ -345,5 +346,66 @@ func TestAwaitDeadlinesRunsOnlyWhatTheNextTickNeeds(t *testing.T) {
 	}
 	if len(h.ran) != 1 || h.ran[0] != "run:now" {
 		t.Fatalf("ran %v", h.ran)
+	}
+}
+
+func TestStatsReportServerSpeed(t *testing.T) {
+	h := newHarness(t, &fakeLLM{})
+	h.enqueue("a", Medium, 0, 0)
+	h.enqueue("b", Medium, 0, 0)
+	if err := h.queue.Drain(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadStats(t.Context(), h.conn, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.CachedTokens != 8 || s.PromptPerSecond != 300 || s.OutputPerSecond != 20 {
+		t.Errorf("stats %+v", s)
+	}
+}
+
+type recordingLLM struct{ last llm.Request }
+
+func (r *recordingLLM) Chat(_ context.Context, req llm.Request) (llm.Response, error) {
+	r.last = req
+	return llm.Response{Content: "ok"}, nil
+}
+
+func TestThinkingIsOnlyForListedKinds(t *testing.T) {
+	for kind, want := range map[string]bool{"note": true, "other": false} {
+		rec := &recordingLLM{}
+		h := newHarness(t, rec)
+		h.queue.Thinking = map[string]bool{"note": true}
+		h.queue.Handlers["other"] = h.queue.Handlers["note"]
+		if _, err := Enqueue(t.Context(), h.conn, Job{Kind: kind, Payload: []byte("x")}, h.clock); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.queue.Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if rec.last.Thinking != want || (want && rec.last.MaxTokens < ThinkingTokens) {
+			t.Errorf("%s: thinking %v, max tokens %d", kind, rec.last.Thinking, rec.last.MaxTokens)
+		}
+	}
+}
+
+func TestRequestsGoToTheirBackend(t *testing.T) {
+	main, other := &recordingLLM{}, &recordingLLM{}
+	h := newHarness(t, main)
+	h.queue.Backends = map[string]Backend{"other": {LLM: other, Thinking: map[string]bool{"note": true}}}
+	id, err := Enqueue(t.Context(), h.conn, Job{Kind: "note"}, h.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := &Env{queue: h.queue, job: Job{ID: id, Kind: "note"}}
+	if _, err := env.Chat(t.Context(), llm.Request{Backend: "other", MaxTokens: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if !other.last.Thinking || other.last.MaxTokens != 7+ThinkingTokens || main.last.MaxTokens != 0 {
+		t.Errorf("main got %+v, other %+v", main.last, other.last)
+	}
+	if _, err := env.Chat(t.Context(), llm.Request{Backend: "missing"}); err == nil {
+		t.Error("an unknown backend was accepted")
 	}
 }
