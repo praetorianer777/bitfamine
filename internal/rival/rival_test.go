@@ -225,8 +225,8 @@ func TestOptionsLeaveOutPointlessMoves(t *testing.T) {
 	if strings.Contains(schema, `"const":"commodity"`) && strings.Contains(schema, `"buy"`) {
 		t.Error("a producer without a test lab may buy chips")
 	}
-	if !strings.Contains(turn.Facts(), "You have no test lab") {
-		t.Error("the situation does not point out the missing test lab")
+	if !strings.Contains(turn.Facts(), "build a fab first") {
+		t.Error("the situation does not point a new company to a fab")
 	}
 	c.Capital = engine.DailyCosts(w, c).Total * 2
 	if strings.Contains(string(Plan(w, c, 3360, nil).Schema()), `"build"`) {

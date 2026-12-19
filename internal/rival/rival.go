@@ -345,7 +345,7 @@ func itemByKey(key string) string {
 	return ""
 }
 
-func cr(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+func cr(cents int64) string { return engine.FormatCredits(cents) }
 
 func percent(bps int64) string { return fmt.Sprintf("%g", float64(bps)/100) }
 
@@ -693,28 +693,42 @@ func (t *Turn) situation() string {
 	b.WriteString("Situation:\n")
 	fmt.Fprintf(&b, "- You can spend %s cr now and keep three days of running costs.\n", cr(max(0, t.spendable())))
 	if after := c.Capital - engine.DailyCosts(w, c).Total; after < 0 {
-		fmt.Fprintf(&b, "- At midnight you will be %s cr overdrawn: sell goods now and start nothing new.\n", cr(-after))
+		fmt.Fprintf(&b, "- At midnight you will be %s cr overdrawn: sell what you hold and start nothing new.\n", cr(-after))
 	}
-	switch {
-	case t.levels("test_lab") == 0:
-		best, grade := int64(0), "commodity"
-		for _, g := range engine.Grades {
-			if v := engine.ChipsPerWaferFor(g, c.Archetype) * engine.WorldBid(w, engine.Chip(g)); engine.MinTestLabLevel[g] <= 1 && v > best {
-				best, grade = v, g
-			}
+	wafers := c.Amount(engine.Wafer)
+	bestValue, bestGrade := int64(0), "commodity"
+	for _, g := range engine.Grades {
+		if v := engine.ChipsPerWaferFor(g, c.Archetype) * engine.WorldBid(w, engine.Chip(g)); engine.MinTestLabLevel[g] <= 1 && v > bestValue {
+			bestValue, bestGrade = v, g
 		}
+	}
+	fabSpec, labSpec := engine.Buildings["fab"], engine.Buildings["test_lab"]
+	switch {
+	case t.levels("fab") == 0 && t.levels("test_lab") == 0:
+		fmt.Fprintf(&b, "- You produce nothing yet. A fab makes %d wafers a day, worth %s cr each at the bid. A test lab "+
+			"turns %d wafers a day into chips worth %s cr per wafer making %s, but it needs wafers: build a fab "+
+			"first, then labs to test its output.\n",
+			fabSpec.OutputPerDay, cr(engine.WorldBid(w, engine.Wafer)), labSpec.OutputPerDay, cr(bestValue), bestGrade)
+	case t.levels("test_lab") == 0:
 		fmt.Fprintf(&b, "- You have no test lab, so wafers can only be sold as wafers, at %s cr each. A test lab making %s "+
 			"turns one wafer into chips worth %s cr; buying chips to resell earns nothing.\n",
-			cr(engine.WorldBid(w, engine.Wafer)), grade, cr(best))
-	case tested > made:
-		fmt.Fprintf(&b, "- Your test labs can test %d wafers a day, your fabs make %d: buy the other %d wafers or build a fab.\n",
+			cr(engine.WorldBid(w, engine.Wafer)), bestGrade, cr(bestValue))
+	case t.levels("fab") == 0:
+		fmt.Fprintf(&b, "- You have no fab, so every wafer your labs test must be bought, at about %s cr; a fab would make "+
+			"%d a day.\n", cr(engine.WorldAsk(w, engine.Wafer)), fabSpec.OutputPerDay)
+	}
+	switch {
+	case tested > made && t.levels("fab") > 0:
+		fmt.Fprintf(&b, "- Your test labs could test %d wafers a day, your fabs make %d: buy the other %d or build a fab.\n",
 			tested, made, tested-made)
-	case made > tested:
-		fmt.Fprintf(&b, "- Your fabs make %d wafers a day, your test labs test %d: sell the other %d wafers or add test lab levels.\n",
+	case made > tested && t.levels("test_lab") > 0:
+		fmt.Fprintf(&b, "- Your fabs make %d wafers a day, your test labs test %d: sell the other %d or add test lab levels.\n",
 			made, tested, made-tested)
 	}
-	if c.Engineers < t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l }) {
-		b.WriteString("- You have fewer engineers than your fabs and labs need, so some will stand idle: hire.\n")
+	fmt.Fprintf(&b, "- You hold %d wafers now; capacities above are per day, not stock.\n", wafers)
+	staff := t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l })
+	if c.Engineers < staff && t.spendable() >= engine.HireCost {
+		b.WriteString("- You have fewer engineers than your fabs and labs need, so some stand idle: hire.\n")
 	}
 	return b.String()
 }

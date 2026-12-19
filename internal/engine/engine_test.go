@@ -535,3 +535,11 @@ func TestNPCCorporations(t *testing.T) {
 		t.Error("Clone shares the NPC economy")
 	}
 }
+
+func TestFormatCredits(t *testing.T) {
+	for cents, want := range map[int64]string{0: "0.00", 5: "0.05", 1234: "12.34", -1234: "-12.34", -5: "-0.05"} {
+		if got := FormatCredits(cents); got != want {
+			t.Errorf("%d: %q, want %q", cents, got, want)
+		}
+	}
+}
