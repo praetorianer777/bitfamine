@@ -234,7 +234,7 @@ func itemByKey(key string) string {
 	return ""
 }
 
-func cr(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+func cr(cents int64) string { return engine.FormatCredits(cents) }
 
 // Facts is the fact bundle the LLM decides from. Every number a statement
 // may use appears here.

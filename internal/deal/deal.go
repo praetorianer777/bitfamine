@@ -188,7 +188,7 @@ func TermsParams(t engine.Terms, me int64) engine.Params {
 	}
 }
 
-func cr(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+func cr(cents int64) string { return engine.FormatCredits(cents) }
 
 // Describe writes the terms the way the LLM reads them.
 func Describe(w *engine.World, t engine.Terms) string {

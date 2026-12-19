@@ -330,3 +330,13 @@ func FoundNPC(w *World, name string, capital int64, inventory map[string]int64, 
 	w.Companies = append(w.Companies, company)
 	return &w.Companies[len(w.Companies)-1]
 }
+
+// FormatCredits writes cents as credits with two decimals, as the LLM prompts
+// show money: -1234 becomes "-12.34".
+func FormatCredits(cents int64) string {
+	sign := ""
+	if cents < 0 {
+		sign, cents = "-", -cents
+	}
+	return fmt.Sprintf("%s%d.%02d", sign, cents/100, cents%100)
+}

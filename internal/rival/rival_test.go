@@ -214,3 +214,22 @@ func TestLLMPlayerOffersContracts(t *testing.T) {
 		t.Error("offers the same partner and item again while the offer is open")
 	}
 }
+
+func TestOptionsLeaveOutPointlessMoves(t *testing.T) {
+	w, c := company(t)
+	turn := Plan(w, c, 3360, nil)
+	schema := string(turn.Schema())
+	if strings.Contains(schema, `"warehouse"`) {
+		t.Error("offers a warehouse while storage is empty")
+	}
+	if strings.Contains(schema, `"const":"commodity"`) && strings.Contains(schema, `"buy"`) {
+		t.Error("a producer without a test lab may buy chips")
+	}
+	if !strings.Contains(turn.Facts(), "build a fab first") {
+		t.Error("the situation does not point a new company to a fab")
+	}
+	c.Capital = engine.DailyCosts(w, c).Total * 2
+	if strings.Contains(string(Plan(w, c, 3360, nil).Schema()), `"build"`) {
+		t.Error("offers building with less than three days of costs in the bank")
+	}
+}
