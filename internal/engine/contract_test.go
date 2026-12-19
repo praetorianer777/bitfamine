@@ -154,7 +154,7 @@ func TestAcceptingSignsAndMovesThePrepayment(t *testing.T) {
 	if k.Status != ContractActive || k.Prepaid != prepay || k.FirstTick != tpd || len(w.Offers) != 0 {
 		t.Fatalf("contract %+v", k)
 	}
-	if w.Company(2).Capital != StartCapital-prepay || w.Company(1).Capital != StartCapital+prepay {
+	if w.Company(2).Capital != bareCapital-prepay || w.Company(1).Capital != bareCapital+prepay {
 		t.Fatalf("capital %d %d", w.Company(1).Capital, w.Company(2).Capital)
 	}
 }

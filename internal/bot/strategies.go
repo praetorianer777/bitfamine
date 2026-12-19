@@ -12,7 +12,7 @@ func perDay(t *turn, kind string) int64 {
 
 // chipValue is what the chips of grade from one wafer fetch at the world's bid.
 func (t *turn) chipValue(grade string) int64 {
-	return engine.ChipsPerWaferFor(grade, t.c.Archetype) * engine.WorldBid(t.w, engine.Chip(grade))
+	return engine.ChipsPerWafer[grade] * engine.WorldBid(t.w, engine.Chip(grade))
 }
 
 // upkeep is what a producer of kind costs a day per unit of its output:
@@ -55,7 +55,7 @@ func (t *turn) tune() {
 // the labs' output.
 func (t *turn) sellChips(labUse int64) {
 	for _, grade := range engine.Grades {
-		t.sell(engine.Chip(grade), 0, labUse*engine.ChipsPerWaferFor(grade, t.c.Archetype)/8)
+		t.sell(engine.Chip(grade), 0, labUse*engine.ChipsPerWafer[grade]/8)
 	}
 }
 
@@ -91,7 +91,8 @@ func foundry(t *turn) {
 // world's ask and its part.
 func (t *turn) moduleMargin(product string) int64 {
 	r := engine.Recipes[product]
-	return engine.WorldBid(t.w, engine.Module(product)) - r.Chips*engine.WorldAsk(t.w, r.Chip) - r.PartCost
+	chips := engine.ChipMilliPerModule(product, t.c.Archetype) * engine.WorldAsk(t.w, r.Chip) / 1000
+	return engine.WorldBid(t.w, engine.Module(product)) - chips - r.PartCost
 }
 
 // bestProduct is the product an assembly line of the level earns most with.
@@ -106,10 +107,12 @@ func (t *turn) bestProduct(level int64) string {
 }
 
 // tuneLines switches assembly lines to the best product once it earns 10%
-// more than the current one, or the current one earns nothing. It returns
-// the product of every running line after the switch.
-func (t *turn) tuneLines() map[int64]string {
-	products := map[int64]string{}
+// more than the current one, or the current one earns nothing. A line whose
+// product still earns uses up its chips first: selling them at the bid to
+// switch lost more than the switch won. It returns the product of every
+// running line and the lines that are using up their chips.
+func (t *turn) tuneLines() (products map[int64]string, draining map[int64]bool) {
+	products, draining = map[int64]string{}, map[int64]bool{}
 	for _, b := range t.c.Buildings {
 		if b.Kind != "assembly_line" || !b.Operational() {
 			continue
@@ -118,12 +121,17 @@ func (t *turn) tuneLines() map[int64]string {
 		best := t.bestProduct(b.Level)
 		now, then := t.moduleMargin(current), t.moduleMargin(best)
 		products[b.ID] = current
-		if best != current && then > 0 && (now <= 0 || then*10 > now*11) {
-			t.do("configure", engine.Params{"building_id": b.ID, "product": best})
-			products[b.ID] = best
+		if best == current || then <= 0 || (now > 0 && then*10 <= now*11) {
+			continue
 		}
+		if now > 0 && t.c.Amount(engine.Recipes[current].Chip) >= engine.Recipes[current].Chips {
+			draining[b.ID] = true
+			continue
+		}
+		t.do("configure", engine.Params{"building_id": b.ID, "product": best})
+		products[b.ID] = best
 	}
-	return products
+	return products, draining
 }
 
 // moduleGlut tells whether the modules on hand or in open sell orders exceed
@@ -145,20 +153,25 @@ func (t *turn) moduleGlut(lineUse int64) bool {
 // lines.
 func assembler(t *turn) {
 	t.keepStorage()
-	products := t.tuneLines()
+	products, draining := t.tuneLines()
 	lineUse := perDay(t, "assembly_line")
 	glut := t.moduleGlut(lineUse)
-	want := map[string]int64{}
+	want, used := map[string]int64{}, map[string]bool{}
 	for _, b := range t.c.Buildings {
-		if product, running := products[b.ID]; running && t.moduleMargin(product) > 0 {
-			r := engine.Recipes[product]
-			want[r.Chip] += engine.Buildings["assembly_line"].OutputPerDay * b.Level * r.Chips / 2
+		product, running := products[b.ID]
+		if !running || t.moduleMargin(product) <= 0 {
+			continue
+		}
+		r := engine.Recipes[product]
+		used[r.Chip] = true
+		if !draining[b.ID] {
+			want[r.Chip] += engine.Buildings["assembly_line"].OutputPerDay * b.Level * engine.ChipMilliPerModule(product, t.c.Archetype) / 2000
 		}
 	}
 	for _, grade := range engine.Grades {
 		chip := engine.Chip(grade)
 		switch {
-		case want[chip] == 0:
+		case !used[chip]:
 			// Chips of a product the lines no longer make; an open buy for
 			// them would trade with the sale.
 			for _, o := range t.orders(chip, "buy") {

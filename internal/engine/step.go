@@ -331,7 +331,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 	if grade == "" {
 		grade = "commodity"
 	}
-	perWafer := ChipsPerWaferFor(grade, c.Archetype)
+	perWafer := ChipsPerWafer[grade]
 	due := takeDailyQuota(w, b)
 	if due == 0 {
 		return carriedReason(b)
@@ -354,7 +354,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 }
 
 // runAssembly turns chips into modules, paying the part of each module from
-// capital. Modules take less room than their chips, so storage never stops it.
+// capital and losing the archetype's scrap. Modules take less room than their chips, so storage never stops it.
 func runAssembly(w *World, c *Company, b *Building) string {
 	product := b.Setting
 	if product == "" {
@@ -365,7 +365,8 @@ func runAssembly(w *World, c *Company, b *Building) string {
 	if due == 0 {
 		return carriedReason(b)
 	}
-	made := min(due, c.Amount(r.Chip)/r.Chips)
+	perModule := ChipMilliPerModule(product, c.Archetype)
+	made := min(due, (c.Amount(r.Chip)*1000+b.ChipCredit)/perModule)
 	reason := ""
 	if made < due {
 		reason = "no_chips"
@@ -375,7 +376,10 @@ func runAssembly(w *World, c *Company, b *Building) string {
 		reason = "no_cash"
 	}
 	if made > 0 {
-		c.Add(r.Chip, -made*r.Chips)
+		need := made*perModule - b.ChipCredit
+		chips := max(0, (need+999)/1000)
+		b.ChipCredit = chips*1000 - need
+		c.Add(r.Chip, -chips)
 		c.Add(Module(product), made)
 		c.Capital -= made * r.PartCost
 		c.Stats.Parts += made * r.PartCost

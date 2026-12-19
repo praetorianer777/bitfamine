@@ -18,7 +18,7 @@ export const statusTone: Record<RoundStatus, "good" | "warn" | "accent" | "neutr
 };
 
 function JoinForm({ round, archetypes }: { round: RoundSummary; archetypes: string[] }) {
-  const { t, error: describeError } = useI18n();
+  const { t, label, error: describeError } = useI18n();
   const { archetype: archetypeLabel } = useDescribe();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -56,6 +56,11 @@ function JoinForm({ round, archetypes }: { round: RoundSummary; archetypes: stri
       <Button type="submit" busy={busy}>
         {t("rounds.join")}
       </Button>
+      {archetype && (
+        <p className="text-sm text-muted sm:col-span-3">
+          {label(`game.archetypeInfo.${archetype}`)}
+        </p>
+      )}
       {error && (
         <div className="sm:col-span-3">
           <Alert>{describeError(error)}</Alert>

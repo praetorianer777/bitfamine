@@ -225,6 +225,8 @@ export const en = {
     fabOutput: "{n} wafers per day",
     labOutput: "{wafers} wafers → {chips} {grade} chips per day",
     lineOutput: "{chips} {chip} chips → {n} {product} per day",
+    offCore: "+50 % off-core",
+    offCoreHint: "This building is outside your business and costs you 50 % more.",
     productForLine: "Product for the assembly line",
     upgradeHint: "A level doubles the cost and adds the base output once more.",
     engineersShort_one: "{count} engineer",
@@ -325,10 +327,14 @@ export const en = {
         "Assembles {output} modules a day from chips: DIMMs, RDIMMs and, from level 2, HBM stacks. It buys the PCBs and interposers itself.",
     },
     archetypeInfo: {
-      fab_startup: "Fabs cost 25 % less.",
-      module_assembler: "Test labs get 15 % more chips out of each wafer.",
-      broker: "Pays 0.5 % trade fees instead of 2 %.",
-      data_center: "Long-term demand contracts (coming with contracts).",
+      fab_startup:
+        "Starts with a fab and makes wafers. Fabs cost 25 % less, test labs the normal price; an assembly line costs 50 % more.",
+      module_assembler:
+        "Starts with an assembly line and turns bought chips into modules without scrap (others lose 15 % of the chips). Fabs cost 50 % more.",
+      broker:
+        "Starts with a large warehouse and more cash, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 %; producers cost 50 % more.",
+      data_center:
+        "Starts with more cash and needs modules for its halls (coming soon). Producers cost 50 % more.",
     },
     buildings: {
       office: "Office",

@@ -232,6 +232,8 @@ export const de: Messages = {
     fabOutput: "{n} Wafer pro Tag",
     labOutput: "{wafers} Wafer → {chips} {grade}-Chips pro Tag",
     lineOutput: "{chips} {chip}-Chips → {n} {product} pro Tag",
+    offCore: "+50 % fachfremd",
+    offCoreHint: "Dieses Gebäude gehört nicht zu deinem Geschäft und kostet dich 50 % mehr.",
     productForLine: "Produkt fürs Fließband",
     upgradeHint: "Jede Stufe verdoppelt den Preis und bringt die Grundleistung einmal mehr.",
     engineersShort_one: "{count} Engineer",
@@ -333,10 +335,14 @@ export const de: Messages = {
         "Baut {output} Module am Tag aus Chips: DIMMs, RDIMMs und ab Stufe 2 HBM-Stacks. Platinen und Interposer kauft es selbst zu.",
     },
     archetypeInfo: {
-      fab_startup: "Fabs kosten 25 % weniger.",
-      module_assembler: "Testlabore holen 15 % mehr Chips aus jedem Wafer.",
-      broker: "Zahlt 0,5 % Handelsgebühr statt 2 %.",
-      data_center: "Langfristige Abnahmeverträge (kommt mit den Verträgen).",
+      fab_startup:
+        "Startet mit einer Fab und belichtet Wafer. Fabs kosten 25 % weniger, Testlabore normal; ein Fließband kostet 50 % mehr.",
+      module_assembler:
+        "Startet mit einem Fließband und baut aus zugekauften Chips Module, ohne Ausschuss (andere verlieren 15 % der Chips). Fabs kosten 50 % mehr.",
+      broker:
+        "Startet mit einem großen Lager und mehr Geld, handelt an der Börse und über Verträge. Zahlt 0,5 % Handelsgebühr statt 2 %; Produktionsgebäude kosten 50 % mehr.",
+      data_center:
+        "Startet mit mehr Geld und braucht Module für seine Rechenhallen (die kommen bald). Produktionsgebäude kosten 50 % mehr.",
     },
     buildings: {
       office: "Büro",

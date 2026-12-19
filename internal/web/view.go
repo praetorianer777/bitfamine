@@ -142,6 +142,7 @@ type buildOption struct {
 	Kind string `json:"kind"`
 	engine.BuildingSpec
 	BuildSeconds int64 `json:"build_seconds"`
+	OffCore      bool  `json:"off_core"`
 }
 
 type marketRow struct {
@@ -167,6 +168,9 @@ type recipe struct {
 	Chips    int64  `json:"chips"`
 	PartCost int64  `json:"part_cost"`
 	MinLevel int64  `json:"min_level"`
+	// ChipMilli is the thousandths of a chip one module uses up, scrap
+	// included.
+	ChipMilli int64 `json:"chip_milli"`
 }
 
 type rules struct {
@@ -245,7 +249,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			}
 		case "test_lab":
 			grade := cmp.Or(b.Setting, "commodity")
-			row.ChipsPerDay = row.OutputPerDay * engine.ChipsPerWaferFor(grade, c.Archetype)
+			row.ChipsPerDay = row.OutputPerDay * engine.ChipsPerWafer[grade]
 			view.Production.TestedCapacity += row.OutputPerDay
 			if running {
 				view.Production.Tested += row.OutputPerDay
@@ -289,7 +293,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		spec := engine.Buildings[kind]
 		spec.Cost = engine.LevelCost(kind, 1, c.Archetype)
 		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec,
-			BuildSeconds: engine.LevelBuildSeconds(kind, 1, speed)})
+			BuildSeconds: engine.LevelBuildSeconds(kind, 1, speed), OffCore: engine.OffCore(kind, c.Archetype)})
 	}
 
 	for _, item := range engine.Items {
@@ -333,11 +337,12 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	chips := map[string]int64{}
 	for _, grade := range engine.Grades {
-		chips[grade] = engine.ChipsPerWaferFor(grade, c.Archetype)
+		chips[grade] = engine.ChipsPerWafer[grade]
 	}
 	recipes := map[string]recipe{}
 	for p, r := range engine.Recipes {
-		recipes[p] = recipe{Chip: r.Chip, Chips: r.Chips, PartCost: r.PartCost, MinLevel: r.MinLevel}
+		recipes[p] = recipe{Chip: r.Chip, Chips: r.Chips, PartCost: r.PartCost, MinLevel: r.MinLevel,
+			ChipMilli: engine.ChipMilliPerModule(p, c.Archetype)}
 	}
 	view.Rules = rules{
 		HireCost:          engine.HireCost,

@@ -17,12 +17,26 @@ func newTestWorld(t *testing.T) *World {
 		{"Acme Memory", "fab_startup"},
 		{"Bytes R Us", "module_assembler"},
 	} {
-		if _, err := FoundCompany(w, c.name, c.archetype, false); err != nil {
+		company, err := FoundCompany(w, c.name, c.archetype, false)
+		if err != nil {
 			t.Fatal(err)
 		}
+		bare(company)
 	}
 	return w
 }
+
+// bare strips a company to office, warehouse and grid with 10,000 credits,
+// so tests of the mechanics do not depend on the start kits.
+func bare(c *Company) {
+	c.Buildings = c.Buildings[:0]
+	for _, kind := range []string{"office", "warehouse", "grid"} {
+		c.Buildings = append(c.Buildings, Building{ID: int64(len(c.Buildings)) + 1 + c.ID*100, Kind: kind, Level: 1})
+	}
+	c.Capital = bareCapital
+}
+
+const bareCapital = 10_000 * Credit
 
 func act(companyID int64, kind string, params Params) Action {
 	return Action{CompanyID: companyID, Kind: kind, Params: params}
@@ -127,11 +141,11 @@ func TestFabStartupBuildsCheaperFab(t *testing.T) {
 		act(2, "build", Params{"kind": "fab"}),
 	})
 	fabCost := Buildings["fab"].Cost
-	if got := w.Company(1).Capital; got != StartCapital-fabCost*3/4 {
+	if got := w.Company(1).Capital; got != bareCapital-fabCost*3/4 {
 		t.Errorf("fab startup capital %d", got)
 	}
-	if got := w.Company(2).Capital; got != StartCapital-fabCost {
-		t.Errorf("assembler capital %d", got)
+	if got := w.Company(2).Capital; got != bareCapital-fabCost*(100+OffCoreSurchargePercent)/100 {
+		t.Errorf("assembler capital %d, want the off-core surcharge", got)
 	}
 	if got := kinds(events, anyCompany); !slices.Equal(got, []string{"build_done", "build_done"}) {
 		t.Errorf("events %v", got)
@@ -185,7 +199,7 @@ func TestRejectionsAreReportedNotRaised(t *testing.T) {
 	if got := reasons(events); !slices.Equal(got, want) {
 		t.Fatalf("reasons %v", got)
 	}
-	if w.Company(1).Capital != StartCapital {
+	if w.Company(1).Capital != bareCapital {
 		t.Fatal("rejected actions cost money")
 	}
 }
@@ -222,7 +236,7 @@ func TestHiringNeedsOfficeSpaceAndMoney(t *testing.T) {
 		act(1, "hire", Params{"count": 1}),
 	})
 	c := w.Company(1)
-	if c.Engineers != 10 || c.Capital != StartCapital-5*HireCost {
+	if c.Engineers != 10 || c.Capital != bareCapital-5*HireCost {
 		t.Fatalf("engineers %d capital %d", c.Engineers, c.Capital)
 	}
 	if got := reasons(events); !slices.Equal(got, []string{"no_office_space"}) {
@@ -236,14 +250,14 @@ func TestPayrollOncePerDay(t *testing.T) {
 		t.Fatalf("events %v", got)
 	}
 	upkeep := startMaintenance("fab_startup")
-	if got := w.Company(1).Capital; got != StartCapital-StartEngineers*SalaryPerDay-upkeep {
+	if got := w.Company(1).Capital; got != bareCapital-StartEngineers*SalaryPerDay-upkeep {
 		t.Fatalf("capital %d", got)
 	}
 }
 
 func startMaintenance(archetype string) int64 {
 	var value int64
-	for _, kind := range StartBuildings {
+	for _, kind := range []string{"office", "warehouse", "grid"} {
 		value += LevelCost(kind, 1, archetype)
 	}
 	return value * MaintenanceBPSPerDay / 10_000
@@ -358,10 +372,7 @@ func TestTestLabTurnsWafersIntoChips(t *testing.T) {
 	if used != Buildings["test_lab"].OutputPerDay {
 		t.Fatalf("used %d wafers", used)
 	}
-	perWafer := ChipsPerWaferFor("commodity", "module_assembler")
-	if perWafer <= ChipsPerWafer["commodity"] {
-		t.Fatal("no assembler bonus")
-	}
+	perWafer := ChipsPerWafer["commodity"]
 	if got := c.Amount(Chip("commodity")); got != used*perWafer {
 		t.Fatalf("chips %d", got)
 	}
@@ -592,5 +603,54 @@ func TestHBMStacksNeedLineLevelTwo(t *testing.T) {
 	w, events = Step(w, []Action{act(2, "configure", Params{"building_id": line, "product": "rdimm"})})
 	if got := kinds(events, 2); len(got) == 0 || got[0] != "configure_done" || firstOfKind(t, w.Company(2), "assembly_line").Setting != "rdimm" {
 		t.Fatalf("events %v", got)
+	}
+}
+
+func TestStartKitsAreWorthTheSame(t *testing.T) {
+	w := NewWorld("seed", tpd)
+	for _, archetype := range Archetypes {
+		c, err := FoundCompany(w, archetype, archetype, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cost int64
+		for _, b := range c.Buildings {
+			for level := int64(1); level <= b.Level; level++ {
+				cost += LevelCost(b.Kind, level, archetype)
+			}
+		}
+		worth := c.Capital + cost*BookValuePercent/100
+		if worth != StartKitValue || c.Capital <= 0 {
+			t.Errorf("%s: worth %d with capital %d", archetype, worth, c.Capital)
+		}
+	}
+	if !slices.ContainsFunc(w.Company(1).Buildings, func(b Building) bool { return b.Kind == "fab" && b.Operational() }) {
+		t.Error("the fab startup has no working fab")
+	}
+	if OffCore("warehouse", "fab_startup") || !OffCore("assembly_line", "fab_startup") || OffCore("fab", "corporation") {
+		t.Error("the surcharge hits the wrong buildings")
+	}
+}
+
+func TestAssemblyScrapsChipsExceptForAssemblers(t *testing.T) {
+	w := newTestWorld(t)
+	for _, id := range []int64{1, 2} {
+		w = readyCompany(w, id, "assembly_line")
+	}
+	start := map[int64][2]int64{}
+	for _, id := range []int64{1, 2} {
+		c := w.Company(id)
+		c.Add(Chip("commodity"), 100_000)
+		start[id] = [2]int64{c.Amount(Chip("commodity")), c.Amount(Module("dimm"))}
+	}
+	w, _ = run(w, tpd, nil)
+	for id, want := range map[int64]int64{1: 200 * 8 * 100 / 85, 2: 200 * 8} {
+		c := w.Company(id)
+		if made := c.Amount(Module("dimm")) - start[id][1]; made != 200 {
+			t.Fatalf("company %d made %d dimms", id, made)
+		}
+		if used := start[id][0] - c.Amount(Chip("commodity")); used < want || used > want+1 {
+			t.Errorf("company %d used %d chips, want %d", id, used, want)
+		}
 	}
 }

@@ -79,7 +79,7 @@ func TestQueueStartsWhenASlotFreesAndPaysThen(t *testing.T) {
 	if events[0].Payload["queued"] != true {
 		t.Fatalf("fab not queued: %v", events)
 	}
-	paid := StartCapital - LevelCost("warehouse", 1, "fab_startup") - LevelCost("office", 1, "fab_startup")
+	paid := bareCapital - LevelCost("warehouse", 1, "fab_startup") - LevelCost("office", 1, "fab_startup")
 	if c := w.Company(1); c.Capital != paid || len(c.Queue) != 1 {
 		t.Fatalf("capital %d queue %v", c.Capital, c.Queue)
 	}

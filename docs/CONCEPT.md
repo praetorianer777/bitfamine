@@ -286,7 +286,7 @@ Earlier drafts chose Python with server-rendered HTMX pages. We switched before 
 
 ### 7.5 Balance starting values (to be tuned)
 
-- Start: 10,000 credits, 5 engineers, 1 office, 1 warehouse, 2 MW power.
+- Start: a start kit per archetype worth 15,000 credits (cash plus buildings at book value), 5 engineers; see ECONOMY.md §5.
 - Fab level 1: 6,000 credits, 24 h build time, 100 wafers/day, 1 MW.
 - Base prices at round start: wafer 20, commodity DRAM chip 2, server DRAM 5, HBM 25 (credits per unit); demand rises ~1 % per day plus events.
 - LLM sentiment effects ≤ ±5 %, NPC market impact ≤ 10 % of daily volume per action, at most 1 major world event per day.

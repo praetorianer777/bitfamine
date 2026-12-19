@@ -90,11 +90,11 @@ Every building stays available to every company, as CONCEPT.md §4.1 promises ("
 | Archetype | Starts with | Core buildings (normal price) | Bonus | Business |
 |---|---|---|---|---|
 | Fab Startup | office, grid, warehouse, fab | fab, test lab | fab level-ups −25 % | Wafers and chips |
-| Module Assembler | office, grid, warehouse, assembly line | assembly line, test lab | 15 % less scrap in assembly | Buys chips, sells modules |
+| Module Assembler | office, grid, warehouse, assembly line | assembly line, test lab | no scrap in assembly (others lose 15 % of the chips) | Buys chips, sells modules |
 | Broker | office, warehouse level 2 | warehouse, trading desk | fees 0.5 % instead of 2 %, sees the order book depth and segment supply | Trades, stores, closes contracts |
-| Data Center | office, grid level 2, data center hall | data center hall, grid | two compute contracts at start | Buys modules, sells compute |
+| Data Center | office, warehouse, grid level 2, data center hall | data center hall, grid | two compute contracts at start | Buys modules, sells compute |
 
-Start capital is adjusted so that every start kit is worth the same, about 10,000 credits plus the value of the starting buildings.
+Start capital is adjusted so that every start kit is worth the same in the score: 15,000 credits, cash plus the starting buildings at their book value (half their cost). A fab startup starts with about 14,560 credits in cash, a module assembler with 12,975, a broker with 14,675. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
 
 ### 5.1 New buildings
 

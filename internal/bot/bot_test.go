@@ -45,10 +45,10 @@ func TestRoundWithEveryStrategy(t *testing.T) {
 			t.Errorf("%s is overdrawn", c.Strategy)
 		}
 		if c.Strategy == "trader" {
-			if Value(w, c) <= engine.StartCapital {
+			if Value(w, c) <= engine.StartCapitalFor("fab_startup") {
 				t.Errorf("the trader lost money: %d", Value(w, c))
 			}
-		} else if len(c.Buildings) <= len(engine.StartBuildings)+2 {
+		} else if len(c.Buildings) <= len(engine.StartKits["fab_startup"])+2 {
 			t.Errorf("%s did not grow: %d buildings", c.Strategy, len(c.Buildings))
 		}
 	}

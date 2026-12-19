@@ -22,9 +22,6 @@ const (
 	HBMWeight        = 2
 	ReputationPoints = 150
 	MaxReputation    = 100
-	// BookValuePercent is the share of their building cost that buildings are
-	// worth: nobody pays full price for a used fab.
-	BookValuePercent = 50
 )
 
 var hbm = engine.Chip("hbm")
@@ -100,7 +97,7 @@ func bookValue(c *engine.Company) int64 {
 			sum += engine.LevelCost(b.Kind, level, c.Archetype)
 		}
 	}
-	return sum * BookValuePercent / 100
+	return sum * engine.BookValuePercent / 100
 }
 
 func assets(w *engine.World, c *engine.Company) (capital, goods int64) {

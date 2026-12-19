@@ -60,6 +60,7 @@ export type BuildOption = {
   engineers: number;
   output_per_day: number;
   capacity: number;
+  off_core: boolean;
 };
 
 export type MarketRow = {
@@ -214,7 +215,10 @@ export type RoundView = {
     chips_per_wafer: Record<string, number>;
     grades: string[];
     products: string[];
-    recipes: Record<string, { chip: string; chips: number; part_cost: number; min_level: number }>;
+    recipes: Record<
+      string,
+      { chip: string; chips: number; part_cost: number; min_level: number; chip_milli: number }
+    >;
     items: string[];
     contracts: {
       slots: number;
