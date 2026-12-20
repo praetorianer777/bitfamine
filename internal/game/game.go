@@ -401,8 +401,13 @@ func NPCTurnDue(ticksPerDay, tick, companyID int64) bool {
 const NPCTurnJob = "npc_turn"
 
 // WorldEventJob picks the day's world event after midnight; package
-// worldevent handles it.
-const WorldEventJob = "world_event"
+// worldevent handles it. CourierJob writes the morning's Memory Courier
+// about the day that ended, due by CourierHour; package courier handles it.
+const (
+	WorldEventJob = "world_event"
+	CourierJob    = "courier"
+	CourierHour   = 7
+)
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
 // player; past OfferAnswerTicks the rule answers instead.
@@ -442,6 +447,10 @@ func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.W
 		}
 		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: WorldEventJob, Priority: jobs.Medium,
 			Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay/8)}, now); err != nil {
+			return err
+		}
+		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: CourierJob, Priority: jobs.Medium,
+			Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay*CourierHour/24)}, now); err != nil {
 			return err
 		}
 	}

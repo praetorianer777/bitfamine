@@ -60,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/rounds/{id}/join", s.authed(s.joinRound))
 	mux.HandleFunc("GET /api/rounds/{id}", s.authed(s.roundView))
 	mux.HandleFunc("GET /api/rounds/{id}/results", s.authed(s.roundResults))
+	mux.HandleFunc("GET /api/rounds/{id}/courier", s.authed(s.roundCourier))
 	mux.HandleFunc("POST /api/rounds/{id}/seen", s.authed(s.markSeen))
 	mux.HandleFunc("POST /api/rounds/{id}/actions", s.authed(s.submitAction))
 	mux.HandleFunc("DELETE /api/rounds/{id}/actions/{action}", s.authed(s.withdrawAction))

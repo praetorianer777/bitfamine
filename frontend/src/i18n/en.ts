@@ -162,6 +162,7 @@ export const en = {
       plant: "Plant",
       market: "Exchange",
       contracts: "Contracts",
+      courier: "Courier",
       company: "Company",
     },
     dayOf: "day {day}/{days}",
@@ -675,6 +676,45 @@ export const en = {
       failed: "failed",
       pending: "pending",
       running: "running",
+    },
+  },
+  courier: {
+    title: "The Memory Courier",
+    edition: "Morning edition, day {day}",
+    archive: "Choose an edition",
+    none: "The first edition comes out on the morning of day two.",
+    quiet: "A quiet day. The newsroom drank coffee.",
+    error: "The paper could not be loaded.",
+    commentary: "Market commentary",
+    letter: "Letter to the editor",
+    facts: {
+      world_event: { title: "{event}", body: "{text}" },
+      price_move: {
+        title: "{item}: {percent} %",
+        body: "{item} now trades at {price}.",
+      },
+      volume: {
+        title: "Most traded: {item}",
+        body: "{amount} units changed hands for {value}.",
+      },
+      contract_signed: {
+        title: "{company} to supply {other}",
+        body: "{amount} {item} a day for {days} days at {price} each.",
+      },
+      contract_broken: {
+        title: "Contract broken",
+        body: "The {item} supply contract between {company} and {other} has broken.",
+      },
+      liquidated: {
+        title: "The bank moves in on {company}",
+        body: "After two nights in the red, stock and buildings were sold.",
+      },
+      construction: {
+        title: "{company} expands",
+        body: "{building} at level {level} is finished.",
+      },
+      statement: { title: "{company} speaks", body: "“{text}”" },
+      leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
   worldEvents: {

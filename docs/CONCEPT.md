@@ -115,6 +115,7 @@ This is the heart of the game. Each system lists **what the LLM does**, **what t
 - **LLM:** writes the front page: headline, 3–6 short articles, a market commentary, one invented reader letter.
 - **Bounds:** only facts from the bundle may be stated; names and numbers are checked against the bundle after generation (unknown numbers → regenerate or use template text).
 - Archive of all editions; it doubles as the chronicle at round end.
+- **Built so far:** after every midnight a `courier` job, due by 07:00, gathers up to eight facts of the day before (world events, price moves of 10 % or more, contracts signed and broken, liquidations, big constructions, the leader, two NPC quotes, the most traded item; internal/courier). The LLM writes headline, up to five articles, a market commentary and a reader letter; numbers outside the facts or companies the facts do not name get the edition rejected. Without the LLM the edition holds only the facts and the client writes it from templates, marked "wire report". Editions are kept per day and can be browsed on the Courier tab.
 
 ### 5.2 Dynamic world events
 
