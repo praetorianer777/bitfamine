@@ -892,6 +892,12 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		if err != nil {
 			return err
 		}
+		var marks [3]int64
+		for i, table := range []string{"game_event", "game_action", "llm_job"} {
+			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(id), 0) FROM "+table).Scan(&marks[i]); err != nil {
+				return err
+			}
+		}
 		// Bot actions are queued like a player's, so the tick and a later replay
 		// apply them from the stored queue.
 		for _, a := range bot.Decide(state) {
@@ -936,6 +942,10 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		if err := saveState(ctx, tx, roundID, next, now, false); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE world_state SET events_after = ?, actions_after = ?, jobs_after = ?
+			WHERE round_id = ? AND tick = ?`, marks[0], marks[1], marks[2], roundID, next.Tick); err != nil {
+			return err
+		}
 		for _, id := range ids {
 			if _, err := tx.ExecContext(ctx,
 				"UPDATE game_action SET applied_tick = ? WHERE id = ?", next.Tick, id); err != nil {
@@ -959,6 +969,57 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		return nil
 	})
 	return tick, ran, err
+}
+
+// RollBack undoes the last tick of a paused or finished round, which stays
+// paused. The tick's events, its bot actions and the LLM jobs it queued that
+// have not started are removed; actions players and NPCs queued for it wait
+// for the next tick again. Instant actions taken after the tick are undone.
+func RollBack(ctx context.Context, conn *sql.DB, roundID int64) (int64, error) {
+	var tick int64
+	err := db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		r, err := GetRound(ctx, tx, roundID)
+		if err != nil {
+			return err
+		}
+		if r == nil {
+			return refuse("not_found")
+		}
+		if r.Status != "paused" && r.Status != "finished" {
+			return refuse("round_not_paused")
+		}
+		if r.CurrentTick < 1 {
+			return refuse("nothing_to_roll_back")
+		}
+		tick = r.CurrentTick
+		var events, actions, jobs sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT events_after, actions_after, jobs_after FROM world_state
+			WHERE round_id = ? AND tick = ?`, roundID, tick).Scan(&events, &actions, &jobs); err != nil {
+			return err
+		}
+		if !events.Valid {
+			return refuse("tick_not_reversible")
+		}
+		for _, stmt := range []struct {
+			query string
+			args  []any
+		}{
+			{"DELETE FROM game_event WHERE round_id = ? AND id > ?", []any{roundID, events.Int64}},
+			{"DELETE FROM game_action WHERE round_id = ? AND applied_tick = ? AND at IS NOT NULL", []any{roundID, tick}},
+			// Only the tick itself adds actions that it applies at once: the bots'.
+			{"DELETE FROM game_action WHERE round_id = ? AND applied_tick = ? AND at IS NULL AND id > ?", []any{roundID, tick, actions.Int64}},
+			{"UPDATE game_action SET applied_tick = NULL WHERE round_id = ? AND applied_tick = ? AND at IS NULL", []any{roundID, tick}},
+			{"DELETE FROM llm_job WHERE round_id = ? AND id > ? AND status = 'pending'", []any{roundID, jobs.Int64}},
+			{"DELETE FROM world_state WHERE round_id = ? AND tick = ?", []any{roundID, tick}},
+			{"UPDATE round SET current_tick = ?, status = 'paused' WHERE id = ?", []any{tick - 1, roundID}},
+		} {
+			if _, err := tx.ExecContext(ctx, stmt.query, stmt.args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return tick - 1, err
 }
 
 // RunDueTicks runs the ticks every running round is owed by now and returns how

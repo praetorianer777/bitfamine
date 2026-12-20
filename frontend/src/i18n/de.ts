@@ -269,6 +269,9 @@ export const de: Messages = {
     delete: "Löschen",
     deleteConfirm: "Runde „{name}“ mit allen Firmen und Daten endgültig löschen?",
     pause: "Pausieren",
+    rollback: "Letzten Tick zurücknehmen",
+    rollbackConfirm:
+      "Den letzten Tick zurücknehmen? Seine Ereignisse und Bot-Aktionen verschwinden, Aktionen der Spieler warten wieder auf den nächsten Tick.",
     resume: "Fortsetzen",
     advance: "Ticks ausführen",
     advanceCount: "Ticks",
@@ -671,6 +674,8 @@ export const de: Messages = {
     too_many_pending: "Zu viele Aktionen warten auf den nächsten Tick.",
     round_not_running: "Diese Runde läuft nicht.",
     round_not_paused: "Diese Runde ist nicht pausiert.",
+    nothing_to_roll_back: "Es gibt keinen Tick zum Zurücknehmen.",
+    tick_not_reversible: "Dieser Tick lief vor dem Update und lässt sich nicht zurücknehmen.",
     not_found: "Nicht gefunden.",
     not_in_round: "Du spielst in dieser Runde nicht mit.",
     invalid_round_name: "Rundennamen haben 1–60 Zeichen.",

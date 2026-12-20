@@ -569,3 +569,60 @@ func TestRoundSpeed(t *testing.T) {
 		t.Fatalf("speed %d, fab ready at %d", r.Speed, fab.ReadyAt)
 	}
 }
+
+func TestRollBackUndoesTheLastTick(t *testing.T) {
+	conn, _ := open(t)
+	id := newRound(t, conn)
+	if _, err := game.JoinRound(ctx, conn, id, account(t, conn, "alice"), "Alice Fabs", "fab_startup", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := game.AddBot(ctx, conn, id, "", "integrated", t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.StartRound(ctx, conn, id, t0); err != nil {
+		t.Fatal(err)
+	}
+	dueTicks(t, conn, at(3), game.MaxCatchUpTicks)
+	if _, err := game.RollBack(ctx, conn, id); !game.IsRefusal(err) {
+		t.Fatalf("rolled back a running round: %v", err)
+	}
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "place_order", engine.Params{
+		"item": engine.Wafer, "side": "buy", "price": 2_500, "amount": 10}, at(3)); err != nil {
+		t.Fatal(err)
+	}
+	dueTicks(t, conn, at(4), game.MaxCatchUpTicks)
+	before, _ := game.LoadState(ctx, conn, id, 4)
+	events, _ := game.EventsFor(ctx, conn, id, 1, true, 1_000)
+	if err := game.SetPaused(ctx, conn, id, true, at(4)); err != nil {
+		t.Fatal(err)
+	}
+	tick, err := game.RollBack(ctx, conn, id)
+	if err != nil || tick != 3 {
+		t.Fatalf("roll back: tick %d, %v", tick, err)
+	}
+	if pending, _ := game.PendingActions(ctx, conn, id, 1); len(pending) != 1 {
+		t.Fatalf("pending after the roll back: %v", pending)
+	}
+	if after, _ := game.EventsFor(ctx, conn, id, 1, true, 1_000); len(after) >= len(events) {
+		t.Errorf("events %d before, %d after", len(events), len(after))
+	}
+	if err := game.SetPaused(ctx, conn, id, false, at(4)); err != nil {
+		t.Fatal(err)
+	}
+	// Resuming restarts the clock at the current tick, so tick 4 is due one
+	// tick later.
+	dueTicks(t, conn, at(5), game.MaxCatchUpTicks)
+	again, _ := game.LoadState(ctx, conn, id, 4)
+	a, _ := json.Marshal(before)
+	b, _ := json.Marshal(again)
+	if string(a) != string(b) {
+		t.Errorf("tick 4 differs after the roll back:\n%s\n%s", a, b)
+	}
+	replayed, err := game.Replay(ctx, conn, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := json.Marshal(replayed); string(c) != string(b) {
+		t.Error("the replay differs from the stored state")
+	}
+}

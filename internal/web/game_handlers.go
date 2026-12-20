@@ -514,6 +514,8 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 			between = func(ctx context.Context) error { return s.Jobs.AwaitDeadlines(ctx, id) }
 		}
 		_, err = game.AdvanceRoundWith(ctx, s.DB, id, body.Count, now, between)
+	case "rollback":
+		_, err = game.RollBack(ctx, s.DB, id)
 	default:
 		writeError(w, http.StatusNotFound, "not_found")
 		return

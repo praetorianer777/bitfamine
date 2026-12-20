@@ -376,6 +376,15 @@ function RoundRow({
             {t("adminRounds.resume")}
           </Button>
         )}
+        {(round.status === "paused" || round.status === "finished") && round.current_tick > 0 && (
+          <Button
+            variant="secondary"
+            busy={busy}
+            onClick={() => window.confirm(t("adminRounds.rollbackConfirm")) && operate("rollback")}
+          >
+            {t("adminRounds.rollback")}
+          </Button>
+        )}
         {(round.status === "running" || round.status === "paused") && (
           <Button variant="secondary" busy={busy} onClick={finish}>
             {t("adminRounds.finish")}
