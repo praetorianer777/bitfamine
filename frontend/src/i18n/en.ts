@@ -558,7 +558,7 @@ export const en = {
     previewHint:
       "Only admins see this before the round ends. Players see the results once it is finished.",
     scoring:
-      "Score: up to {value} points for company value (against the most valuable company), {market} for the market share in sales of chips and modules by value (HBM counts double), {reputation} for reputation.",
+      "Score: up to {value} points for company value (against the most valuable company), {market} for the market share in sales of chips, modules and compute by value (HBM counts double), {reputation} for reputation.",
     ranking: "Ranking",
     you: "you",
     value: "value",
@@ -574,6 +574,17 @@ export const en = {
     finished: "The round is over.",
     backToCompany: "Back to your company",
     backHome: "Back to the rounds",
+    negotiations: "Negotiations",
+    negotiationsHint: "Once the round is over, every negotiation with messages is public.",
+    noNegotiations: "Nobody wrote a word in this round's negotiations.",
+    offerLine: "Day {day} · {from}: {units} a day for {days} days at {price}",
+    outcomes: {
+      accepted: "accepted",
+      rejected: "rejected",
+      withdrawn: "withdrawn",
+      expired: "expired",
+      open: "open",
+    },
     titles: {
       wafer_furnace: { name: "Wafer Furnace", why: "wafers made" },
       chip_baron: { name: "Chip Baron", why: "chips sold" },

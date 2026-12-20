@@ -626,3 +626,46 @@ func TestRollBackUndoesTheLastTick(t *testing.T) {
 		t.Error("the replay differs from the stored state")
 	}
 }
+
+func TestNegotiationsCollectThreadsWithMessages(t *testing.T) {
+	conn, _ := open(t)
+	id := started(t, conn)
+	step := int64(1)
+	dueTicks(t, conn, at(step), game.MaxCatchUpTicks)
+	offer := func(from, to int64, price int64, message string, replyTo int64) {
+		t.Helper()
+		p := engine.Params{"to": to, "side": "sell", "item": engine.Wafer, "units_per_day": 10, "days": 3,
+			"start_in_days": 0, "price": price, "prepay_bps": 0, "penalty_per_unit": 0, "breach_after": 2,
+			"exit_fee": 0, "message": message}
+		if from == 2 {
+			p["side"] = "buy"
+		}
+		if replyTo > 0 {
+			p["reply_to"] = replyTo
+		}
+		if _, err := game.SubmitAction(ctx, conn, id, from, "offer_contract", p, at(step)); err != nil {
+			t.Fatal(err)
+		}
+		step++
+		dueTicks(t, conn, at(step), game.MaxCatchUpTicks)
+	}
+	offer(1, 2, 2_200, "Fresh wafers, first come first served.", 0)
+	offer(2, 1, 2_000, "", 0)
+	w, _ := game.LoadState(ctx, conn, id, -1)
+	first := w.Offers[0].ID
+	offer(2, 1, 2_100, "Meet me halfway.", first)
+	w, _ = game.LoadState(ctx, conn, id, -1)
+	counter := w.Offers[len(w.Offers)-1].ID
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "accept_offer", engine.Params{"offer_id": counter}, at(step)); err != nil {
+		t.Fatal(err)
+	}
+	dueTicks(t, conn, at(step+1), game.MaxCatchUpTicks)
+	threads, err := game.Negotiations(ctx, conn, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(threads) != 1 || len(threads[0].Offers) != 2 || threads[0].Outcome != "accepted" ||
+		threads[0].Offers[1].Message != "Meet me halfway." || threads[0].Offers[1].From != 2 {
+		t.Fatalf("threads %+v", threads)
+	}
+}

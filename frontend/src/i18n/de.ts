@@ -568,7 +568,7 @@ export const de: Messages = {
     previewHint:
       "Vor Rundenende sehen das nur Admins. Spieler sehen das Ergebnis, sobald die Runde beendet ist.",
     scoring:
-      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {market} für den Marktanteil am Umsatz mit Chips und Modulen (HBM zählt doppelt), {reputation} für den Ruf.",
+      "Wertung: bis zu {value} Punkte für den Firmenwert (gemessen an der wertvollsten Firma), {market} für den Marktanteil am Umsatz mit Chips, Modulen und Rechenleistung (HBM zählt doppelt), {reputation} für den Ruf.",
     ranking: "Rangliste",
     you: "du",
     value: "Wert",
@@ -584,6 +584,17 @@ export const de: Messages = {
     finished: "Die Runde ist vorbei.",
     backToCompany: "Zurück zur Firma",
     backHome: "Zurück zu den Runden",
+    negotiations: "Verhandlungen",
+    negotiationsHint: "Nach Rundenende sind alle Verhandlungen mit Nachrichten öffentlich.",
+    noNegotiations: "In dieser Runde wurde ohne Worte verhandelt.",
+    offerLine: "Tag {day} · {from}: {units} am Tag für {days} Tage zu {price}",
+    outcomes: {
+      accepted: "angenommen",
+      rejected: "abgelehnt",
+      withdrawn: "zurückgezogen",
+      expired: "verfallen",
+      open: "offen",
+    },
     titles: {
       wafer_furnace: { name: "Waferofen", why: "Wafer hergestellt" },
       chip_baron: { name: "Chipbaron", why: "Chips verkauft" },

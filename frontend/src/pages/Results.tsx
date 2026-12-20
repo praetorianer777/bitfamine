@@ -27,7 +27,22 @@ type Standing = {
 
 type Award = { title: string; company_ids: number[]; figure: number };
 
+type Negotiation = {
+  thread: number;
+  outcome: "accepted" | "rejected" | "withdrawn" | "expired" | "open";
+  offers: {
+    id: number;
+    tick: number;
+    from: number;
+    to: number;
+    terms: { item: string; units_per_day: number; days: number; price: number };
+    message?: string;
+  }[];
+};
+
 type ResultsResponse = {
+  negotiations: Negotiation[];
+  names: Record<string, string>;
   round: RoundSummary;
   final: boolean;
   results: { standings: Standing[]; awards: Award[] };
@@ -54,6 +69,63 @@ function ScoreBar({ s, max }: { s: Standing; max: number }) {
         />
       ))}
     </div>
+  );
+}
+
+function Negotiations({
+  negotiations,
+  names,
+  ticksPerDay,
+}: {
+  negotiations: Negotiation[];
+  names: Record<string, string>;
+  ticksPerDay: number;
+}) {
+  const { t, credits, number } = useI18n();
+  const d = useDescribe();
+  const name = (id: number) => names[String(id)] ?? `#${id}`;
+  return (
+    <Card title={t("results.negotiations")}>
+      <p className="mb-3 text-sm text-muted">{t("results.negotiationsHint")}</p>
+      {negotiations.length === 0 ? (
+        <p className="text-sm text-muted">{t("results.noNegotiations")}</p>
+      ) : (
+        <ul className="space-y-2">
+          {negotiations.map((n) => {
+            const first = n.offers[0];
+            if (!first) return null;
+            return (
+              <li key={n.thread} className="rounded-lg border border-rule bg-paper/60">
+                <details>
+                  <summary className="cursor-pointer p-3 text-sm">
+                    <span className="font-semibold">
+                      {name(first.from)} ↔ {name(first.to)}
+                    </span>{" "}
+                    · {d.item(first.terms.item)} · {t(`results.outcomes.${n.outcome}`)}
+                  </summary>
+                  <ol className="space-y-2 border-t border-rule p-3 text-sm">
+                    {n.offers.map((o) => (
+                      <li key={o.id}>
+                        <p className="font-mono text-xs text-muted">
+                          {t("results.offerLine", {
+                            day: number(Math.floor(o.tick / ticksPerDay) + 1),
+                            from: name(o.from),
+                            units: number(o.terms.units_per_day),
+                            days: number(o.terms.days),
+                            price: credits(o.terms.price),
+                          })}
+                        </p>
+                        {o.message && <p className="mt-1 italic">„{o.message}“</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -165,6 +237,12 @@ export function Results() {
           </ul>
         )}
       </Card>
+
+      <Negotiations
+        negotiations={results.data.negotiations}
+        names={results.data.names}
+        ticksPerDay={round.ticks_per_day}
+      />
 
       <p className="text-sm">
         <Link
