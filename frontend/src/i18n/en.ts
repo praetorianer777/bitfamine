@@ -430,6 +430,8 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      test_gray: "Gray market test",
+      buy_gray: "Gray market purchase",
       answer_interview: "Interview",
       sue: "Lawsuit",
       suit_statement: "Statement",
@@ -459,6 +461,8 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      test_gray: "Test a gray market lot",
+      buy_gray: "Buy {units} units on the gray market",
       answer_interview: "Answer the interview",
       sue: "File a suit: {kind}",
       suit_statement: "Submit a statement",
@@ -491,6 +495,9 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      test_gray_done: "Test: the gray market {item} is {quality} ({cost}).",
+      buy_gray_done: "Bought {units} × {item} on the gray market ({cost}).",
+      gray_defects: "{units} of {of} gray market {item} failed on first use.",
       interview_requested:
         "The Memory Courier asks for an interview: {topic}. Answer within a day.",
       answer_interview_done: "Interview answered. The Courier is rating your answer.",
@@ -904,6 +911,19 @@ export const en = {
       rumor: { a: "A rumor about you goes round. Is it true?", b: "Who do you think spread it?" },
     },
   },
+  gray: {
+    title: "Gray market",
+    hint: "Anonymous traders, goods far below the world ask. Some lots are defective or relabeled; a test tells you first. Relabeled goods can cause a public scandal.",
+    none: "Nothing on offer right now. New goods arrive every night.",
+    listing: "{units} × {item} at {price} each",
+    unknown: "quality unknown",
+    quality: { genuine: "genuine", defective: "defective ({bad} % fail)", relabeled: "relabeled" },
+    test: "Test · {cost}",
+    units: "Units",
+    buy: "Buy · {cost}",
+    scandalHeadline: "Gray market scandal at {name}",
+    scandalText: "{units} × {item} of {name} were really relabeled {real}.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -949,6 +969,10 @@ export const en = {
       verdict: { title: "Verdict: {company} v. {other}", body: "Damages: {value}." },
       interview: { title: "{company} interviewed", body: "“{text}”" },
       no_comment: { title: "{company}: no comment", body: "" },
+      gray_scandal: {
+        title: "Gray market scandal at {company}",
+        body: "{amount} × {item} were relabeled cheap goods.",
+      },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
@@ -980,6 +1004,8 @@ export const en = {
     },
   },
   errors: {
+    invalid_listing_id: "That gray market lot is gone.",
+    already_tested: "You already tested this lot.",
     invalid_interview_id: "That interview no longer exists.",
     npc_distrusts: "This corporation no longer trusts you and takes no offers from you for now.",
     suit_pending: "You already have a suit pending against this company.",

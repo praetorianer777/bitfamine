@@ -40,6 +40,8 @@ var actionFields = map[string][]string{
 	"sue":                 {"defendant_id", "kind"},
 	"suit_statement":      {"lawsuit_id", "text"},
 	"answer_interview":    {"interview_id", "text"},
+	"test_gray":           {"listing_id"},
+	"buy_gray":            {"listing_id", "units"},
 	"plant_rumor":         {"kind", "target_id", "item"},
 	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},
@@ -183,7 +185,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
-	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined"} {
+	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined", "gray_scandal"} {
 		more, err := game.PublicEvents(ctx, s.DB, round.ID, kind, 6)
 		if err != nil {
 			s.fail(w, r, err)

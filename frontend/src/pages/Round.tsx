@@ -26,6 +26,7 @@ import { Courier } from "../game/Courier";
 import { Court } from "../game/Court";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
+import { Gray } from "../game/Gray";
 import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
@@ -703,6 +704,7 @@ function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => str
 
 function News({ view }: { view: RoundView }) {
   const { t, label, credits } = useI18n();
+  const d = useDescribe(view.buildings);
   const when = useWhen(view);
   if (view.news.length === 0 && !view.companies.some((c) => c.npc)) return null;
   return (
@@ -730,6 +732,23 @@ function News({ view }: { view: RoundView }) {
                       "",
                       { name: String(e.payload.name ?? "") },
                     ),
+                  })}
+                </p>
+              </li>
+            ) : e.kind === "gray_scandal" ? (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-bad">
+                    {t("gray.scandalHeadline", { name: String(e.payload.name ?? "") })}
+                  </span>
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+                <p className="border-l-2 border-bad/40 pl-3">
+                  {t("gray.scandalText", {
+                    name: String(e.payload.name ?? ""),
+                    units: String(e.payload.units ?? ""),
+                    item: d.item(String(e.payload.item ?? "")),
+                    real: d.item(String(e.payload.real ?? "")),
                   })}
                 </p>
               </li>
@@ -962,6 +981,7 @@ export function Round() {
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
       {tab === "market" && <Rumors view={data} act={act} />}
+      {tab === "market" && <Gray view={data} act={act} />}
       {tab === "contracts" && <Contracts view={data} act={act} />}
       {tab === "courier" && <Courier roundId={data.round.id} />}
       {tab === "company" && (

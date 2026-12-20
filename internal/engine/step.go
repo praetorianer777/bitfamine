@@ -22,6 +22,8 @@ var actions = map[string]handler{
 	"announce":         announce,
 	"press_release":    pressRelease,
 	"answer_interview": answerInterview,
+	"test_gray":        testGray,
+	"buy_gray":         buyGray,
 	"check_rumor":      checkRumor,
 	"poach":            poach,
 	"spy":              spy,
@@ -97,6 +99,8 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		checkDumping(w, &events)
 		dailyMarket(w)
 		whisper(w, &events)
+		settleGray(w, &events)
+		listGray(w)
 		if w.Interviewing {
 			requestInterviews(w, &events)
 		}

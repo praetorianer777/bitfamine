@@ -437,6 +437,8 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      test_gray: "Graumarkt-Test",
+      buy_gray: "Graumarkt-Kauf",
       answer_interview: "Interview",
       sue: "Klage",
       suit_statement: "Stellungnahme",
@@ -466,6 +468,8 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      test_gray: "Graumarkt-Posten testen",
+      buy_gray: "{units} Stück vom Graumarkt kaufen",
       answer_interview: "Interview beantworten",
       sue: "Klage einreichen: {kind}",
       suit_statement: "Stellungnahme einreichen",
@@ -498,6 +502,9 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      test_gray_done: "Test: {item} vom Graumarkt ist {quality} ({cost}).",
+      buy_gray_done: "{units} × {item} vom Graumarkt gekauft ({cost}).",
+      gray_defects: "{units} von {of} Graumarkt-{item} sind beim ersten Einsatz ausgefallen.",
       interview_requested:
         "Der Memory Courier bittet um ein Interview: {topic}. Antworte innerhalb eines Tages.",
       answer_interview_done: "Interview beantwortet. Der Courier bewertet deine Antwort.",
@@ -925,6 +932,19 @@ export const de: Messages = {
       },
     },
   },
+  gray: {
+    title: "Graumarkt",
+    hint: "Anonyme Händler, Ware weit unter Weltmarktpreis. Manche Posten sind defekt oder umgelabelt; ein Test zeigt es vorher. Umgelabelte Ware kann einen öffentlichen Skandal auslösen.",
+    none: "Gerade nichts im Angebot. Jede Nacht kommt neue Ware.",
+    listing: "{units} × {item} zu je {price}",
+    unknown: "Qualität unbekannt",
+    quality: { genuine: "echt", defective: "defekt ({bad} % Ausfall)", relabeled: "umgelabelt" },
+    test: "Testen · {cost}",
+    units: "Stückzahl",
+    buy: "Kaufen · {cost}",
+    scandalHeadline: "Graumarkt-Skandal bei {name}",
+    scandalText: "{units} × {item} von {name} waren in Wahrheit umgelabelte {real}.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -970,6 +990,10 @@ export const de: Messages = {
       verdict: { title: "Urteil: {company} gegen {other}", body: "Schadenersatz: {value}." },
       interview: { title: "{company} im Interview", body: "„{text}“" },
       no_comment: { title: "{company}: kein Kommentar", body: "" },
+      gray_scandal: {
+        title: "Graumarkt-Skandal bei {company}",
+        body: "{amount} × {item} waren umgelabelte Billigware.",
+      },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
@@ -1001,6 +1025,8 @@ export const de: Messages = {
     },
   },
   errors: {
+    invalid_listing_id: "Diesen Graumarkt-Posten gibt es nicht mehr.",
+    already_tested: "Diesen Posten hast du schon getestet.",
     invalid_interview_id: "Dieses Interview gibt es nicht mehr.",
     npc_distrusts:
       "Dieser Konzern traut dir nicht mehr und nimmt vorerst keine Angebote von dir an.",

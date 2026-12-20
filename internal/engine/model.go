@@ -96,6 +96,8 @@ type Company struct {
 	Loans   []Loan `json:"loans,omitempty"`
 	// Day is what the company sold since midnight, for the dumping check.
 	Day DayTrade `json:"day,omitempty"`
+	// GrayLots are gray market purchases whose quality has not shown yet.
+	GrayLots []GrayLot `json:"gray_lots,omitempty"`
 	// Distrust is how much an NPC corporation distrusts each company that
 	// tried to manipulate it.
 	Distrust map[int64]int64 `json:"distrust,omitempty"`
@@ -284,6 +286,8 @@ type World struct {
 	// Evidence is what companies did to each other that a court can weigh.
 	Evidence []Evidence `json:"evidence,omitempty"`
 	Lawsuits []Lawsuit  `json:"lawsuits,omitempty"`
+	// Gray are the gray market's listings.
+	Gray []GrayListing `json:"gray,omitempty"`
 	// Interviewing lets the Courier's journalist ask players for interviews.
 	Interviewing bool `json:"interviewing,omitempty"`
 	// Interviews are the Courier's interviews with players.
@@ -334,6 +338,7 @@ func (w *World) Clone() *World {
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		c.Distrust = maps.Clone(c.Distrust)
+		c.GrayLots = slices.Clone(c.GrayLots)
 		c.Day.Sold = cloneMap(c.Day.Sold)
 		c.Day.Dumped = cloneMap(c.Day.Dumped)
 		if c.NPC != nil {
@@ -356,6 +361,10 @@ func (w *World) Clone() *World {
 	for i, l := range clone.Lawsuits {
 		clone.Lawsuits[i].Evidence = slices.Clone(l.Evidence)
 		clone.Lawsuits[i].Statements = maps.Clone(l.Statements)
+	}
+	clone.Gray = slices.Clone(w.Gray)
+	for i, l := range clone.Gray {
+		clone.Gray[i].Tested = slices.Clone(l.Tested)
 	}
 	clone.Interviews = slices.Clone(w.Interviews)
 	for i, iv := range clone.Interviews {
