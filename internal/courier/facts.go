@@ -61,6 +61,11 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "interview":
+		return fmt.Sprintf("%s gave the Courier an interview about %s and said: %q", f.Company,
+			strings.ReplaceAll(f.Event, "_", " "), f.Text)
+	case "no_comment":
+		return fmt.Sprintf("%s declined to comment on %s.", f.Company, strings.ReplaceAll(f.Event, "_", " "))
 	case "verdict":
 		return fmt.Sprintf("Court: in the %s suit of %s against %s the verdict is %s; damages %s cr.",
 			f.Text, f.Company, f.Other, strings.ReplaceAll(f.Event, "_", " "), cr(f.Value))
@@ -89,7 +94,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -122,6 +127,9 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Plaint   string `json:"plaintiff"`
 			Defend   string `json:"defendant"`
 			Damages  int64  `json:"damages"`
+			Topic    string `json:"topic"`
+			Answer   string `json:"answer"`
+			Rep      int64  `json:"reputation"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -142,6 +150,11 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "interview_published":
+			facts = append(facts, Fact{Kind: "interview", Company: name(company), Event: p.Topic,
+				Text: clipRunes(p.Answer, 240), Value: p.Rep, weight: 70})
+		case "interview_declined":
+			facts = append(facts, Fact{Kind: "no_comment", Company: name(company), Event: p.Topic, weight: 40})
 		case "verdict":
 			facts = append(facts, Fact{Kind: "verdict", Company: p.Plaint, Other: p.Defend, Event: p.Verdict,
 				Value: p.Damages, Text: p.Kind, weight: 75})
@@ -227,4 +240,11 @@ func Names(facts []Fact) []string {
 		}
 	}
 	return out
+}
+
+func clipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }

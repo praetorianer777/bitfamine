@@ -437,6 +437,7 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      answer_interview: "Interview",
       sue: "Klage",
       suit_statement: "Stellungnahme",
       spy: "Spionage",
@@ -465,6 +466,7 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      answer_interview: "Interview beantworten",
       sue: "Klage einreichen: {kind}",
       suit_statement: "Stellungnahme einreichen",
       spy: "Spion schicken: {mission}",
@@ -496,6 +498,9 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      interview_requested:
+        "Der Memory Courier bittet um ein Interview: {topic}. Antworte innerhalb eines Tages.",
+      answer_interview_done: "Interview beantwortet. Der Courier bewertet deine Antwort.",
       manipulation_flagged:
         "Der NPC hat deine Nachricht als Manipulationsversuch gewertet: Misstrauen {distrust}/100. Ab 60 nimmt er keine Angebote mehr von dir an.",
       sue_done: "Klage gegen {defendant} eingereicht ({evidence} Beweisstücke, {cost}).",
@@ -863,6 +868,63 @@ export const de: Messages = {
         "{name} merkt an: Unsere Verträge werden von Menschen mit Prinzipien geschlossen. Und einem sehr misstrauischen Bot.",
     },
   },
+  interview: {
+    title: "Interviewanfrage des Memory Courier",
+    deadline: "Antwort bis in {hours} Std., sonst druckt der Courier „kein Kommentar“.",
+    placeholder: "Deine Antwort für den Courier …",
+    answer: "Antwort",
+    hint: "Ehrlich und witzig hilft dem Ruf, ausweichend und arrogant schadet (höchstens ±3).",
+    submit: "Antwort senden",
+    headline: "{name} im Interview: {topic}",
+    declinedHeadline: "{name} lehnt jeden Kommentar zu {topic} ab",
+    reputation: "Reputation {delta}",
+    topics: {
+      breach: "Vertragsbruch",
+      espionage: "Industriespionage",
+      poaching: "Abwerbung",
+      dumping: "Preisdumping",
+      antitrust_fine: "Kartellstrafe",
+      lawsuit: "Gerichtsverfahren",
+      press_release: "Pressemitteilung",
+      rumor: "Gerücht",
+    },
+    scales: { evasive: "ausweichend", honest: "ehrlich", arrogant: "arrogant", funny: "witzig" },
+    questions: {
+      default: { a: "Was ist da passiert?", b: "Was sagen Sie Ihren Kunden?" },
+      breach: {
+        a: "Warum haben Sie Ihren Vertrag nicht erfüllt?",
+        b: "Warum sollte Ihnen noch jemand liefern oder abkaufen?",
+      },
+      espionage: {
+        a: "Ihr Spion wurde erwischt. Wer hat das angeordnet?",
+        b: "Wie wollen Sie das Vertrauen der Branche zurückgewinnen?",
+      },
+      poaching: {
+        a: "Sie haben der Konkurrenz Ingenieure abgeworben. Fair?",
+        b: "Was bieten Sie, was andere nicht bieten?",
+      },
+      dumping: {
+        a: "Sie verkaufen weit unter Marktpreis. Wollen Sie Konkurrenten ruinieren?",
+        b: "Wie lange halten Sie das durch?",
+      },
+      antitrust_fine: {
+        a: "Das Kartellamt hat Sie bestraft. Ihre Reaktion?",
+        b: "Ändern Sie jetzt Ihre Preise?",
+      },
+      lawsuit: {
+        a: "Sie stehen vor Gericht. Worum geht es wirklich?",
+        b: "Rechnen Sie mit einem Sieg?",
+      },
+      press_release: {
+        a: "Wie viel an Ihrer Pressemitteilung ist wahr?",
+        b: "Was, wenn Sie das nicht liefern?",
+      },
+      rumor: {
+        a: "Über Sie geht ein Gerücht um. Stimmt es?",
+        b: "Wer, glauben Sie, hat es gestreut?",
+      },
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -906,6 +968,8 @@ export const de: Messages = {
       rumor: { title: "Geflüster", body: "{claim}" },
       antitrust: { title: "Kartellstrafe für {company}", body: "Wegen Preisdumpings: {value}." },
       verdict: { title: "Urteil: {company} gegen {other}", body: "Schadenersatz: {value}." },
+      interview: { title: "{company} im Interview", body: "„{text}“" },
+      no_comment: { title: "{company}: kein Kommentar", body: "" },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
@@ -937,6 +1001,7 @@ export const de: Messages = {
     },
   },
   errors: {
+    invalid_interview_id: "Dieses Interview gibt es nicht mehr.",
     npc_distrusts:
       "Dieser Konzern traut dir nicht mehr und nimmt vorerst keine Angebote von dir an.",
     suit_pending: "Gegen diese Firma läuft schon eine Klage von dir.",

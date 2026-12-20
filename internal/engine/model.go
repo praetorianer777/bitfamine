@@ -284,6 +284,10 @@ type World struct {
 	// Evidence is what companies did to each other that a court can weigh.
 	Evidence []Evidence `json:"evidence,omitempty"`
 	Lawsuits []Lawsuit  `json:"lawsuits,omitempty"`
+	// Interviewing lets the Courier's journalist ask players for interviews.
+	Interviewing bool `json:"interviewing,omitempty"`
+	// Interviews are the Courier's interviews with players.
+	Interviews []Interview `json:"interviews,omitempty"`
 }
 
 func (w *World) TickSeconds() int64 { return DaySeconds / w.TicksPerDay }
@@ -352,6 +356,11 @@ func (w *World) Clone() *World {
 	for i, l := range clone.Lawsuits {
 		clone.Lawsuits[i].Evidence = slices.Clone(l.Evidence)
 		clone.Lawsuits[i].Statements = maps.Clone(l.Statements)
+	}
+	clone.Interviews = slices.Clone(w.Interviews)
+	for i, iv := range clone.Interviews {
+		clone.Interviews[i].Questions = slices.Clone(iv.Questions)
+		clone.Interviews[i].Ratings = maps.Clone(iv.Ratings)
 	}
 	clone.Market.Events = slices.Clone(w.Market.Events)
 	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)

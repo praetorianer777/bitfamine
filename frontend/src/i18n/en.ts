@@ -430,6 +430,7 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      answer_interview: "Interview",
       sue: "Lawsuit",
       suit_statement: "Statement",
       spy: "Espionage",
@@ -458,6 +459,7 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      answer_interview: "Answer the interview",
       sue: "File a suit: {kind}",
       suit_statement: "Submit a statement",
       spy: "Send a spy: {mission}",
@@ -489,6 +491,9 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      interview_requested:
+        "The Memory Courier asks for an interview: {topic}. Answer within a day.",
+      answer_interview_done: "Interview answered. The Courier is rating your answer.",
       manipulation_flagged:
         "The NPC took your message as an attempt at manipulation: distrust {distrust}/100. From 60 on it takes no more offers from you.",
       sue_done: "Sued {defendant} ({evidence} pieces of evidence, {cost}).",
@@ -848,6 +853,57 @@ export const en = {
         "{name} notes: our contracts are signed by people with principles. And a very suspicious bot.",
     },
   },
+  interview: {
+    title: "Interview request from the Memory Courier",
+    deadline: "Answer within {hours} h, or the Courier prints “no comment”.",
+    placeholder: "Your answer for the Courier …",
+    answer: "Answer",
+    hint: "Honest and funny helps your reputation, evasive and arrogant hurts it (at most ±3).",
+    submit: "Send answer",
+    headline: "{name} interviewed: {topic}",
+    declinedHeadline: "{name} declines to comment on the {topic}",
+    reputation: "reputation {delta}",
+    topics: {
+      breach: "breach of contract",
+      espionage: "espionage",
+      poaching: "poaching",
+      dumping: "price dumping",
+      antitrust_fine: "antitrust fine",
+      lawsuit: "lawsuit",
+      press_release: "press release",
+      rumor: "rumor",
+    },
+    scales: { evasive: "evasive", honest: "honest", arrogant: "arrogant", funny: "funny" },
+    questions: {
+      default: { a: "What happened?", b: "What do you tell your customers?" },
+      breach: {
+        a: "Why did you not honor your contract?",
+        b: "Why should anyone still trade with you?",
+      },
+      espionage: {
+        a: "Your spy was caught. Who gave the order?",
+        b: "How will you win back the industry's trust?",
+      },
+      poaching: {
+        a: "You poached your rival's engineers. Fair play?",
+        b: "What do you offer that others don't?",
+      },
+      dumping: {
+        a: "You sell far below the market. Are you out to ruin your rivals?",
+        b: "How long can you keep that up?",
+      },
+      antitrust_fine: {
+        a: "The antitrust office fined you. Your reaction?",
+        b: "Will you change your prices now?",
+      },
+      lawsuit: { a: "You are in court. What is this really about?", b: "Do you expect to win?" },
+      press_release: {
+        a: "How much of your press release is true?",
+        b: "What if you cannot deliver?",
+      },
+      rumor: { a: "A rumor about you goes round. Is it true?", b: "Who do you think spread it?" },
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -891,6 +947,8 @@ export const en = {
       rumor: { title: "Whispers", body: "{claim}" },
       antitrust: { title: "Antitrust fine for {company}", body: "For price dumping: {value}." },
       verdict: { title: "Verdict: {company} v. {other}", body: "Damages: {value}." },
+      interview: { title: "{company} interviewed", body: "“{text}”" },
+      no_comment: { title: "{company}: no comment", body: "" },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
@@ -922,6 +980,7 @@ export const en = {
     },
   },
   errors: {
+    invalid_interview_id: "That interview no longer exists.",
     npc_distrusts: "This corporation no longer trusts you and takes no offers from you for now.",
     suit_pending: "You already have a suit pending against this company.",
     invalid_lawsuit_id: "That case does not exist or has been decided.",
