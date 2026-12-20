@@ -194,6 +194,17 @@ export type RoundView = {
   queued: QueuedAction[];
   events: GameEvent[];
   news: GameEvent[];
+  rumors: {
+    id: number;
+    kind: string;
+    subject: string;
+    item?: string;
+    tick: number;
+    checked: boolean;
+    true?: boolean;
+    planter?: string;
+    mine: boolean;
+  }[];
   advisor: {
     day: number;
     summary: { capital_before: number; capital: number; revenue: number; costs: number };
@@ -268,6 +279,9 @@ export type RoundView = {
     loan_days: number[];
     loan_step: number;
     press_release_cost: number;
+    rumor_check_cost: number;
+    rumor_plant_cost: number;
+    rumor_kinds: string[];
     max_release: number;
     compute_per_module: Record<string, number>;
     hall_modules: string[];

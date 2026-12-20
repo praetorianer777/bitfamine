@@ -77,6 +77,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.cancel_order", { order_id: num(p.order_id) });
       case "press_release":
         return t("game.actions.press_release", { item: item(p.item) });
+      case "check_rumor":
+        return t("game.actions.check_rumor");
+      case "plant_rumor":
+        return t("game.actions.plant_rumor");
       case "take_loan":
         return t("game.actions.take_loan", {
           amount: money(Number(p.amount)),
@@ -238,6 +242,19 @@ export function useDescribe(buildings: Building[] = []) {
           refund: money(p.refund),
           delivered: num(p.delivered),
         });
+      case "check_rumor_done":
+        return (
+          t(p.true ? "game.events.check_rumor_true" : "game.events.check_rumor_false", {
+            planter: String(p.planter ?? ""),
+          }) +
+          (p.planter
+            ? ` ${t("game.events.check_rumor_traced", { planter: String(p.planter) })}`
+            : "")
+        );
+      case "plant_rumor_done":
+        return t("game.events.plant_rumor_done", { cost: money(p.cost) });
+      case "rumor_traced":
+        return t("game.events.rumor_traced");
       case "take_loan_done":
         return t("game.events.take_loan_done", { amount: money(p.amount), days: num(p.days) });
       case "repay_loan_done":

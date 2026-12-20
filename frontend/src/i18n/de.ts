@@ -437,6 +437,8 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      check_rumor: "Gerücht prüfen",
+      plant_rumor: "Gerücht streuen",
       press_release: "Pressemitteilung",
       upgrade_node: "Prozess-Upgrade",
       take_loan: "Kreditaufnahme",
@@ -458,6 +460,8 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      check_rumor: "Gerücht prüfen",
+      plant_rumor: "Gerücht streuen",
       press_release: "Pressemitteilung über {item} veröffentlichen",
       upgrade_node: "{building} auf den neuen Prozess umrüsten",
       take_loan: "{amount} für {days} Tage leihen",
@@ -482,6 +486,11 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      check_rumor_true: "Geprüft: Das Gerücht stimmt.",
+      check_rumor_false: "Geprüft: Das Gerücht ist falsch.",
+      check_rumor_traced: "Gestreut hat es {planter}.",
+      plant_rumor_done: "Gerücht für {cost} gestreut.",
+      rumor_traced: "Jemand hat dein gestreutes Gerücht zu dir zurückverfolgt.",
       upgrade_node_done:
         "{building} wird für {cost} auf den neuen Prozess umgerüstet; drei Tage Stillstand.",
       take_loan_done: "Kredit über {amount} für {days} Tage aufgenommen.",
@@ -723,6 +732,32 @@ export const de: Messages = {
     rating:
       "Glaubwürdigkeit {credibility}/10, Hype {hype}/10: Nachfrage nach {item} +{effect} % für einen Tag.",
   },
+  rumors: {
+    title: "Gerüchteküche",
+    none: "Gerade geht kein Gerücht um.",
+    hint: "Jede Nacht macht ein Gerücht die Runde – wahr oder nicht. Prüfen kostet {check}, ein eigenes streuen {plant}; wer ein gestreutes Gerücht prüft, kommt dem Urheber manchmal auf die Spur.",
+    check: "Prüfen · {cost}",
+    plant: "Streuen · {cost}",
+    true: "stimmt",
+    false: "falsch",
+    mine: "von dir",
+    planter: "gestreut von {name}",
+    target: "Über wen",
+    kind: "Was",
+    item: "Ware",
+    kinds: {
+      low_cash: "knapp bei Kasse",
+      hoarding: "hortet Ware",
+      expanding: "baut heimlich aus",
+      contract_trouble: "hat Lieferprobleme",
+    },
+    claims: {
+      low_cash: "Man munkelt, {subject} sei knapp bei Kasse.",
+      hoarding: "Man munkelt, {subject} horte {item}.",
+      expanding: "Man munkelt, {subject} baue heimlich aus.",
+      contract_trouble: "Man munkelt, {subject} könne einen Vertrag nicht bedienen.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -763,6 +798,7 @@ export const de: Messages = {
         title: "{company} trommelt für {item}",
         body: "Glaubwürdigkeit {amount} von 10, Hype {level} von 10.",
       },
+      rumor: { title: "Geflüster", body: "{claim}" },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
@@ -794,6 +830,8 @@ export const de: Messages = {
     },
   },
   errors: {
+    invalid_rumor_id: "Dieses Gerücht geht nicht mehr um.",
+    already_checked: "Das hast du schon geprüft.",
     release_today: "Heute hast du schon eine Pressemitteilung veröffentlicht.",
     invalid_text: "Der Text fehlt oder ist zu lang.",
     max_node: "Die Fab läuft schon auf dem neuen Prozess.",

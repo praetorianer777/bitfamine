@@ -228,6 +228,8 @@ type Market struct {
 	Events []WorldEvent `json:"events,omitempty"`
 	// Sentiment are the rated press releases still moving demand.
 	Sentiment []Sentiment `json:"sentiment,omitempty"`
+	// Rumors are the rumors going round.
+	Rumors []Rumor `json:"rumors,omitempty"`
 }
 
 func (m *Market) Order(id int64) *Order {
@@ -332,6 +334,10 @@ func (w *World) Clone() *World {
 	}
 	clone.Market.Events = slices.Clone(w.Market.Events)
 	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)
+	clone.Market.Rumors = slices.Clone(w.Market.Rumors)
+	for i, r := range clone.Market.Rumors {
+		clone.Market.Rumors[i].Checks = maps.Clone(r.Checks)
+	}
 	if w.Market.History != nil {
 		clone.Market.History = make(map[string][]int64, len(w.Market.History))
 		for item, prices := range w.Market.History {

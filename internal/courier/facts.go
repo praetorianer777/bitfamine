@@ -61,6 +61,10 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "rumor":
+		claims := map[string]string{"low_cash": "is short of cash", "hoarding": "is hoarding " + deal.ItemName(f.Item),
+			"expanding": "is quietly expanding", "contract_trouble": "is struggling to deliver on a contract"}
+		return fmt.Sprintf("Gossip, unconfirmed: it is whispered that %s %s.", f.Company, claims[f.Event])
 	case "leader":
 		return fmt.Sprintf("%s leads the round, worth %s cr.", f.Company, cr(f.Value))
 	}
@@ -80,7 +84,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -107,6 +111,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Hype     int64  `json:"hype"`
 			Reaction string `json:"reaction"`
 			Cred     int64  `json:"credibility"`
+			Subject  int64  `json:"subject"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -127,6 +132,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "rumor":
+			facts = append(facts, Fact{Kind: "rumor", Company: name(p.Subject), Event: p.Kind, Item: p.Item, weight: 25})
 		case "trade":
 			v := volume[p.Item]
 			volume[p.Item] = [2]int64{v[0] + p.Amount, v[1] + p.Amount*p.Price}
