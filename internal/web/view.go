@@ -33,6 +33,9 @@ type roundView struct {
 	// Rumors are the rumors going round, with their truth only for those
 	// who checked them.
 	Rumors []rumorView `json:"rumors"`
+	// Gray are the gray market's listings; the quality only for companies
+	// that tested them.
+	Gray []grayView `json:"gray"`
 	// Interview is the Courier's interview waiting for the company's answer.
 	Interview *engine.Interview `json:"interview,omitempty"`
 	// Lawsuits are the cases the company is party to, newest first.
@@ -180,6 +183,31 @@ func securityCost(c *engine.Company) int64 {
 		return 0
 	}
 	return engine.SecurityCost(c.Security + 1)
+}
+
+type grayView struct {
+	ID        int64  `json:"id"`
+	Item      string `json:"item"`
+	Units     int64  `json:"units"`
+	Price     int64  `json:"price"`
+	ExpiresAt int64  `json:"expires_at"`
+	Quality   string `json:"quality,omitempty"`
+	BadBPS    int64  `json:"bad_bps,omitempty"`
+}
+
+func grayViews(w *engine.World, companyID int64) []grayView {
+	out := []grayView{}
+	for _, l := range w.Gray {
+		if l.Units == 0 || w.Tick >= l.ExpiresAt {
+			continue
+		}
+		v := grayView{ID: l.ID, Item: l.Item, Units: l.Units, Price: l.Price, ExpiresAt: l.ExpiresAt}
+		if l.TestedBy(companyID) {
+			v.Quality, v.BadBPS = l.Quality, l.BadBPS
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 func rumorViews(w *engine.World, companyID int64) []rumorView {
@@ -334,6 +362,7 @@ type rules struct {
 	LoanStep          int64             `json:"loan_step"`
 	PressReleaseCost  int64             `json:"press_release_cost"`
 	RumorCheckCost    int64             `json:"rumor_check_cost"`
+	GrayTestCost      int64             `json:"gray_test_cost"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
 	RumorKinds        []string          `json:"rumor_kinds"`
 	PoachBonus        int64             `json:"poach_bonus"`
@@ -360,6 +389,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
+		Gray:        grayViews(w, companyID),
 		Offers:      []engine.Offer{},
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
@@ -539,6 +569,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		LoanStep:          engine.LoanStep,
 		PressReleaseCost:  engine.PressReleaseCost,
 		RumorCheckCost:    engine.RumorCheckCost,
+		GrayTestCost:      engine.GrayTestCost,
 		RumorPlantCost:    engine.RumorPlantCost,
 		RumorKinds:        engine.RumorKinds,
 		PoachBonus:        engine.HireCost * engine.PoachBonusMultiple,

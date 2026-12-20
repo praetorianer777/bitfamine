@@ -93,6 +93,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.suit_statement");
       case "answer_interview":
         return t("game.actions.answer_interview");
+      case "test_gray":
+        return t("game.actions.test_gray");
+      case "buy_gray":
+        return t("game.actions.buy_gray", { units: num(p.units) });
       case "plant_rumor":
         return t("game.actions.plant_rumor");
       case "take_loan":
@@ -326,6 +330,26 @@ export function useDescribe(buildings: Building[] = []) {
       case "interview_requested":
         return t("game.events.interview_requested", {
           topic: label(`interview.topics.${p.topic}`, String(p.topic)),
+        });
+      case "test_gray_done":
+        return t("game.events.test_gray_done", {
+          item: item(p.item),
+          quality: label(`gray.quality.${p.quality}`, String(p.quality), {
+            bad: num(Math.round(Number(p.bad_bps ?? 0) / 100)),
+          }),
+          cost: money(p.cost),
+        });
+      case "buy_gray_done":
+        return t("game.events.buy_gray_done", {
+          units: num(p.units),
+          item: item(p.item),
+          cost: money(p.cost),
+        });
+      case "gray_defects":
+        return t("game.events.gray_defects", {
+          units: num(p.units),
+          of: num(p.of),
+          item: item(p.item),
         });
       case "answer_interview_done":
         return t("game.events.answer_interview_done");

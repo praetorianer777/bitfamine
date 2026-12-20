@@ -209,6 +209,15 @@ export type RoundView = {
     planter?: string;
     mine: boolean;
   }[];
+  gray: {
+    id: number;
+    item: string;
+    units: number;
+    price: number;
+    expires_at: number;
+    quality?: string;
+    bad_bps?: number;
+  }[];
   interview?: {
     id: number;
     topic: string;
@@ -303,6 +312,7 @@ export type RoundView = {
     loan_step: number;
     press_release_cost: number;
     rumor_check_cost: number;
+    gray_test_cost: number;
     rumor_plant_cost: number;
     rumor_kinds: string[];
     poach_bonus: number;

@@ -61,6 +61,9 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "gray_scandal":
+		return fmt.Sprintf("Scandal: %d %s that %s bought on the gray market turned out to be relabeled %s.",
+			f.Amount, deal.ItemName(f.Item), f.Company, deal.ItemName(f.Other))
 	case "interview":
 		return fmt.Sprintf("%s gave the Courier an interview about %s and said: %q", f.Company,
 			strings.ReplaceAll(f.Event, "_", " "), f.Text)
@@ -94,7 +97,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -130,6 +133,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Topic    string `json:"topic"`
 			Answer   string `json:"answer"`
 			Rep      int64  `json:"reputation"`
+			Real     string `json:"real"`
+			Units    int64  `json:"units"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -150,6 +155,9 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "gray_scandal":
+			facts = append(facts, Fact{Kind: "gray_scandal", Company: name(company), Item: p.Item, Other: p.Real,
+				Amount: p.Units, weight: 80})
 		case "interview_published":
 			facts = append(facts, Fact{Kind: "interview", Company: name(company), Event: p.Topic,
 				Text: clipRunes(p.Answer, 240), Value: p.Rep, weight: 70})
