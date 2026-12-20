@@ -177,6 +177,7 @@ export type RoundView = {
     interest_bps: number;
     red_days: number;
     release_day: number;
+    morale: number;
   };
   load: {
     power_needed: number;
@@ -282,6 +283,8 @@ export type RoundView = {
     rumor_check_cost: number;
     rumor_plant_cost: number;
     rumor_kinds: string[];
+    poach_bonus: number;
+    max_poach: number;
     max_release: number;
     compute_per_module: Record<string, number>;
     hall_modules: string[];

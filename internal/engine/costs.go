@@ -71,6 +71,7 @@ func payDay(w *World, events *[]Event) {
 			})
 		}
 		if c.Capital < 0 {
+			c.shiftMorale(MoraleOverdrawn)
 			emit(events, w, "overdrawn", c.ID, map[string]any{"capital": c.Capital})
 		}
 	}

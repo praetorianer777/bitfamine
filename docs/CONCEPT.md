@@ -68,7 +68,7 @@ The economy behind the market (segments, demand, running costs, contracts, loans
 
 Conflict runs through markets, people and courts:
 
-- **Poaching** engineers from a rival (cost, success chance against their HR and morale).
+- **Poaching** engineers from a rival (cost, success chance against their HR and morale). Built: `poach {target_id, count}` takes up to 3 engineers for a signing bonus of twice the hiring cost each, paid either way. The chance is 60 % less 10 points per office level of the target and half its morale above 50, between 5 and 80 %. Morale starts at 70 and drifts back by 2 a day. It drops by 5 for the victim of a poach and 2 for the poacher, by 5 when capital ends a night below zero and by 15 in a liquidation; a failed attempt raises the target's morale by 2 and costs the poacher 1 reputation.
 - **Industrial espionage**: steal a rival's research progress or market info. Security can catch spies, which yields evidence.
 - **Patent lawsuits**: sue a rival; the court phase is described below.
 - **Price dumping**: sell below cost to hurt rivals, but it costs capital and may draw an antitrust case.

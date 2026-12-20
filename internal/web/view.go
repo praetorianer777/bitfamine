@@ -157,6 +157,7 @@ type companyView struct {
 	RedDays     int64 `json:"red_days"`
 	// ReleaseDay is the round day of the company's last press release.
 	ReleaseDay int64 `json:"release_day"`
+	Morale     int64 `json:"morale"`
 }
 
 type loadView struct {
@@ -266,6 +267,8 @@ type rules struct {
 	RumorCheckCost    int64             `json:"rumor_check_cost"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
 	RumorKinds        []string          `json:"rumor_kinds"`
+	PoachBonus        int64             `json:"poach_bonus"`
+	MaxPoach          int64             `json:"max_poach"`
 	MaxRelease        int64             `json:"max_release"`
 	Contracts         contractRules     `json:"contracts"`
 }
@@ -277,7 +280,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
 			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
-			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay},
+			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
+			Morale: c.Morale()},
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
@@ -462,6 +466,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		RumorCheckCost:    engine.RumorCheckCost,
 		RumorPlantCost:    engine.RumorPlantCost,
 		RumorKinds:        engine.RumorKinds,
+		PoachBonus:        engine.HireCost * engine.PoachBonusMultiple,
+		MaxPoach:          engine.MaxPoach,
 		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,

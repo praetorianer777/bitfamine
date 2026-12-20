@@ -191,6 +191,55 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   );
 }
 
+function Poach({ view, act }: { view: RoundView; act: Act }) {
+  const { t, credits, number } = useI18n();
+  const rivals = view.companies.filter((c) => c.id !== view.company.id && !c.npc);
+  const [target, setTarget] = useState(rivals[0]?.id ?? 0);
+  const [count, setCount] = useState(1);
+  if (rivals.length === 0) return null;
+  const bonus = view.rules.poach_bonus * count;
+  return (
+    <div className="mt-4 space-y-2 border-t border-rule pt-3">
+      <h3 className="text-sm font-semibold">{t("poach.title")}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={target}
+          onChange={(e) => setTarget(Number(e.target.value))}
+          aria-label={t("poach.target")}
+          className="w-auto py-1 text-sm"
+        >
+          {rivals.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={count}
+          onChange={(e) => setCount(Number(e.target.value))}
+          aria-label={t("dashboard.count")}
+          className="w-auto py-1 text-sm"
+        >
+          {Array.from({ length: view.rules.max_poach }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {number(n)}
+            </option>
+          ))}
+        </Select>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={view.company.capital < bonus}
+          onClick={() => act("poach", { target_id: target, count })}
+        >
+          {t("poach.do", { cost: credits(bonus) })}
+        </Button>
+      </div>
+      <p className="text-xs text-muted">{t("poach.hint")}</p>
+    </div>
+  );
+}
+
 function Staff({ view, act }: { view: RoundView; act: Act }) {
   const { t, credits } = useI18n();
   const [count, setCount] = useState("1");
@@ -229,6 +278,10 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
           salary: credits(view.rules.salary_per_day),
         })}
       </p>
+      <p className="mt-1 text-xs text-muted">
+        {t("poach.morale", { morale: view.company.morale })}
+      </p>
+      <Poach view={view} act={act} />
     </Card>
   );
 }

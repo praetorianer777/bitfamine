@@ -34,6 +34,7 @@ var actionFields = map[string][]string{
 	"install":             {"building_id", "item", "amount"},
 	"press_release":       {"text", "item"},
 	"check_rumor":         {"rumor_id"},
+	"poach":               {"target_id", "count"},
 	"plant_rumor":         {"kind", "target_id", "item"},
 	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},

@@ -430,6 +430,7 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      poach: "Poach",
       check_rumor: "Check rumor",
       plant_rumor: "Plant rumor",
       press_release: "Press release",
@@ -453,6 +454,7 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      poach: "Poach {count} engineers",
       check_rumor: "Check a rumor",
       plant_rumor: "Plant a rumor",
       press_release: "Publish a press release about {item}",
@@ -479,6 +481,10 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      poach_success: "Poached {count} engineers from {target} (bonus {bonus}).",
+      poach_failure: "Poaching from {target} failed; the bonus of {bonus} is gone.",
+      poached: "{poacher} poached {count} of your engineers.",
+      poach_failed: "{poacher} tried to poach your staff – they stayed.",
       check_rumor_true: "Checked: the rumor is true.",
       check_rumor_false: "Checked: the rumor is false.",
       check_rumor_traced: "{planter} planted it.",
@@ -747,6 +753,13 @@ export const en = {
       contract_trouble: "It is whispered that {subject} cannot deliver on a contract.",
     },
   },
+  poach: {
+    title: "Poach engineers",
+    target: "From whom",
+    do: "Poach · {cost}",
+    hint: "You pay the signing bonus either way. Whether they come depends on the rival's HR (office level) and staff morale. Success lowers their morale; failure costs you reputation.",
+    morale: "Staff morale: {morale}/100.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -819,6 +832,7 @@ export const en = {
     },
   },
   errors: {
+    not_enough_engineers: "The company does not have that many engineers.",
     invalid_rumor_id: "That rumor no longer goes round.",
     already_checked: "You already checked that.",
     release_today: "You already published a press release today.",

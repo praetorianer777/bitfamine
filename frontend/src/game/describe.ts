@@ -79,6 +79,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.press_release", { item: item(p.item) });
       case "check_rumor":
         return t("game.actions.check_rumor");
+      case "poach":
+        return t("game.actions.poach", { count: num(p.count) });
       case "plant_rumor":
         return t("game.actions.plant_rumor");
       case "take_loan":
@@ -242,6 +244,16 @@ export function useDescribe(buildings: Building[] = []) {
           refund: money(p.refund),
           delivered: num(p.delivered),
         });
+      case "poach_done":
+        return t(p.success ? "game.events.poach_success" : "game.events.poach_failure", {
+          count: num(p.count),
+          target: String(p.target ?? ""),
+          bonus: money(p.bonus),
+        });
+      case "poached":
+        return t("game.events.poached", { count: num(p.count), poacher: String(p.poacher ?? "") });
+      case "poach_failed":
+        return t("game.events.poach_failed", { poacher: String(p.poacher ?? "") });
       case "check_rumor_done":
         return (
           t(p.true ? "game.events.check_rumor_true" : "game.events.check_rumor_false", {
