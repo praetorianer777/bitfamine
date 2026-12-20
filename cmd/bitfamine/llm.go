@@ -14,6 +14,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/negotiate"
 	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/rival"
+	"github.com/praetorianer777/bitfamine/internal/worldevent"
 )
 
 func newLLM(settings config.Settings) (*llm.Client, error) {
@@ -35,6 +36,7 @@ var jobHandlers = map[string]jobs.Handler{
 	game.NPCTurnJob:     npc.Handler(),
 	game.PlayerTurnJob:  rival.Handler(),
 	game.OfferAnswerJob: negotiate.Handler(negotiate.Parties),
+	game.WorldEventJob:  worldevent.Handler(),
 }
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {

@@ -126,6 +126,7 @@ This is the heart of the game. Each system lists **what the LLM does**, **what t
   - `tech_breakthrough(grade, yield +x %)`
 - **LLM:** every N ticks it receives the current market summary and recent headlines and **chooses** one event type plus parameters within the allowed range, and writes the news text. It can also propose a **follow-up** for an earlier event (an event chain: outage → price spike → government subsidy → subsidy fraud scandal).
 - **Bounds:** maximum event severity per day; no event may target the same player twice in a row; an event that hits a single player needs a cause in the event log (e.g. a scandal only if they bought from the gray market).
+- **Built so far:** a catalog of five market events (`demand_boom`, `demand_slump`, `supply_disruption`, `supply_glut`, `power_subsidy`), each with a range of 10–50 % and 1–5 days (internal/engine/worldevents.go). After every midnight a job picks at most one: the LLM chooses from the allowed shapes and writes headline and text, or a draw from the round seed picks on two days in three and the client shows a template text marked "wire report". At most one new event a day and three at once; follow-ups continue an event that ended at most two days ago. Events aimed at a single player come with the scandal and gray market systems.
 
 ### 5.3 Autonomous NPC corporations
 

@@ -686,6 +686,33 @@ export const de: Messages = {
       running: "läuft",
     },
   },
+  worldEvents: {
+    demand_boom: {
+      headline: "Ansturm auf {item}",
+      text: "Ein neues KI-Modell nach dem anderen: Die Welt will mehr {item}.",
+      effect: "Nachfrage nach {item} +{percent} % für {days} Tage.",
+    },
+    demand_slump: {
+      headline: "Flaute bei {item}",
+      text: "Die Einkäufer halten still, die Lager sind voll.",
+      effect: "Nachfrage nach {item} −{percent} % für {days} Tage.",
+    },
+    supply_disruption: {
+      headline: "Lieferausfall: {item}",
+      text: "Ein Werk steht still, ein Hafen streikt – auswärtige Ware wird knapp.",
+      effect: "Auswärtiges Angebot an {item} −{percent} % für {days} Tage.",
+    },
+    supply_glut: {
+      headline: "Schwemme bei {item}",
+      text: "Neue Kapazitäten gehen ans Netz, und alle liefern gleichzeitig.",
+      effect: "Auswärtiges Angebot an {item} +{percent} % für {days} Tage.",
+    },
+    power_subsidy: {
+      headline: "Strom wird subventioniert",
+      text: "Die Regierung will die Chipindustrie retten und zahlt einen Teil der Stromrechnung.",
+      effect: "Stromkosten −{percent} % für {days} Tage.",
+    },
+  },
   errors: {
     max_node: "Die Fab läuft schon auf dem neuen Prozess.",
     loan_too_large: "So viel leiht dir die Bank nicht.",

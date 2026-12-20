@@ -79,7 +79,8 @@ func Demand(w *World, item string) int64 {
 func demandMilli(w *World, item string) int64 {
 	s := w.Market.Segments[item]
 	scaled := s.Demand * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
-	return scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
+	scaled = scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
+	return scaled * (100 + EventPercent(w, EventDemand, item)) / 100
 }
 
 // OutsideSupply is what outside suppliers deliver per day right now, in units.
@@ -88,7 +89,8 @@ func OutsideSupply(w *World, item string) int64 {
 }
 
 func outsideMilli(w *World, item string) int64 {
-	return w.Market.Segments[item].Outside * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
+	outside := w.Market.Segments[item].Outside * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
+	return outside * (100 + EventPercent(w, EventSupply, item)) / 100
 }
 
 // FairPrice is the price the world's quote moves toward: the base price scaled by

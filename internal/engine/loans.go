@@ -6,7 +6,7 @@ import "slices"
 // few days, pays interest at every midnight and the principal at maturity.
 // A company that stays below zero capital for two midnights in a row is
 // liquidated by the bank until it is not: first its stock, then its
-// buildings level by level.
+// buildings level by level, the most valuable first.
 
 const (
 	LoanStep              = 1_000 * Credit
@@ -177,7 +177,7 @@ func settleLoans(w *World, events *[]Event) {
 }
 
 // liquidate sells the company's stock at the world's bid, then its buildings
-// at book value, the highest level first, until capital is not negative.
+// at book value, one top level at a time, until capital is not negative.
 func liquidate(w *World, c *Company, events *[]Event) {
 	sold := map[string]any{}
 	for _, item := range Items {
@@ -194,6 +194,12 @@ func liquidate(w *World, c *Company, events *[]Event) {
 		sold[item] = units
 	}
 	var levels []map[string]any
+	// The most valuable top level goes first. Office, warehouse and grid go
+	// last: without them nothing else runs.
+	rank := func(b *Building) (bool, int64) {
+		support := b.Kind == "office" || b.Kind == "warehouse" || b.Kind == "grid"
+		return !support, LevelCost(b.Kind, b.Level, c.Archetype)
+	}
 	for c.Capital < 0 {
 		best := -1
 		for j := range c.Buildings {
@@ -201,7 +207,13 @@ func liquidate(w *World, c *Company, events *[]Event) {
 			if !b.Operational() {
 				continue
 			}
-			if best < 0 || b.Level > c.Buildings[best].Level {
+			if best < 0 {
+				best = j
+				continue
+			}
+			first, value := rank(b)
+			bestFirst, bestValue := rank(&c.Buildings[best])
+			if first && !bestFirst || first == bestFirst && value > bestValue {
 				best = j
 			}
 		}

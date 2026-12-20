@@ -23,7 +23,7 @@ import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
-import type { Params, RoundView } from "../game/types";
+import type { GameEvent, Params, RoundView } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
@@ -382,28 +382,57 @@ function useWhen(view: RoundView) {
   };
 }
 
+function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
+  const { t, label, number } = useI18n();
+  const d = useDescribe();
+  const p = e.payload;
+  const kind = String(p.kind ?? "");
+  const vars = {
+    item: p.item ? d.item(String(p.item)) : "",
+    percent: number(Math.abs(Number(p.percent ?? 0))),
+    days: number(Number(p.days ?? 0)),
+  };
+  const headline = String(p.headline ?? "") || label(`worldEvents.${kind}.headline`, kind, vars);
+  const text = String(p.text ?? "") || label(`worldEvents.${kind}.text`, kind, vars);
+  return (
+    <li className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-semibold text-accent">{headline}</span>
+        {p.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+        <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+      </div>
+      <p className="border-l-2 border-accent/40 pl-3">{text}</p>
+      <p className="text-xs text-muted">{label(`worldEvents.${kind}.effect`, kind, vars)}</p>
+    </li>
+  );
+}
+
 function News({ view }: { view: RoundView }) {
   const { t } = useI18n();
   const when = useWhen(view);
-  if (!view.companies.some((c) => c.npc)) return null;
+  if (view.news.length === 0 && !view.companies.some((c) => c.npc)) return null;
   return (
     <Card title={t("dashboard.newsTitle")} icon={<Newspaper className="size-4" />}>
       {view.news.length === 0 ? (
         <p className="text-sm text-muted">{t("dashboard.newsEmpty")}</p>
       ) : (
         <ol className="space-y-3 text-sm">
-          {view.news.map((e) => (
-            <li key={e.id} className="space-y-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-semibold text-hot">{String(e.payload.name ?? "")}</span>
-                {e.payload.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
-                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
-              </div>
-              <p className="border-l-2 border-hot/40 pl-3 italic">
-                {t("dashboard.newsQuote", { text: String(e.payload.text ?? "") })}
-              </p>
-            </li>
-          ))}
+          {view.news.map((e) =>
+            e.kind === "world_event" ? (
+              <WorldEventNews key={e.id} e={e} when={when} />
+            ) : (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-hot">{String(e.payload.name ?? "")}</span>
+                  {e.payload.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+                <p className="border-l-2 border-hot/40 pl-3 italic">
+                  {t("dashboard.newsQuote", { text: String(e.payload.text ?? "") })}
+                </p>
+              </li>
+            ),
+          )}
         </ol>
       )}
     </Card>

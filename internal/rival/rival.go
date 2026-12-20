@@ -475,6 +475,12 @@ func (t *Turn) Facts() string {
 	minute := (w.Tick % tpd) * 24 * 60 / tpd
 	fmt.Fprintf(&b, "Day %d of %d, %02d:%02d. A turn comes every %d hours.\n",
 		w.Tick/tpd+1, t.TotalTicks/tpd, minute/60, minute%60, 24/game.NPCTurnsPerDay)
+	for _, e := range engine.ActiveEvents(w) {
+		what := map[string]string{engine.EventDemand: "world demand for " + deal.ItemName(e.Item),
+			engine.EventSupply: "outside supply of " + deal.ItemName(e.Item), engine.EventPower: "the power price"}
+		fmt.Fprintf(&b, "World event: %s %+d %% until day %d.\n", what[engine.EventCatalog[e.Kind].Effect],
+			e.Percent, e.EndTick/tpd+1)
+	}
 
 	fmt.Fprintf(&b, "\nYour company %s (%s). Capital %s cr. Engineers %d (office room for %d).\n",
 		c.Name, c.Archetype, cr(c.Capital), c.Engineers, c.Capacity("office"))

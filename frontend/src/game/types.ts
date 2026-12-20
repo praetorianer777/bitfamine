@@ -193,6 +193,14 @@ export type RoundView = {
   queued: QueuedAction[];
   events: GameEvent[];
   news: GameEvent[];
+  world_events: {
+    id: number;
+    kind: string;
+    item?: string;
+    percent: number;
+    start_tick: number;
+    end_tick: number;
+  }[];
   companies: CompanyRef[];
   production: {
     wafers: number;
