@@ -17,6 +17,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading, Select } from "../components/ui";
+import { Advisor } from "../game/Advisor";
 import { Buildings, Constructions } from "../game/Buildings";
 import { Contracts } from "../game/Contracts";
 import { Courier } from "../game/Courier";
@@ -614,6 +615,7 @@ export function Round() {
           main={
             <>
               {summary && <Since since={summary} view={data} />}
+              <Advisor view={data} />
               <Hints view={data} act={act} goMarket={() => setTab("market")} />
               <News view={data} />
             </>

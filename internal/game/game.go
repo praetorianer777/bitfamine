@@ -410,6 +410,9 @@ const (
 	// ChronicleJob writes the story of a round once it has finished;
 	// package chronicle handles it.
 	ChronicleJob = "chronicle"
+	// AdvisorJob writes a human player's daily note; package advisor
+	// handles it.
+	AdvisorJob = "advisor"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -455,6 +458,15 @@ func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.W
 		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: CourierJob, Priority: jobs.Medium,
 			Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay*CourierHour/24)}, now); err != nil {
 			return err
+		}
+		for _, c := range w.Companies {
+			if c.IsNPC || c.Strategy != "" {
+				continue
+			}
+			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: AdvisorJob, SubjectID: c.ID,
+				Priority: jobs.Low, Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay/2)}, now); err != nil {
+				return err
+			}
 		}
 	}
 	every := max(1, w.TicksPerDay/NPCTurnsPerDay)

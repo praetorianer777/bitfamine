@@ -692,6 +692,22 @@ export const de: Messages = {
       running: "läuft",
     },
   },
+  advisor: {
+    title: "Dein Berater",
+    wire: "Kurzfassung",
+    summary:
+      "Tag {day}: Kapital von {before} auf {capital}. Verkäufe brachten {revenue}, Kosten und Teile kosteten {costs}.",
+    hints: {
+      fine: "Nichts Dringendes. Es läuft.",
+      cash_short:
+        "Die Rechnungen heute Nacht ({value}) übersteigen dein Kapital: Ware verkaufen oder Kosten senken.",
+      idle: "{count}× {building} steht still: {reason}.",
+      loan_due: "Ein Kredit über {value} ist in {days} Tagen fällig.",
+      shortfall: "Lieferungen von {item} an {other} fielen zu knapp aus; der Vertrag kann platzen.",
+      unsold: "Ware im Wert von {value} liegt unverkauft im Lager.",
+      storage: "Das Lager ist fast voll.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",

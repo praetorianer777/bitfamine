@@ -682,6 +682,21 @@ export const en = {
       running: "running",
     },
   },
+  advisor: {
+    title: "Your advisor",
+    wire: "Brief",
+    summary:
+      "Day {day}: capital went from {before} to {capital}. Sales brought in {revenue}, costs and parts took {costs}.",
+    hints: {
+      fine: "Nothing pressing. Things run.",
+      cash_short: "Tonight's bills ({value}) exceed your capital: sell stock or cut costs.",
+      idle: "{count}× {building} stands idle: {reason}.",
+      loan_due: "A loan of {value} falls due in {days} days.",
+      shortfall: "Deliveries of {item} to {other} fell short; the contract may break.",
+      unsold: "Stock worth {value} sits unsold.",
+      storage: "The warehouse is nearly full.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
