@@ -634,6 +634,7 @@ export const en = {
     login_required: "Please log in.",
     admin_required: "Only admins can do that.",
     wrong_credentials: "Wrong login or password.",
+    too_many_attempts: "Too many failed attempts. Wait a few minutes and try again.",
     invite_invalid: "This invite link is invalid, expired or already used.",
     invalid_login: "Login must be 3–32 characters: letters, digits, '.', '_' or '-'.",
     password_length: "Passwords must be at least 10 characters long.",

@@ -644,6 +644,8 @@ export const de: Messages = {
     login_required: "Bitte melde dich an.",
     admin_required: "Das dürfen nur Admins.",
     wrong_credentials: "Login oder Passwort ist falsch.",
+    too_many_attempts:
+      "Zu viele Fehlversuche. Warte ein paar Minuten und versuch es dann noch einmal.",
     invite_invalid: "Dieser Einladungslink ist ungültig, abgelaufen oder schon benutzt.",
     invalid_login: "Der Login braucht 3–32 Zeichen: Buchstaben, Ziffern, '.', '_' oder '-'.",
     password_length: "Passwörter müssen mindestens 10 Zeichen lang sein.",
