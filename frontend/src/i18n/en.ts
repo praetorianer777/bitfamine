@@ -613,6 +613,10 @@ export const en = {
     negotiations: "Negotiations",
     negotiationsHint: "Once the round is over, every negotiation with messages is public.",
     noNegotiations: "Nobody wrote a word in this round's negotiations.",
+    chronicle: "Chronicle of the round",
+    chronicleWinner: "After {days} days “{round}” ends: {winner} wins, worth {value}.",
+    chronicleSecond: "Behind it, {second} with {value}.",
+    chronicleDay: "Day {day}",
     offerLine: "Day {day} · {from}: {units} a day for {days} days at {price}",
     outcomes: {
       accepted: "accepted",

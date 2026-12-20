@@ -201,6 +201,8 @@ Every player has a personal advisor (default persona: a dry, sarcastic butler). 
 
 At round end, the LLM writes a chronicle from the Courier archive, final statistics and awarded titles: a readable story of the round to keep and share.
 
+Built: when a round finishes, the last Courier edition and then a `chronicle` job are queued (internal/chronicle). The job takes the top five standings with their titles and the main fact of up to twelve editions spread over the round. The LLM writes a title and three to six paragraphs, checked like the Courier; without it the results page tells the winner and the days from templates.
+
 ## 6. LLM integration
 
 ### 6.1 Target setup

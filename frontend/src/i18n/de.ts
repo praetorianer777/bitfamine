@@ -622,6 +622,11 @@ export const de: Messages = {
     negotiations: "Verhandlungen",
     negotiationsHint: "Nach Rundenende sind alle Verhandlungen mit Nachrichten öffentlich.",
     noNegotiations: "In dieser Runde wurde ohne Worte verhandelt.",
+    chronicle: "Chronik der Runde",
+    chronicleWinner:
+      "Nach {days} Tagen endet „{round}“: {winner} gewinnt mit einem Firmenwert von {value}.",
+    chronicleSecond: "Dahinter {second} mit {value}.",
+    chronicleDay: "Tag {day}",
     offerLine: "Tag {day} · {from}: {units} am Tag für {days} Tage zu {price}",
     outcomes: {
       accepted: "angenommen",

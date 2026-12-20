@@ -5,7 +5,7 @@ import { useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { useDescribe } from "./describe";
 
-type Fact = {
+export type Fact = {
   kind: string;
   company?: string;
   other?: string;
@@ -33,7 +33,7 @@ type Edition = {
 type CourierResponse = { edition: Edition | null; days: number[] };
 
 /** Writes the articles of a wire edition from its facts. */
-function useWireArticles() {
+export function useWireArticles() {
   const { label, credits, number } = useI18n();
   const d = useDescribe();
   return (facts: Fact[]) =>

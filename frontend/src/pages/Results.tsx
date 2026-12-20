@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router";
 import { Alert, Badge, Card, cx, Loading } from "../components/ui";
+import { type Fact, useWireArticles } from "../game/Courier";
 import { useDescribe } from "../game/describe";
 import type { RoundSummary } from "../game/types";
 import { useApi } from "../hooks";
@@ -42,7 +43,18 @@ type Negotiation = {
   }[];
 };
 
+type Chronicle = {
+  round: string;
+  days: number;
+  standings: { rank: number; name: string; value: number; score: number; titles: string[] }[];
+  story: { day: number; headline?: string; fact: Fact }[];
+  title?: string;
+  paragraphs?: string[];
+  wire: boolean;
+};
+
 type ResultsResponse = {
+  chronicle: Chronicle | null;
   negotiations: Negotiation[];
   names: Record<string, string>;
   round: RoundSummary;
@@ -71,6 +83,51 @@ function ScoreBar({ s, max }: { s: Standing; max: number }) {
         />
       ))}
     </div>
+  );
+}
+
+function ChronicleCard({ chronicle: c }: { chronicle: Chronicle }) {
+  const { t, credits, number } = useI18n();
+  const wire = useWireArticles();
+  const facts = wire(c.story.map((d) => d.fact));
+  const [winner, second] = c.standings;
+  return (
+    <Card title={c.wire ? t("results.chronicle") : (c.title ?? t("results.chronicle"))}>
+      {c.wire && <Badge>{t("dashboard.newsWire")}</Badge>}
+      <div className="mt-2 space-y-3 text-sm leading-relaxed">
+        {c.wire ? (
+          <>
+            {winner && (
+              <p>
+                {t("results.chronicleWinner", {
+                  round: c.round,
+                  days: number(c.days),
+                  winner: winner.name,
+                  value: credits(winner.value),
+                })}
+                {second &&
+                  ` ${t("results.chronicleSecond", { second: second.name, value: credits(second.value) })}`}
+              </p>
+            )}
+            <ol className="space-y-2">
+              {c.story.map((d, i) => (
+                <li key={d.day} className="flex gap-3">
+                  <span className="shrink-0 font-mono text-xs leading-5 text-muted">
+                    {t("results.chronicleDay", { day: number(d.day) })}
+                  </span>
+                  <span>
+                    <span className="font-semibold">{d.headline || facts[i]?.title}</span>
+                    {facts[i]?.body && <span className="text-muted"> {facts[i].body}</span>}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          (c.paragraphs ?? []).map((p) => <p key={p}>{p}</p>)
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -242,6 +299,8 @@ export function Results() {
           </ul>
         )}
       </Card>
+
+      {results.data.chronicle && <ChronicleCard chronicle={results.data.chronicle} />}
 
       <Negotiations
         negotiations={results.data.negotiations}

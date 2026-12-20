@@ -11,6 +11,7 @@ import (
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/chronicle"
 	"github.com/praetorianer777/bitfamine/internal/courier"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
@@ -257,7 +258,13 @@ func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *a
 	for _, c := range state.Companies {
 		names[c.ID] = c.Name
 	}
+	story, err := chronicle.Load(r.Context(), s.DB, round.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
+		"chronicle":    story,
 		"negotiations": negotiations,
 		"names":        names,
 		"round": roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
