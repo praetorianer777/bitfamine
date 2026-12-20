@@ -27,6 +27,8 @@ var actions = map[string]handler{
 	"cancel_contract": cancelContract,
 
 	"install":             install,
+	"take_loan":           takeLoan,
+	"repay_loan":          repayLoan,
 	"cancel_construction": cancelConstruction,
 	"cancel_queued":       cancelQueued,
 }
@@ -76,6 +78,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
 		payDay(w, &events)
+		settleLoans(w, &events)
 		dailyMarket(w)
 	}
 	for i := range w.Companies {

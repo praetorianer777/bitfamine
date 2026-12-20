@@ -87,7 +87,10 @@ type Company struct {
 	// the last midnight; it is billed and reset then.
 	PowerUsed int64 `json:"power_used,omitempty"`
 	// Compute is what the company's halls made since the last midnight.
-	Compute int64 `json:"compute,omitempty"`
+	Compute int64  `json:"compute,omitempty"`
+	Loans   []Loan `json:"loans,omitempty"`
+	// RedDays counts the midnights in a row at which capital ended below zero.
+	RedDays int64 `json:"red_days,omitempty"`
 	Stats   Stats `json:"stats"`
 	// Queue holds the constructions that start when a slot frees, in order.
 	Queue []QueuedConstruction `json:"queue,omitempty"`
@@ -125,6 +128,7 @@ type Stats struct {
 
 	ContractsFulfilled int64 `json:"contracts_fulfilled,omitempty"`
 	ContractsBroken    int64 `json:"contracts_broken,omitempty"`
+	Interest           int64 `json:"interest,omitempty"`
 	// Worn counts the installed modules that wore out, by item.
 	Worn map[string]int64 `json:"worn,omitempty"`
 }
@@ -295,6 +299,7 @@ func (w *World) Clone() *World {
 			c.Buildings[j].Wear = cloneMap(c.Buildings[j].Wear)
 		}
 		c.Queue = slices.Clone(c.Queue)
+		c.Loans = slices.Clone(c.Loans)
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)

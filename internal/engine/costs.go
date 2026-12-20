@@ -6,6 +6,7 @@ type Costs struct {
 	Power       int64 `json:"power"`
 	Maintenance int64 `json:"maintenance"`
 	Storage     int64 `json:"storage"`
+	Interest    int64 `json:"interest"`
 	Total       int64 `json:"total"`
 }
 
@@ -45,8 +46,9 @@ func costs(w *World, c *Company, ticksLeft int64) Costs {
 		k.Maintenance = value * MaintenanceBPSPerDay / 10_000
 		over := max(0, c.StoredUnits()-c.Capacity("warehouse"))
 		k.Storage = over * StorageCostPerUnitDay
+		k.Interest = c.Debt() * c.InterestBPS() / 10_000
 	}
-	k.Total = k.Salaries + k.Power + k.Maintenance + k.Storage
+	k.Total = k.Salaries + k.Power + k.Maintenance + k.Storage + k.Interest
 	return k
 }
 
@@ -62,9 +64,10 @@ func payDay(w *World, events *[]Event) {
 			c.Stats.Power += k.Power
 			c.Stats.Maintenance += k.Maintenance
 			c.Stats.Storage += k.Storage
+			c.Stats.Interest += k.Interest
 			emit(events, w, "running_costs", c.ID, map[string]any{
-				"power": k.Power, "maintenance": k.Maintenance, "storage": k.Storage,
-				"amount": k.Power + k.Maintenance + k.Storage,
+				"power": k.Power, "maintenance": k.Maintenance, "storage": k.Storage, "interest": k.Interest,
+				"amount": k.Power + k.Maintenance + k.Storage + k.Interest,
 			})
 		}
 		if c.Capital < 0 {

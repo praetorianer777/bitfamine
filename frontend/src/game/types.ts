@@ -167,6 +167,11 @@ export type RoundView = {
     engineers: number;
     reputation: number;
     inventory: Record<string, number>;
+    loans: { id: number; principal: number; days: number; taken_tick: number; due_tick: number }[];
+    debt: number;
+    max_loan: number;
+    interest_bps: number;
+    red_days: number;
   };
   load: {
     power_needed: number;
@@ -202,6 +207,7 @@ export type RoundView = {
     power: number;
     maintenance: number;
     storage: number;
+    interest: number;
     total: number;
   };
   since: {
@@ -230,6 +236,8 @@ export type RoundView = {
     >;
     items: string[];
     contract_items: string[];
+    loan_days: number[];
+    loan_step: number;
     compute_per_module: Record<string, number>;
     hall_modules: string[];
     wear_bps: number;
