@@ -354,3 +354,15 @@ func TestStatsCountSalesAndFees(t *testing.T) {
 		t.Fatalf("revenue %d fees %d capital %d", seller.Revenue, seller.Fees, next.Company(1).Capital)
 	}
 }
+
+func TestPricesKeepADailyHistory(t *testing.T) {
+	w := newMarketWorld(t)
+	w, _ = run(w, tpd*(PriceHistoryDays+2), nil)
+	history := w.Market.History[Wafer]
+	if len(history) != PriceHistoryDays || history[len(history)-1] != w.Market.Prices[Wafer] {
+		t.Fatalf("history %v, price %d", history, w.Market.Prices[Wafer])
+	}
+	if len(w.Market.History[Compute]) != PriceHistoryDays {
+		t.Error("compute has no history")
+	}
+}

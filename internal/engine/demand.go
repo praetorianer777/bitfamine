@@ -164,6 +164,13 @@ func settleSegments(w *World) {
 // dailyMarket grows demand by its trend and lets outside suppliers react to the
 // price: they cut output while it is below their cost and expand while it is high.
 func dailyMarket(w *World) {
+	if w.Market.History == nil {
+		w.Market.History = map[string][]int64{}
+	}
+	for _, item := range SegmentItems {
+		history := append(w.Market.History[item], w.Market.Prices[item])
+		w.Market.History[item] = history[max(0, len(history)-PriceHistoryDays):]
+	}
 	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
 		s.Demand = s.Demand * (10_000 + DemandTrendBPSPerDay[item]) / 10_000

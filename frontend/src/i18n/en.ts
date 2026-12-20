@@ -129,6 +129,7 @@ export const en = {
     worldBuys: "World buys at",
     worldSells: "World sells at",
     lastTrade: "Last trade",
+    priceHistory: "Price over the last {days} days",
     quickSell: "Sell",
     quickBuy: "Buy",
     ordersTitle: "Your open orders",

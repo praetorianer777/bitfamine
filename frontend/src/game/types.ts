@@ -74,6 +74,8 @@ export type MarketRow = {
   ask: number;
   last: number | null;
   stock: number;
+  /** Quoted price at past midnights, oldest first. */
+  history: number[];
 };
 
 export type Order = {

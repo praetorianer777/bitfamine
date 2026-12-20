@@ -160,6 +160,8 @@ type marketRow struct {
 	Ask       int64  `json:"ask"`
 	Last      *int64 `json:"last"`
 	Stock     int64  `json:"stock"`
+	// History is the quoted price at past midnights, oldest first.
+	History []int64 `json:"history"`
 }
 
 type companyRef struct {
@@ -321,6 +323,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			Bid:       engine.WorldBid(w, item),
 			Ask:       engine.WorldAsk(w, item),
 			Stock:     c.Amount(item),
+			History:   append([]int64{}, w.Market.History[item]...),
 		}
 		if last, ok := w.Market.LastTrade[item]; ok {
 			row.Last = &last

@@ -271,6 +271,7 @@ const (
 	CycleAmplitudePercent     = 20
 	CycleMinDays              = 12
 	CycleMaxDays              = 20
+	PriceHistoryDays          = 35
 )
 
 const (
