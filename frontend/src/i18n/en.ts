@@ -262,6 +262,9 @@ export const en = {
     delete: "Delete",
     deleteConfirm: 'Delete the round "{name}" with all its companies and data for good?',
     pause: "Pause",
+    rollback: "Roll back the last tick",
+    rollbackConfirm:
+      "Roll back the last tick? Its events and bot actions disappear; players' actions wait for the next tick again.",
     resume: "Resume",
     advance: "Run ticks",
     advanceCount: "Ticks",
@@ -660,6 +663,8 @@ export const en = {
     too_many_pending: "Too many actions are waiting for the next tick.",
     round_not_running: "This round is not running.",
     round_not_paused: "This round is not paused.",
+    nothing_to_roll_back: "There is no tick to roll back.",
+    tick_not_reversible: "This tick ran before the update and cannot be rolled back.",
     not_found: "Not found.",
     not_in_round: "You do not play in this round.",
     invalid_round_name: "Round names are 1–60 characters long.",
