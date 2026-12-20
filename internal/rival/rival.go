@@ -609,7 +609,7 @@ func rules(archetype string, speed int64) string {
 	for _, g := range engine.Grades {
 		chips = append(chips, fmt.Sprintf("%d %s", engine.ChipsPerWafer[g], g))
 	}
-	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d.\n",
+	fmt.Fprintf(&b, "- One wafer becomes %s chips, depending on the grade a test lab is set to. HBM needs a test lab of level %d. Switching a lab to another grade stops it for half a day.\n",
 		strings.Join(chips, " or "), engine.MinTestLabLevel["hbm"])
 	var modules []string
 	for _, p := range engine.Products {

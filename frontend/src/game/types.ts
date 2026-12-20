@@ -42,6 +42,10 @@ export type Building = {
   installed?: Record<string, number>;
   slots: number;
   compute_per_day: number;
+  node?: number;
+  down_until?: number;
+  /** What moving a fab to the advanced node costs; 0 once it is there. */
+  node_cost: number;
 };
 
 export type QueuedConstruction = {

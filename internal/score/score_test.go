@@ -112,3 +112,17 @@ func TestNPCsAreNotRanked(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenContractsCountTowardValue(t *testing.T) {
+	w := world(t, "fab_startup", "fab_startup")
+	bid := engine.WorldBid(w, engine.Wafer)
+	w.Contracts = append(w.Contracts, engine.Contract{ID: 1, Status: engine.ContractActive, Deliveries: 1,
+		Terms: engine.Terms{Seller: 1, Buyer: 2, Item: engine.Wafer, UnitsPerDay: 10, Days: 3, Price: bid + 100}})
+	r := Compute(w)
+	if got := byID(r, 1).Contracts; got != 2*10*100 {
+		t.Errorf("seller %d", got)
+	}
+	if got := byID(r, 2).Contracts; got != -2*10*100 {
+		t.Errorf("buyer %d", got)
+	}
+}

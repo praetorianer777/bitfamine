@@ -208,9 +208,9 @@ Reputation scales the prices the AI corporations offer by ±10 %, from reputatio
 
 ## 9. Late-round decisions
 
-- **Process node:** a fab can switch to a better node for 3× its cost and 3 days of downtime: +30 % chips per wafer. Late in the round this is a gamble that pays off only if the demand holds.
+- **Process node:** a fab can switch to a better node for 3× its cost and 3 days of downtime. Afterwards it yields 30 % more: wafers are one item, so the fab makes 30 % more of them, which is the same as 30 % more chips per wafer of its old output. Late in the round this is a gamble that pays off only if the demand holds.
 - **Grade switching** costs a test lab half a day, so following the cycle is a choice, not a click.
-- **Contracts that run past the round end** are valued at their remaining profit or penalty in the score. Whoever ends the round locked into bad contracts pays for it.
+- **Contracts that run past the round end** are valued at their remaining profit or penalty in the score: for each open delivery the seller gains the price (less the prepaid share it already holds) minus the world bid, and the buyer the reverse. Whoever ends the round locked into bad contracts pays for it.
 
 ## 10. Score
 

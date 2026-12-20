@@ -30,6 +30,11 @@ type Building struct {
 	// ChipCredit is the thousandths of a chip an assembly line took from
 	// stock beyond what its modules used, as it takes whole chips only.
 	ChipCredit int64 `json:"chip_credit,omitempty"`
+	// Node is 1 for a fab on the advanced process node.
+	Node int64 `json:"node,omitempty"`
+	// DownUntil is the second of round time until which the building stands
+	// still for a node upgrade or a grade switch.
+	DownUntil int64 `json:"down_until,omitempty"`
 	// Installed are the modules in a data center hall, by item.
 	Installed map[string]int64 `json:"installed,omitempty"`
 	// Wear is the thousandths of a module per item that wore out beyond the

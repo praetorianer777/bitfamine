@@ -654,3 +654,57 @@ func TestAssemblyScrapsChipsExceptForAssemblers(t *testing.T) {
 		}
 	}
 }
+
+func TestNodeUpgradeStopsTheFabAndRaisesItsYield(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab")
+	var fab int64
+	for _, b := range w.Company(1).Buildings {
+		if b.Kind == "fab" {
+			fab = b.ID
+		}
+	}
+	for w.Tick%tpd != 0 {
+		w, _ = Step(w, nil)
+	}
+	capital := w.Company(1).Capital
+	w, events := Step(w, []Action{act(1, "upgrade_node", Params{"building_id": fab}),
+		act(1, "upgrade_node", Params{"building_id": fab})})
+	if got := reasons(events); len(got) != 1 || got[0] != "building_busy" {
+		t.Fatalf("rejections %v", got)
+	}
+	cost := LevelCost("fab", 1, "fab_startup") * NodeCostMultiple
+	if paid := capital - w.Company(1).Capital; paid != cost {
+		t.Errorf("paid %d, want %d", paid, cost)
+	}
+	wafers := w.Company(1).Amount(Wafer)
+	w, _ = run(w, NodeDowntimeDays*tpd-1, nil)
+	if got := w.Company(1).Amount(Wafer); got != wafers {
+		t.Fatalf("the fab made %d wafers while down", got-wafers)
+	}
+	wafers = w.Company(1).Amount(Wafer)
+	w, _ = run(w, tpd+1, nil)
+	if made := w.Company(1).Amount(Wafer) - wafers; made < 129 || made > 131 {
+		t.Errorf("made %d wafers a day after the upgrade, want 130", made)
+	}
+}
+
+func TestSwitchingAGradeStopsTheLabForHalfADay(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "test_lab")
+	c := w.Company(1)
+	c.Add(Wafer, 1_000)
+	var lab int64
+	for _, b := range c.Buildings {
+		if b.Kind == "test_lab" {
+			lab = b.ID
+		}
+	}
+	w, _ = Step(w, []Action{act(1, "configure", Params{"building_id": lab, "grade": "server"})})
+	w, _ = run(w, tpd/2-1, nil)
+	if got := w.Company(1).Amount(Chip("server")); got != 0 {
+		t.Fatalf("the lab tested while switching: %d chips", got)
+	}
+	w, _ = run(w, tpd/2+1, nil)
+	if w.Company(1).Amount(Chip("server")) == 0 {
+		t.Error("the lab did not resume after half a day")
+	}
+}

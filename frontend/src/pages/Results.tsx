@@ -17,6 +17,8 @@ type Standing = {
   capital: number;
   goods: number;
   buildings: number;
+  debt: number;
+  contracts: number;
   market_share_bps: number;
   reputation: number;
   value_points: number;
@@ -194,6 +196,9 @@ export function Results() {
                     goods: credits(s.goods),
                     buildings: credits(s.buildings),
                   })}
+                  {s.debt > 0 && ` − ${t("results.debtPart", { debt: credits(s.debt) })}`}
+                  {s.contracts !== 0 &&
+                    ` ${s.contracts > 0 ? "+" : "−"} ${t("results.contractsPart", { value: credits(Math.abs(s.contracts)) })}`}
                 </p>
                 {s.titles.length > 0 && (
                   <div className="flex flex-wrap gap-1">
