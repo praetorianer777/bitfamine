@@ -43,7 +43,10 @@ type Standing struct {
 	// Contracts is what the deliveries still open under active contracts
 	// are worth to the company against the world's bid: positive when it
 	// sells above or buys below it.
-	Contracts        int64    `json:"contracts"`
+	Contracts int64 `json:"contracts"`
+	// Shares is the company's stake in other companies less the stake others
+	// hold in it, valued at the companies' values (docs/CONCEPT.md §4.5).
+	Shares           int64    `json:"shares"`
 	Buildings        int64    `json:"buildings"`
 	MarketShareBPS   int64    `json:"market_share_bps"`
 	Reputation       int64    `json:"reputation"`
@@ -158,9 +161,21 @@ func Compute(w *engine.World) Result {
 		}
 		s.Contracts = contractValue(w, c.ID)
 		s.Value = s.Capital + s.Goods + s.Buildings - s.Debt + s.Contracts
-		bestValue = max(bestValue, s.Value)
 		marketTotal += sales(c)
 		standings[i] = s
+	}
+	own := map[int64]int64{}
+	for _, s := range standings {
+		own[s.CompanyID] = s.Value
+	}
+	for i, c := range companies {
+		s := &standings[i]
+		s.Shares = -max(0, own[c.ID]) * c.HeldOutside() / engine.TotalShares
+		for _, other := range companies {
+			s.Shares += max(0, own[other.ID]) * other.Shares[c.ID] / engine.TotalShares
+		}
+		s.Value += s.Shares
+		bestValue = max(bestValue, s.Value)
 	}
 	for i := range standings {
 		s := &standings[i]

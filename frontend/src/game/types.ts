@@ -209,6 +209,15 @@ export type RoundView = {
     planter?: string;
     mine: boolean;
   }[];
+  shares: {
+    id: number;
+    name: string;
+    price: number;
+    own: number;
+    holders: Record<string, number>;
+    parent?: number;
+    bought_today: number;
+  }[];
   gray: {
     id: number;
     item: string;
@@ -313,6 +322,9 @@ export type RoundView = {
     press_release_cost: number;
     rumor_check_cost: number;
     gray_test_cost: number;
+    max_shares_per_day: number;
+    control_shares: number;
+    buy_back_premium: number;
     rumor_plant_cost: number;
     rumor_kinds: string[];
     poach_bonus: number;

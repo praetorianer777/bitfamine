@@ -1,0 +1,177 @@
+package engine
+
+import (
+	"maps"
+	"slices"
+)
+
+// Hostile takeovers (docs/CONCEPT.md §4.5): every player company has
+// TotalShares shares. Others buy them at a price that rises the more of
+// the company is held outside; the money goes to the company itself. It
+// defends by buying shares back at a premium from the largest holder, or
+// by allies buying shares themselves. Whoever holds more than half takes
+// the company over: it plays on as a subsidiary that pays its parent a
+// dividend every midnight and may not act against it, until it buys enough
+// shares back.
+
+const (
+	TotalShares = 100
+	// ControlShares is the holding that takes a company over.
+	ControlShares    = TotalShares/2 + 1
+	MaxSharesPerDay  = 10
+	MinSharePrice    = 10 * Credit
+	BuyBackPremium   = 20
+	DividendBPS      = 200
+	MinDividendFloor = 5_000 * Credit
+)
+
+// SharePrice is what one share of the company costs now: a hundredth of
+// its value, more the more of it others hold.
+func SharePrice(w *World, c *Company) int64 {
+	return max(MinSharePrice, Value(w, c)/TotalShares) * (TotalShares + c.HeldOutside()) / TotalShares
+}
+
+// HeldOutside is how many of the company's shares other companies hold.
+func (c *Company) HeldOutside() int64 {
+	var sum int64
+	for _, n := range c.Shares {
+		sum += n
+	}
+	return sum
+}
+
+// OwnShares is how many of its shares the company holds itself.
+func (c *Company) OwnShares() int64 { return TotalShares - c.HeldOutside() }
+
+func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
+	if c.IsNPC || c.ParentID != 0 {
+		return nil, reject("not_allowed")
+	}
+	id, err := intParam(p, "target_id", 1, 1<<40)
+	if err != nil {
+		return nil, err
+	}
+	target := w.Company(id)
+	if target == nil || target.ID == c.ID || target.IsNPC {
+		return nil, reject("invalid_target")
+	}
+	day := w.Tick / w.TicksPerDay
+	bought := int64(0)
+	if c.SharesDay.Day == day {
+		bought = c.SharesDay.Bought[target.ID]
+	}
+	n, err := intParam(p, "shares", 1, MaxSharesPerDay)
+	if err != nil {
+		return nil, err
+	}
+	if bought+n > MaxSharesPerDay {
+		return nil, reject("share_limit")
+	}
+	if n > target.OwnShares() {
+		return nil, reject("not_enough_shares")
+	}
+	price := SharePrice(w, target)
+	if err := pay(c, n*price); err != nil {
+		return nil, err
+	}
+	target.Capital += n * price
+	if target.Shares == nil {
+		target.Shares = map[int64]int64{}
+	}
+	target.Shares[c.ID] += n
+	if c.SharesDay.Day != day || c.SharesDay.Bought == nil {
+		c.SharesDay = SharesDay{Day: day, Bought: map[int64]int64{}}
+	}
+	c.SharesDay.Bought[target.ID] = bought + n
+	out := map[string]any{"target_id": target.ID, "target": target.Name, "buyer": c.Name, "shares": n, "price": price,
+		"cost": n * price, "held": target.Shares[c.ID], notifyKey: target.ID, notifyKindKey: "shares_bought_by"}
+	if target.ParentID == 0 && target.Shares[c.ID] >= ControlShares {
+		target.ParentID = c.ID
+		out["takeover"] = true
+		out[publicKey] = Event{Tick: w.eventTick(), Kind: "takeover", CompanyID: c.ID, Public: true,
+			Payload: map[string]any{"parent": c.Name, "subsidiary": target.Name, "held": target.Shares[c.ID]}}
+	}
+	return out, nil
+}
+
+func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
+	n, err := intParam(p, "shares", 1, TotalShares)
+	if err != nil {
+		return nil, err
+	}
+	var holder int64
+	for _, id := range slices.Sorted(maps.Keys(c.Shares)) {
+		if holder == 0 || c.Shares[id] > c.Shares[holder] {
+			holder = id
+		}
+	}
+	if holder == 0 {
+		return nil, reject("no_outside_shares")
+	}
+	n = min(n, c.Shares[holder])
+	price := SharePrice(w, c) * (100 + BuyBackPremium) / 100
+	if err := pay(c, n*price); err != nil {
+		return nil, err
+	}
+	seller := w.Company(holder)
+	if seller != nil {
+		seller.Capital += n * price
+	}
+	c.Shares[holder] -= n
+	if c.Shares[holder] == 0 {
+		delete(c.Shares, holder)
+	}
+	out := map[string]any{"holder_id": holder, "shares": n, "price": price, "cost": n * price,
+		notifyKey: holder, notifyKindKey: "shares_bought_back"}
+	if c.ParentID == holder && c.Shares[holder] < ControlShares {
+		c.ParentID = 0
+		out["independent"] = true
+		parent := ""
+		if seller != nil {
+			parent = seller.Name
+		}
+		out[publicKey] = Event{Tick: w.eventTick(), Kind: "independence", CompanyID: c.ID, Public: true,
+			Payload: map[string]any{"name": c.Name, "parent": parent}}
+	}
+	return out, nil
+}
+
+// payDividends runs at midnight: subsidiaries pay their parent a share of
+// their capital above a floor.
+func payDividends(w *World, events *[]Event) {
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		parent := w.Company(c.ParentID)
+		if parent == nil {
+			continue
+		}
+		d := max(0, c.Capital-MinDividendFloor) * DividendBPS / 10_000
+		if d == 0 {
+			continue
+		}
+		c.Capital -= d
+		parent.Capital += d
+		emit(events, w, "dividend_paid", c.ID, map[string]any{"parent": parent.Name, "amount": d})
+		emit(events, w, "dividend_received", parent.ID, map[string]any{"subsidiary": c.Name, "amount": d})
+	}
+}
+
+// hostileKinds are actions a subsidiary may not aim at its parent, by the
+// parameter naming the target.
+var hostileKinds = map[string]string{"spy": "target_id", "poach": "target_id", "sue": "defendant_id",
+	"plant_rumor": "target_id", "buy_shares": "target_id"}
+
+func againstParent(c *Company, a Action) bool {
+	key, ok := hostileKinds[a.Kind]
+	if !ok || c.ParentID == 0 {
+		return false
+	}
+	id, err := intParam(a.Params, key, 1, 1<<40)
+	return err == nil && id == c.ParentID
+}
+
+// SharesDay counts the shares a company bought today, per target.
+type SharesDay struct {
+	Day    int64           `json:"day"`
+	Bought map[int64]int64 `json:"bought,omitempty"`
+}
