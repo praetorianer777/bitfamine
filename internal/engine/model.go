@@ -94,6 +94,8 @@ type Company struct {
 	// Compute is what the company's halls made since the last midnight.
 	Compute int64  `json:"compute,omitempty"`
 	Loans   []Loan `json:"loans,omitempty"`
+	// MoraleShift is the staff's morale less StartMorale; see Morale.
+	MoraleShift int64 `json:"morale_shift,omitempty"`
 	// ReleaseDay is the round day, counted from 1, of the last press release.
 	ReleaseDay int64 `json:"release_day,omitempty"`
 	// RedDays counts the midnights in a row at which capital ended below zero.

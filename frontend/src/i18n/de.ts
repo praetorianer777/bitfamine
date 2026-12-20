@@ -437,6 +437,7 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      poach: "Abwerben",
       check_rumor: "Gerücht prüfen",
       plant_rumor: "Gerücht streuen",
       press_release: "Pressemitteilung",
@@ -460,6 +461,7 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      poach: "{count} Ingenieure abwerben",
       check_rumor: "Gerücht prüfen",
       plant_rumor: "Gerücht streuen",
       press_release: "Pressemitteilung über {item} veröffentlichen",
@@ -486,6 +488,11 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      poach_success: "{count} Ingenieure von {target} abgeworben (Handgeld {bonus}).",
+      poach_failure:
+        "Der Abwerbeversuch bei {target} ist gescheitert; das Handgeld von {bonus} ist weg.",
+      poached: "{poacher} hat dir {count} Ingenieure abgeworben.",
+      poach_failed: "{poacher} wollte deine Leute abwerben – sie sind geblieben.",
       check_rumor_true: "Geprüft: Das Gerücht stimmt.",
       check_rumor_false: "Geprüft: Das Gerücht ist falsch.",
       check_rumor_traced: "Gestreut hat es {planter}.",
@@ -758,6 +765,13 @@ export const de: Messages = {
       contract_trouble: "Man munkelt, {subject} könne einen Vertrag nicht bedienen.",
     },
   },
+  poach: {
+    title: "Abwerben",
+    target: "Von wem",
+    do: "Abwerben · {cost}",
+    hint: "Das Handgeld zahlst du in jedem Fall. Ob die Leute kommen, hängt von der Personalabteilung (Bürostufe) und der Stimmung beim Rivalen ab. Gelingt es, sinkt dort die Moral; scheitert es, kostet es dich Ruf.",
+    morale: "Moral der Belegschaft: {morale}/100.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -830,6 +844,7 @@ export const de: Messages = {
     },
   },
   errors: {
+    not_enough_engineers: "So viele Ingenieure hat die Firma nicht.",
     invalid_rumor_id: "Dieses Gerücht geht nicht mehr um.",
     already_checked: "Das hast du schon geprüft.",
     release_today: "Heute hast du schon eine Pressemitteilung veröffentlicht.",

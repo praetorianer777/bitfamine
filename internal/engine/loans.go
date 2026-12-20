@@ -236,5 +236,6 @@ func liquidate(w *World, c *Company, events *[]Event) {
 			c.Buildings = slices.Delete(c.Buildings, best, best+1)
 		}
 	}
+	c.shiftMorale(MoraleLiquidated)
 	emit(events, w, "liquidated", c.ID, map[string]any{"stock": sold, "buildings": levels, "capital": c.Capital})
 }

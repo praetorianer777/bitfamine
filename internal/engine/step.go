@@ -22,6 +22,7 @@ var actions = map[string]handler{
 	"announce":      announce,
 	"press_release": pressRelease,
 	"check_rumor":   checkRumor,
+	"poach":         poach,
 	"plant_rumor":   plantRumor,
 
 	"offer_contract":  offerContract,
@@ -82,6 +83,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	expireOffers(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
+		driftMorale(w)
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
 		payDay(w, &events)
