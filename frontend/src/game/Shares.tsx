@@ -18,7 +18,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const holders = Object.entries(mine.holders).sort((a, b) => b[1] - a[1]);
   const backPrice = Math.round((mine.price * (100 + rules.buy_back_premium)) / 100);
   return (
-    <Card title={t("shares.title")} icon={<Landmark className="size-4" />}>
+    <Card
+      title={t("shares.title")}
+      icon={<Landmark className="size-4" />}
+      collapsible={holders.length === 0}
+    >
       <p className="text-xs text-muted">
         {t("shares.hint", {
           control: number(rules.control_shares),

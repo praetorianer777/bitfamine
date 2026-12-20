@@ -40,7 +40,11 @@ export function Court({ view, act }: { view: RoundView; act: Act }) {
   const [kind, setKind] = useState(view.rules.suit_kinds[0] ?? "patent");
   const evidence = view.evidence[target]?.[kind] ?? 0;
   return (
-    <Card title={t("court.title")} icon={<Gavel className="size-4" />}>
+    <Card
+      title={t("court.title")}
+      icon={<Gavel className="size-4" />}
+      collapsible={view.lawsuits.length === 0}
+    >
       {view.lawsuits.length === 0 ? (
         <p className="text-sm text-muted">{t("court.none")}</p>
       ) : (

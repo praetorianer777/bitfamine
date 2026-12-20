@@ -328,4 +328,4 @@ Earlier drafts chose Python with server-rendered HTMX pages. We switched before 
 - **Tick and round length (#41):** 1 tick = 15 minutes, a round lasts 35 game days; the speed stays adjustable per round.
 - **NPCs in the score (#42):** scenery only. NPC corporations are not ranked and win no titles.
 - **Negotiation transcripts (#43):** private during the round, public on the results page once it is over (every thread in which a message was written).
-- **UI (#44):** mobile-first. Screens are designed for the phone first; the desktop gets a wider layout of the same screens.
+- **UI (#44):** mobile-first. Screens are designed for the phone first; the desktop gets a wider layout of the same screens. Checked at 390 px: no screen scrolls sideways, the tabs sit in a bottom bar within thumb reach, and the cards for rarely used systems (espionage, court, shares, consortium, rumors, gray market) start folded on phones unless something is going on in them.

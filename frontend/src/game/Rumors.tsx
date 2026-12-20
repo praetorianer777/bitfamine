@@ -18,7 +18,7 @@ export function Rumors({ view, act }: { view: RoundView; act: Act }) {
   const claim = (k: string, subject: string, it?: string) =>
     label(`rumors.claims.${k}`, k, { subject, item: it ? d.item(it) : "" });
   return (
-    <Card title={t("rumors.title")} icon={<Ear className="size-4" />}>
+    <Card title={t("rumors.title")} icon={<Ear className="size-4" />} collapsible>
       {view.rumors.length === 0 ? (
         <p className="text-sm text-muted">{t("rumors.none")}</p>
       ) : (

@@ -204,7 +204,7 @@ function Espionage({ view, act }: { view: RoundView; act: Act }) {
   const [mission, setMission] = useState(view.rules.spy_missions[0] ?? "stock");
   const { company, rules } = view;
   return (
-    <Card title={t("spy.title")} icon={<Eye className="size-4" />}>
+    <Card title={t("spy.title")} icon={<Eye className="size-4" />} collapsible>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{t("spy.security", { level: number(company.security) })}</span>
         {company.security_cost > 0 && (

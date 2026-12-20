@@ -1,9 +1,14 @@
-import type {
-  ButtonHTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
+import { ChevronDown } from "lucide-react";
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  useState,
 } from "react";
+
+const narrow = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches;
 
 export function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
@@ -17,13 +22,23 @@ export function Card({
   actions,
   children,
   className,
+  collapsible = false,
 }: {
   title?: ReactNode;
   icon?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Starts folded on phones, so long tabs stay scannable. */
+  collapsible?: boolean;
 }) {
+  const [open, setOpen] = useState(() => !collapsible || !narrow());
+  const heading = (
+    <>
+      {icon}
+      {title}
+    </>
+  );
   return (
     <section
       className={cx(
@@ -34,17 +49,33 @@ export function Card({
       )}
     >
       {(title || actions) && (
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <header
+          className={cx(
+            open && "mb-4",
+            "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+          )}
+        >
           {title && (
             <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-accent">
-              {icon}
-              {title}
+              {collapsible ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                  className="flex min-w-0 items-center gap-2 text-left uppercase"
+                >
+                  {heading}
+                  <ChevronDown className={cx("size-4 transition", open && "rotate-180")} />
+                </button>
+              ) : (
+                heading
+              )}
             </h2>
           )}
-          {actions}
+          {open && actions}
         </header>
       )}
-      {children}
+      {open && children}
     </section>
   );
 }
