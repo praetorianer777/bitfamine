@@ -21,6 +21,8 @@ var actions = map[string]handler{
 	"cancel_order":  cancelOrder,
 	"announce":      announce,
 	"press_release": pressRelease,
+	"check_rumor":   checkRumor,
+	"plant_rumor":   plantRumor,
 
 	"offer_contract":  offerContract,
 	"accept_offer":    acceptOffer,
@@ -41,6 +43,8 @@ var actions = map[string]handler{
 const (
 	notifyKey     = "_notify"
 	notifyKindKey = "_notify_kind"
+	// publicKey carries a public event the action adds besides its own.
+	publicKey = "_public"
 )
 
 // ActionKinds lists every action a company can queue.
@@ -83,6 +87,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		payDay(w, &events)
 		settleLoans(w, &events)
 		dailyMarket(w)
+		whisper(w, &events)
 	}
 	for i := range w.Companies {
 		startQueued(w, &w.Companies[i], &events)
@@ -149,6 +154,10 @@ func perform(w *World, action Action, events *[]Event) error {
 	if action.Kind == "announce" {
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})
 		return nil
+	}
+	if public, ok := payload[publicKey].(Event); ok {
+		delete(payload, publicKey)
+		*events = append(*events, public)
 	}
 	other, notify := payload[notifyKey].(int64)
 	kind, _ := payload[notifyKindKey].(string)

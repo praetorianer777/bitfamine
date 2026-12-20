@@ -52,6 +52,10 @@ export function useWireArticles() {
         building: f.event ? d.building(f.event) : "",
         text: f.text ?? "",
         event: f.event ? label(`worldEvents.${f.event}.headline`, f.event, { item }) : "",
+        claim:
+          f.kind === "rumor" && f.event
+            ? label(`rumors.claims.${f.event}`, "", { subject: f.company ?? "", item })
+            : "",
       };
       return {
         title: label(`courier.facts.${f.kind}.title`, f.kind, vars),

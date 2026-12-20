@@ -193,6 +193,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - **Engine:** creates rumors from real hidden state (a player is low on cash, an NPC plans a price hike) and adds false ones. Each rumor carries a **hidden truth value**.
 - **LLM:** words them as whispers in the Courier's gossip column or in an advisor's private note.
 - Players can spend engineers or capital to **verify** a rumor (partial or full reveal). Players can also **plant** rumors (costly, can be traced back by security).
+- **Built so far:** every midnight the engine whispers one rumor drawn from the round seed about a player company: short of cash, hoarding an item, quietly expanding, or struggling with a delivery. On half the nights it picks a claim that holds, otherwise one that does not (internal/engine/rumors.go). Rumors go round for three days. Checking one costs 300 cr and shows whether it held. Planting one costs 800 cr; its truth is whatever the target's state says. Whoever checks a planted rumor traces the planter with a 25 % chance, and the planter is told. The Courier prints yesterday's rumors as unconfirmed gossip in the LLM's words.
 
 ### 5.11 The advisor
 

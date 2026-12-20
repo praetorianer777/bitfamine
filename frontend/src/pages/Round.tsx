@@ -26,6 +26,7 @@ import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
+import { Rumors } from "../game/Rumors";
 import type { GameEvent, Params, RoundView } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
@@ -730,6 +731,7 @@ export function Round() {
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
+      {tab === "market" && <Rumors view={data} act={act} />}
       {tab === "contracts" && <Contracts view={data} act={act} />}
       {tab === "courier" && <Courier roundId={data.round.id} />}
       {tab === "company" && (

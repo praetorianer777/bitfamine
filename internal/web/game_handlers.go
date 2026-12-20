@@ -33,6 +33,8 @@ var actionFields = map[string][]string{
 	"configure":           {"building_id", "grade", "product"},
 	"install":             {"building_id", "item", "amount"},
 	"press_release":       {"text", "item"},
+	"check_rumor":         {"rumor_id"},
+	"plant_rumor":         {"kind", "target_id", "item"},
 	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},
 	"repay_loan":          {"loan_id", "amount"},

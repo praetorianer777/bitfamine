@@ -430,6 +430,8 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      check_rumor: "Check rumor",
+      plant_rumor: "Plant rumor",
       press_release: "Press release",
       upgrade_node: "Node upgrade",
       take_loan: "Loan",
@@ -451,6 +453,8 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      check_rumor: "Check a rumor",
+      plant_rumor: "Plant a rumor",
       press_release: "Publish a press release about {item}",
       upgrade_node: "Move {building} to the advanced node",
       take_loan: "Borrow {amount} for {days} days",
@@ -475,6 +479,11 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      check_rumor_true: "Checked: the rumor is true.",
+      check_rumor_false: "Checked: the rumor is false.",
+      check_rumor_traced: "{planter} planted it.",
+      plant_rumor_done: "Planted a rumor for {cost}.",
+      rumor_traced: "Someone traced your planted rumor back to you.",
       upgrade_node_done:
         "{building} moves to the advanced node for {cost}; three days of downtime.",
       take_loan_done: "Took a loan of {amount} for {days} days.",
@@ -712,6 +721,32 @@ export const en = {
     rating:
       "Credibility {credibility}/10, hype {hype}/10: demand for {item} +{effect} % for a day.",
   },
+  rumors: {
+    title: "Rumor mill",
+    none: "No rumor is going round right now.",
+    hint: "Every night a rumor goes round – true or not. Checking one costs {check}, planting your own {plant}; whoever checks a planted rumor sometimes finds who planted it.",
+    check: "Check · {cost}",
+    plant: "Plant · {cost}",
+    true: "true",
+    false: "false",
+    mine: "yours",
+    planter: "planted by {name}",
+    target: "About whom",
+    kind: "What",
+    item: "Item",
+    kinds: {
+      low_cash: "short of cash",
+      hoarding: "hoarding",
+      expanding: "quietly expanding",
+      contract_trouble: "delivery trouble",
+    },
+    claims: {
+      low_cash: "It is whispered that {subject} is short of cash.",
+      hoarding: "It is whispered that {subject} is hoarding {item}.",
+      expanding: "It is whispered that {subject} is quietly expanding.",
+      contract_trouble: "It is whispered that {subject} cannot deliver on a contract.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -752,6 +787,7 @@ export const en = {
         title: "{company} beats the drum for {item}",
         body: "Credibility {amount} of 10, hype {level} of 10.",
       },
+      rumor: { title: "Whispers", body: "{claim}" },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
@@ -783,6 +819,8 @@ export const en = {
     },
   },
   errors: {
+    invalid_rumor_id: "That rumor no longer goes round.",
+    already_checked: "You already checked that.",
     release_today: "You already published a press release today.",
     invalid_text: "The text is missing or too long.",
     max_node: "The fab already runs on the advanced node.",

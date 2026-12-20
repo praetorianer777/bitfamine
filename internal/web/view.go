@@ -30,6 +30,9 @@ type roundView struct {
 	// News are the latest public statements of NPC corporations and world
 	// events, newest first.
 	News []game.StoredEvent `json:"news"`
+	// Rumors are the rumors going round, with their truth only for those
+	// who checked them.
+	Rumors []rumorView `json:"rumors"`
 	// Advisor is the company's latest note from its advisor.
 	Advisor *advisor.Note `json:"advisor"`
 	// WorldEvents are the world events running now.
@@ -99,6 +102,42 @@ func buildSince(then, now *engine.World, companyID int64, events map[string]int6
 		}
 	}
 	return since
+}
+
+type rumorView struct {
+	ID      int64  `json:"id"`
+	Kind    string `json:"kind"`
+	Subject string `json:"subject"`
+	Item    string `json:"item,omitempty"`
+	Tick    int64  `json:"tick"`
+	Checked bool   `json:"checked"`
+	True    *bool  `json:"true,omitempty"`
+	Planter string `json:"planter,omitempty"`
+	Mine    bool   `json:"mine"`
+}
+
+func rumorViews(w *engine.World, companyID int64) []rumorView {
+	out := []rumorView{}
+	for _, r := range w.Market.Rumors {
+		if !r.Active(w) {
+			continue
+		}
+		v := rumorView{ID: r.ID, Kind: r.Kind, Item: r.Item, Tick: r.Tick, Mine: r.PlantedBy == companyID}
+		if s := w.Company(r.Subject); s != nil {
+			v.Subject = s.Name
+		}
+		if traced, checked := r.Checks[companyID]; checked || v.Mine {
+			truth := r.True
+			v.Checked, v.True = checked, &truth
+			if traced {
+				if p := w.Company(r.PlantedBy); p != nil {
+					v.Planter = p.Name
+				}
+			}
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 type companyView struct {
@@ -224,6 +263,9 @@ type rules struct {
 	LoanDays          []int64           `json:"loan_days"`
 	LoanStep          int64             `json:"loan_step"`
 	PressReleaseCost  int64             `json:"press_release_cost"`
+	RumorCheckCost    int64             `json:"rumor_check_cost"`
+	RumorPlantCost    int64             `json:"rumor_plant_cost"`
+	RumorKinds        []string          `json:"rumor_kinds"`
 	MaxRelease        int64             `json:"max_release"`
 	Contracts         contractRules     `json:"contracts"`
 }
@@ -238,6 +280,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay},
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
+		Rumors:      rumorViews(w, companyID),
 		Offers:      []engine.Offer{},
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
@@ -416,6 +459,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		LoanDays:          engine.LoanDays,
 		LoanStep:          engine.LoanStep,
 		PressReleaseCost:  engine.PressReleaseCost,
+		RumorCheckCost:    engine.RumorCheckCost,
+		RumorPlantCost:    engine.RumorPlantCost,
+		RumorKinds:        engine.RumorKinds,
 		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
