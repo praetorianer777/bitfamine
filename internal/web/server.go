@@ -35,6 +35,8 @@ type Server struct {
 	Log      *slog.Logger
 	// Jobs runs LLM jobs; admins can wait for NPC turns while advancing.
 	Jobs *jobs.Queue
+
+	logins loginLimiter
 }
 
 func (s *Server) now() time.Time {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -253,5 +254,20 @@ func TestFrontendFallsBackToIndex(t *testing.T) {
 	}
 	if status, _ := c.do("GET", "/api/nope", nil); status != 404 {
 		t.Errorf("unknown api path answered %d", status)
+	}
+}
+
+func TestLoginsLockAfterRepeatedFailures(t *testing.T) {
+	c := newClient(t)
+	c.register(c.invite(false), "alice")
+	c.do("POST", "/api/logout", map[string]string{})
+	for i := range web.FreeLoginFailures {
+		if status, _ := c.do("POST", "/api/login", map[string]string{"login": "alice", "password": "wrong guess " + strconv.Itoa(i)}); status != 401 {
+			t.Fatalf("failure %d answered %d", i, status)
+		}
+	}
+	status, body := c.do("POST", "/api/login", map[string]string{"login": "Alice", "password": password})
+	if status != 429 || body["error"] != "too_many_attempts" || body["retry_after"].(float64) < 1 {
+		t.Fatalf("locked login: %d %v", status, body)
 	}
 }

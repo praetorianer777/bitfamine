@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
@@ -62,15 +63,24 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
+	keys := loginKeys(r, body.Login)
+	if wait := s.logins.wait(keys, s.now()); wait > 0 {
+		seconds := int(wait.Seconds() + 0.999)
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "too_many_attempts", "retry_after": seconds})
+		return
+	}
 	account, err := auth.Authenticate(r.Context(), s.DB, strings.TrimSpace(body.Login), body.Password)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	if account == nil {
+		s.logins.fail(keys, s.now())
 		writeError(w, http.StatusUnauthorized, "wrong_credentials")
 		return
 	}
+	s.logins.succeed(keys)
 	if err := s.startSession(w, r, *account); err != nil {
 		s.fail(w, r, err)
 		return
