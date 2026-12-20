@@ -81,6 +81,12 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.check_rumor");
       case "poach":
         return t("game.actions.poach", { count: num(p.count) });
+      case "spy":
+        return t("game.actions.spy", {
+          mission: label(`spy.missions.${p.mission}`, String(p.mission)),
+        });
+      case "raise_security":
+        return t("game.actions.raise_security");
       case "plant_rumor":
         return t("game.actions.plant_rumor");
       case "take_loan":
@@ -244,6 +250,51 @@ export function useDescribe(buildings: Building[] = []) {
           refund: money(p.refund),
           delivered: num(p.delivered),
         });
+      case "spy_done": {
+        const parts: string[] = [];
+        if (!p.success) parts.push(t("game.events.spy_failed", { target: String(p.target ?? "") }));
+        const r = (p.report ?? {}) as Record<string, unknown>;
+        if (p.success && r.stock) {
+          const stock = Object.entries(r.stock as Record<string, number>)
+            .map(([k, n]) => `${number(n)} ${item(k)}`)
+            .join(", ");
+          parts.push(
+            t("game.events.spy_stock", { target: String(p.target ?? ""), stock: stock || "–" }),
+          );
+        }
+        if (p.success && "capital" in r) {
+          const sites = ((r.building as string[] | null) ?? []).map(building).join(", ");
+          parts.push(
+            t("game.events.spy_plans", {
+              target: String(p.target ?? ""),
+              capital: money(r.capital),
+              building: sites || "–",
+            }),
+          );
+        }
+        if (p.success && "contracts" in r) {
+          const list = ((r.contracts as Record<string, unknown>[] | null) ?? [])
+            .map((k) =>
+              t(k.side === "sell" ? "game.events.spy_sells" : "game.events.spy_buys", {
+                units: num(k.units),
+                item: item(k.item),
+                days: num(k.days),
+                price: money(k.price),
+                partner: String(k.partner ?? ""),
+              }),
+            )
+            .join("; ");
+          parts.push(
+            t("game.events.spy_contracts", { target: String(p.target ?? ""), list: list || "–" }),
+          );
+        }
+        if (p.caught) parts.push(t("game.events.spy_was_caught"));
+        return parts.join(" ");
+      }
+      case "spy_caught":
+        return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
+      case "raise_security_done":
+        return t("game.events.raise_security_done", { level: num(p.level), cost: money(p.cost) });
       case "poach_done":
         return t(p.success ? "game.events.poach_success" : "game.events.poach_failure", {
           count: num(p.count),

@@ -430,6 +430,8 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      spy: "Espionage",
+      raise_security: "Security",
       poach: "Poach",
       check_rumor: "Check rumor",
       plant_rumor: "Plant rumor",
@@ -454,6 +456,8 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      spy: "Send a spy: {mission}",
+      raise_security: "Raise security",
       poach: "Poach {count} engineers",
       check_rumor: "Check a rumor",
       plant_rumor: "Plant a rumor",
@@ -481,6 +485,15 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      spy_failed: "The spy at {target} came back empty-handed.",
+      spy_stock: "Stock at {target}: {stock}.",
+      spy_plans: "{target} holds {capital} in capital and is building: {building}.",
+      spy_contracts: "Contracts of {target}: {list}.",
+      spy_sells: "delivers {units} {item}/day for {days} days at {price} to {partner}",
+      spy_buys: "buys {units} {item}/day for {days} days at {price} from {partner}",
+      spy_was_caught: "The spy was caught – that is evidence against you now.",
+      spy_caught: "Your security caught a spy sent by {spy}. That is evidence for a lawsuit.",
+      raise_security_done: "Security raised to level {level} ({cost}).",
       poach_success: "Poached {count} engineers from {target} (bonus {bonus}).",
       poach_failure: "Poaching from {target} failed; the bonus of {bonus} is gone.",
       poached: "{poacher} poached {count} of your engineers.",
@@ -759,6 +772,18 @@ export const en = {
     do: "Poach · {cost}",
     hint: "You pay the signing bonus either way. Whether they come depends on the rival's HR (office level) and staff morale. Success lowers their morale; failure costs you reputation.",
     morale: "Staff morale: {morale}/100.",
+  },
+  spy: {
+    title: "Security & espionage",
+    security: "Security level {level}/3",
+    raise: "Raise · {cost}",
+    securityHint:
+      "Each level lowers rival spies' chance of success and raises the chance of catching them. Upkeep {upkeep} per level a day.",
+    target: "Target",
+    mission: "Mission",
+    send: "Send a spy · {cost}",
+    hint: "A caught spy becomes evidence against you – and the target learns who sent them.",
+    missions: { stock: "stock", plans: "capital and plans", contracts: "contracts" },
   },
   courier: {
     title: "The Memory Courier",

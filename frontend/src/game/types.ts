@@ -178,6 +178,8 @@ export type RoundView = {
     red_days: number;
     release_day: number;
     morale: number;
+    security: number;
+    security_cost: number;
   };
   load: {
     power_needed: number;
@@ -284,6 +286,9 @@ export type RoundView = {
     rumor_plant_cost: number;
     rumor_kinds: string[];
     poach_bonus: number;
+    spy_cost: number;
+    spy_missions: string[];
+    security_upkeep: number;
     max_poach: number;
     max_release: number;
     compute_per_module: Record<string, number>;

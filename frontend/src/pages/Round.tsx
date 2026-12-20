@@ -1,5 +1,6 @@
 import {
   Clock,
+  Eye,
   Factory,
   Handshake,
   Hourglass,
@@ -188,6 +189,71 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
         {tabs.map((name) => button(name, true))}
       </div>
     </>
+  );
+}
+
+function Espionage({ view, act }: { view: RoundView; act: Act }) {
+  const { t, label, credits, number } = useI18n();
+  const rivals = view.companies.filter((c) => c.id !== view.company.id && !c.npc);
+  const [target, setTarget] = useState(rivals[0]?.id ?? 0);
+  const [mission, setMission] = useState(view.rules.spy_missions[0] ?? "stock");
+  const { company, rules } = view;
+  return (
+    <Card title={t("spy.title")} icon={<Eye className="size-4" />}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{t("spy.security", { level: number(company.security) })}</span>
+        {company.security_cost > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={company.capital < company.security_cost}
+            onClick={() => act("raise_security", {})}
+          >
+            {t("spy.raise", { cost: credits(company.security_cost) })}
+          </Button>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        {t("spy.securityHint", { upkeep: credits(rules.security_upkeep) })}
+      </p>
+      {rivals.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule pt-3">
+          <Select
+            value={target}
+            onChange={(e) => setTarget(Number(e.target.value))}
+            aria-label={t("spy.target")}
+            className="w-auto py-1 text-sm"
+          >
+            {rivals.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            value={mission}
+            onChange={(e) => setMission(e.target.value)}
+            aria-label={t("spy.mission")}
+            className="w-auto py-1 text-sm"
+          >
+            {rules.spy_missions.map((m) => (
+              <option key={m} value={m}>
+                {label(`spy.missions.${m}`, m)}
+              </option>
+            ))}
+          </Select>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={company.capital < rules.spy_cost}
+            onClick={() => act("spy", { target_id: target, mission })}
+          >
+            {t("spy.send", { cost: credits(rules.spy_cost) })}
+          </Button>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted">{t("spy.hint")}</p>
+    </Card>
   );
 }
 
@@ -800,6 +866,7 @@ export function Round() {
             <>
               <Costs view={data} />
               <Loans view={data} act={act} />
+              <Espionage view={data} act={act} />
               <Rivals view={data} />
             </>
           }
