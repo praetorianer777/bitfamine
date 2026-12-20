@@ -16,7 +16,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
-import { Alert, Badge, Bar, Button, Card, cx, Input, Loading } from "../components/ui";
+import { Alert, Badge, Bar, Button, Card, cx, Input, Loading, Select } from "../components/ui";
 import { Buildings, Constructions } from "../game/Buildings";
 import { Contracts } from "../game/Contracts";
 import { useClock } from "../game/clock";
@@ -236,6 +236,7 @@ function Costs({ view }: { view: RoundView }) {
     ["dashboard.costsPower", costs.power],
     ["dashboard.costsMaintenance", costs.maintenance],
     ["dashboard.costsStorage", costs.storage],
+    ["dashboard.costsInterest", costs.interest],
   ] as const;
   return (
     <Card title={t("dashboard.costsTitle")} icon={<Receipt className="size-4" />}>
@@ -254,6 +255,94 @@ function Costs({ view }: { view: RoundView }) {
         </div>
       </dl>
       <p className="mt-3 text-xs text-muted">{t("dashboard.costsHint")}</p>
+    </Card>
+  );
+}
+
+/** Up to ten loan amounts in whole steps, spread up to the most the company may borrow. */
+function loanAmounts(max: number, step: number): number[] {
+  const steps = Math.floor(max / step);
+  const count = Math.min(steps, 10);
+  return Array.from({ length: count }, (_, i) => Math.ceil(((i + 1) * steps) / count) * step);
+}
+
+function Loans({ view, act }: { view: RoundView; act: Act }) {
+  const { t, credits, number } = useI18n();
+  const { company, rules } = view;
+  const step = rules.loan_step;
+  const [amount, setAmount] = useState(step);
+  const [days, setDays] = useState(rules.loan_days[0] ?? 5);
+  const chosen = Math.min(amount, company.max_loan);
+  return (
+    <Card title={t("dashboard.loansTitle")} icon={<Landmark className="size-4" />}>
+      {company.red_days > 0 && (
+        <Alert>{t("dashboard.loansRed", { days: number(company.red_days) })}</Alert>
+      )}
+      {company.loans.length === 0 ? (
+        <p className="text-sm text-muted">{t("dashboard.loansNone")}</p>
+      ) : (
+        <ul className="divide-y divide-rule text-sm">
+          {company.loans.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="font-mono">
+                {credits(l.principal)} ·{" "}
+                {t("dashboard.loanDue", {
+                  day: number(Math.floor(l.due_tick / view.round.ticks_per_day) + 1),
+                })}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={company.capital < l.principal}
+                onClick={() => act("repay_loan", { loan_id: l.id })}
+              >
+                {t("dashboard.loanRepay")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        {t("dashboard.loansHint", {
+          rate: number(company.interest_bps / 100),
+          max: credits(company.max_loan),
+        })}
+      </p>
+      {company.max_loan >= step && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Select
+            value={chosen}
+            onChange={(e) => setAmount(Number(e.target.value))}
+            aria-label={t("dashboard.loanAmount")}
+            className="w-auto py-1 text-sm"
+          >
+            {loanAmounts(company.max_loan, step).map((v) => (
+              <option key={v} value={v}>
+                {credits(v)}
+              </option>
+            ))}
+          </Select>
+          <Select
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+            aria-label={t("dashboard.loanDays")}
+            className="w-auto py-1 text-sm"
+          >
+            {rules.loan_days.map((d) => (
+              <option key={d} value={d}>
+                {t("dashboard.loanDaysOption", { days: number(d) })}
+              </option>
+            ))}
+          </Select>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => act("take_loan", { amount: chosen, days })}
+          >
+            {t("dashboard.loanTake")}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -523,6 +612,7 @@ export function Round() {
           side={
             <>
               <Costs view={data} />
+              <Loans view={data} act={act} />
               <Rivals view={data} />
             </>
           }

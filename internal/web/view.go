@@ -103,6 +103,13 @@ type companyView struct {
 	Engineers  int64            `json:"engineers"`
 	Reputation int64            `json:"reputation"`
 	Inventory  map[string]int64 `json:"inventory"`
+	Loans      []engine.Loan    `json:"loans"`
+	Debt       int64            `json:"debt"`
+	// MaxLoan is the most the company can borrow now; InterestBPS what its
+	// loans cost a day.
+	MaxLoan     int64 `json:"max_loan"`
+	InterestBPS int64 `json:"interest_bps"`
+	RedDays     int64 `json:"red_days"`
 }
 
 type loadView struct {
@@ -203,6 +210,8 @@ type rules struct {
 	WearBPS           int64             `json:"wear_bps"`
 	Items             []string          `json:"items"`
 	ContractItems     []string          `json:"contract_items"`
+	LoanDays          []int64           `json:"loan_days"`
+	LoanStep          int64             `json:"loan_step"`
 	Contracts         contractRules     `json:"contracts"`
 }
 
@@ -211,7 +220,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 	view := roundView{
 		Day: w.Tick/w.TicksPerDay + 1,
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
-			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory},
+			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
+			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
+			InterestBPS: c.InterestBPS(), RedDays: c.RedDays},
 		Orders:    []engine.Order{},
 		Offers:    []engine.Offer{},
 		Contracts: []engine.Contract{},
@@ -385,6 +396,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		WearBPS:           engine.WearBPSPerDay,
 		Items:             engine.Items,
 		ContractItems:     engine.ContractItems,
+		LoanDays:          engine.LoanDays,
+		LoanStep:          engine.LoanStep,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,

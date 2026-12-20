@@ -39,6 +39,7 @@ type Standing struct {
 	Value            int64    `json:"value"`
 	Capital          int64    `json:"capital"`
 	Goods            int64    `json:"goods"`
+	Debt             int64    `json:"debt"`
 	Buildings        int64    `json:"buildings"`
 	MarketShareBPS   int64    `json:"market_share_bps"`
 	Reputation       int64    `json:"reputation"`
@@ -90,39 +91,6 @@ func Titles() []string {
 	return names
 }
 
-func bookValue(c *engine.Company) int64 {
-	var sum int64
-	for _, b := range c.Buildings {
-		for level := int64(1); level <= b.Level; level++ {
-			sum += engine.LevelCost(b.Kind, level, c.Archetype)
-		}
-	}
-	return sum * engine.BookValuePercent / 100
-}
-
-func assets(w *engine.World, c *engine.Company) (capital, goods int64) {
-	capital = c.Capital
-	for item, amount := range c.Inventory {
-		goods += amount * engine.WorldBid(w, item)
-	}
-	for _, b := range c.Buildings {
-		for item, amount := range b.Installed {
-			goods += amount * engine.WorldBid(w, item)
-		}
-	}
-	for _, o := range w.Market.Orders {
-		if o.CompanyID != c.ID {
-			continue
-		}
-		if o.Side == "buy" {
-			capital += o.Price * o.Amount
-		} else {
-			goods += o.Amount * engine.WorldBid(w, o.Item)
-		}
-	}
-	return capital, goods
-}
-
 // sales is the company's revenue from chips, modules and compute before fees,
 // HBM chips and stacks weighted.
 func sales(c *engine.Company) int64 {
@@ -156,14 +124,14 @@ func Compute(w *engine.World) Result {
 	standings := make([]Standing, len(companies))
 	var bestValue, marketTotal int64
 	for i, c := range companies {
-		capital, goods := assets(w, c)
+		capital, goods, buildings := engine.Worth(w, c)
 		s := Standing{
 			CompanyID: c.ID, Name: c.Name, Archetype: c.Archetype, Bot: c.Strategy != "" && c.Strategy != bot.LLMStrategy,
 			LLM:     c.Strategy == bot.LLMStrategy,
-			Capital: capital, Goods: goods, Buildings: bookValue(c), Reputation: c.Reputation,
+			Capital: capital, Goods: goods, Buildings: buildings, Debt: c.Debt(), Reputation: c.Reputation,
 			Titles: []string{},
 		}
-		s.Value = s.Capital + s.Goods + s.Buildings
+		s.Value = s.Capital + s.Goods + s.Buildings - s.Debt
 		bestValue = max(bestValue, s.Value)
 		marketTotal += sales(c)
 		standings[i] = s

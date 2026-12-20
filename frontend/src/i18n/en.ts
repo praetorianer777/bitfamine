@@ -204,6 +204,19 @@ export const en = {
     costsPower: "Power",
     costsMaintenance: "Maintenance",
     costsStorage: "Storage",
+    costsInterest: "Interest",
+    loansTitle: "Loans",
+    loansNone: "You have no loans.",
+    loansHint:
+      "Interest {rate} % a day, at midnight. You can borrow up to {max} more. Debt counts against your company value; if capital is negative at two midnights in a row, the bank sells stock, then buildings.",
+    loansRed:
+      "Your capital has been negative for {days} midnight(s). At the second the bank sells.",
+    loanDue: "due on day {day}",
+    loanRepay: "Repay",
+    loanAmount: "Loan amount",
+    loanDays: "Term",
+    loanDaysOption: "{days} days",
+    loanTake: "Take the loan",
     costsTotal: "Total",
     costsHint:
       "Power is billed for what running producers draw, maintenance on every finished building, storage for stock above the warehouse capacity.",
@@ -409,6 +422,8 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      take_loan: "Loan",
+      repay_loan: "Repayment",
       build: "Build",
       upgrade: "Upgrade",
       hire: "Hiring",
@@ -426,6 +441,8 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      take_loan: "Borrow {amount} for {days} days",
+      repay_loan: "Repay loan #{loan_id}",
       build: "Build: {kind}",
       buildLab: "Build: {kind} for {grade}",
       upgrade: "Upgrade {building}",
@@ -446,6 +463,11 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      take_loan_done: "Took a loan of {amount} for {days} days.",
+      repay_loan_done: "Repaid {amount}; {left} still owed.",
+      loan_due: "A loan fell due: {amount} was taken from capital.",
+      liquidated:
+        "The bank sold stock and buildings because your capital was negative at two midnights. Capital now {capital}.",
       action_rejected: "Refused: {action}, because {reason}.",
       build_done: "Construction started: {kind}.",
       upgrade_done: "Upgrade of {building} to level {level} started.",
@@ -643,6 +665,8 @@ export const en = {
     },
   },
   errors: {
+    loan_too_large: "The bank does not lend you that much.",
+    invalid_loan_id: "There is no such loan.",
     network: "The server cannot be reached. Check your connection.",
     internal: "Something went wrong on the server. Please try again.",
     bad_request: "The request was malformed.",

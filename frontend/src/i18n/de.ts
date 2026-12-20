@@ -210,6 +210,18 @@ export const de: Messages = {
     costsPower: "Strom",
     costsMaintenance: "Wartung",
     costsStorage: "Lager",
+    costsInterest: "Zinsen",
+    loansTitle: "Kredite",
+    loansNone: "Du hast keine Kredite.",
+    loansHint:
+      "Zinsen {rate} % am Tag, um Mitternacht. Du kannst noch bis zu {max} leihen. Schulden zählen gegen deinen Firmenwert; ist das Kapital zwei Nächte in Folge negativ, verkauft die Bank Ware und dann Gebäude.",
+    loansRed: "Dein Kapital ist seit {days} Nacht(en) negativ. Bei der zweiten verkauft die Bank.",
+    loanDue: "fällig an Tag {day}",
+    loanRepay: "Zurückzahlen",
+    loanAmount: "Kreditsumme",
+    loanDays: "Laufzeit",
+    loanDaysOption: "{days} Tage",
+    loanTake: "Kredit aufnehmen",
     costsTotal: "Summe",
     costsHint:
       "Strom zahlst du für das, was laufende Anlagen ziehen, Wartung für jedes fertige Gebäude, Lagerkosten für Bestand über der Lagerkapazität.",
@@ -417,6 +429,8 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      take_loan: "Kreditaufnahme",
+      repay_loan: "Rückzahlung",
       build: "Bau",
       upgrade: "Ausbau",
       hire: "Einstellung",
@@ -434,6 +448,8 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      take_loan: "{amount} für {days} Tage leihen",
+      repay_loan: "Kredit #{loan_id} zurückzahlen",
       build: "Bauen: {kind}",
       buildLab: "Bauen: {kind} für {grade}",
       upgrade: "{building} ausbauen",
@@ -454,6 +470,11 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      take_loan_done: "Kredit über {amount} für {days} Tage aufgenommen.",
+      repay_loan_done: "{amount} zurückgezahlt; offen sind noch {left}.",
+      loan_due: "Ein Kredit war fällig: {amount} wurden vom Kapital abgezogen.",
+      liquidated:
+        "Die Bank hat Ware und Gebäude verkauft, weil dein Kapital zwei Nächte negativ war. Kapital jetzt {capital}.",
       action_rejected: "Abgelehnt: {action}, weil {reason}.",
       build_done: "Bau begonnen: {kind}.",
       upgrade_done: "Ausbau von {building} auf Stufe {level} begonnen.",
@@ -653,6 +674,8 @@ export const de: Messages = {
     },
   },
   errors: {
+    loan_too_large: "So viel leiht dir die Bank nicht.",
+    invalid_loan_id: "Diesen Kredit gibt es nicht.",
     network: "Der Server ist nicht erreichbar. Prüfe deine Verbindung.",
     internal: "Auf dem Server ist etwas schiefgegangen. Bitte versuch es noch einmal.",
     bad_request: "Die Anfrage war fehlerhaft.",
