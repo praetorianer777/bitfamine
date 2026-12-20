@@ -677,6 +677,33 @@ export const en = {
       running: "running",
     },
   },
+  worldEvents: {
+    demand_boom: {
+      headline: "Rush for {item}",
+      text: "One new AI model after another: the world wants more {item}.",
+      effect: "Demand for {item} +{percent} % for {days} days.",
+    },
+    demand_slump: {
+      headline: "{item} in the doldrums",
+      text: "Buyers sit still, warehouses are full.",
+      effect: "Demand for {item} −{percent} % for {days} days.",
+    },
+    supply_disruption: {
+      headline: "Supply outage: {item}",
+      text: "A plant is down, a port is on strike – outside supply runs short.",
+      effect: "Outside supply of {item} −{percent} % for {days} days.",
+    },
+    supply_glut: {
+      headline: "Glut of {item}",
+      text: "New capacity comes online and everyone delivers at once.",
+      effect: "Outside supply of {item} +{percent} % for {days} days.",
+    },
+    power_subsidy: {
+      headline: "Power gets subsidised",
+      text: "The government wants to save the chip industry and pays part of the power bill.",
+      effect: "Power costs −{percent} % for {days} days.",
+    },
+  },
   errors: {
     max_node: "The fab already runs on the advanced node.",
     loan_too_large: "The bank does not lend you that much.",

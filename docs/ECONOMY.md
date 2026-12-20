@@ -204,7 +204,7 @@ Reputation scales the prices the AI corporations offer by ±10 %, from reputatio
 - Interest is 0.3 % a day, plus 0.1 % for every 10 reputation points below 50, paid at midnight.
 - Repaying early is allowed at any time. At maturity the engine takes the rest from capital.
 - Debt counts against company value, as CONCEPT.md §4.7 already says.
-- If capital is below zero at midnight for two days in a row, the bank sells stock at the world bid until it is not. After that it sells buildings at their book value, the highest level first.
+- If capital is below zero at midnight for two days in a row, the bank sells stock at the world bid until it is not. After that it sells buildings at their book value, one top level at a time, the most valuable first. Office, warehouse and grid go last, since without them nothing else runs.
 
 ## 9. Late-round decisions
 

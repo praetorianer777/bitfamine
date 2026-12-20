@@ -222,6 +222,8 @@ type Market struct {
 	// History is the quoted price of each item at the last PriceHistoryDays
 	// midnights, oldest first.
 	History map[string][]int64 `json:"history,omitempty"`
+	// Events are the world events of the round, oldest first.
+	Events []WorldEvent `json:"events,omitempty"`
 }
 
 func (m *Market) Order(id int64) *Order {
@@ -324,6 +326,7 @@ func (w *World) Clone() *World {
 		Orders:       slices.Clone(w.Market.Orders),
 		Segments:     maps.Clone(w.Market.Segments),
 	}
+	clone.Market.Events = slices.Clone(w.Market.Events)
 	if w.Market.History != nil {
 		clone.Market.History = make(map[string][]int64, len(w.Market.History))
 		for item, prices := range w.Market.History {

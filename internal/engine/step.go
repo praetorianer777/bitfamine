@@ -103,7 +103,7 @@ func emit(events *[]Event, w *World, kind string, companyID int64, payload map[s
 }
 
 func applyAction(w *World, action Action, events *[]Event) {
-	if w.Company(action.CompanyID) == nil {
+	if action.CompanyID != 0 && w.Company(action.CompanyID) == nil {
 		return
 	}
 	var rejection *Rejection
@@ -120,6 +120,9 @@ func applyAction(w *World, action Action, events *[]Event) {
 // A construction slot it frees, or money it brings in, starts queued
 // constructions right away.
 func perform(w *World, action Action, events *[]Event) error {
+	if action.CompanyID == 0 && action.Kind == "world_event" {
+		return startWorldEvent(w, action.Params, events)
+	}
 	c := w.Company(action.CompanyID)
 	if c == nil {
 		return reject("unknown_company")

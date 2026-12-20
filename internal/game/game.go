@@ -400,6 +400,10 @@ func NPCTurnDue(ticksPerDay, tick, companyID int64) bool {
 // handles it.
 const NPCTurnJob = "npc_turn"
 
+// WorldEventJob picks the day's world event after midnight; package
+// worldevent handles it.
+const WorldEventJob = "world_event"
+
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
 // player; past OfferAnswerTicks the rule answers instead.
 const (
@@ -430,6 +434,16 @@ func enqueueOfferAnswers(ctx context.Context, tx *sql.Tx, roundID int64, w *engi
 func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
 	if err := enqueueOfferAnswers(ctx, tx, roundID, w, now); err != nil {
 		return err
+	}
+	if w.Tick > 0 && w.Tick%w.TicksPerDay == 0 {
+		payload, err := json.Marshal(map[string]int64{"tick": w.Tick})
+		if err != nil {
+			return err
+		}
+		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: WorldEventJob, Priority: jobs.Medium,
+			Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay/8)}, now); err != nil {
+			return err
+		}
 	}
 	every := max(1, w.TicksPerDay/NPCTurnsPerDay)
 	for _, c := range w.Companies {

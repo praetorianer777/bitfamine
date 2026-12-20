@@ -32,6 +32,13 @@ func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
 
 // reserve is the money a bot never spends: three days of running costs and a
 // buffer.
+// inputReserve is what the company keeps back when it buys inputs: those
+// come back as sales within a day, so one day of costs is enough. With the
+// full reserve a company short of money would stop producing and bleed out.
+func (t *turn) inputReserve() int64 {
+	return engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay + t.owed()
+}
+
 func (t *turn) reserve() int64 {
 	daily := engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay
 	return daily*3 + 1_000*engine.Credit + t.owed()
@@ -239,7 +246,7 @@ func (t *turn) buy(item string, want int64) {
 	}
 	amount := min(want-have,
 		t.c.FreeStorage()-t.incoming(),
-		(t.capital-t.reserve())/price)
+		(t.capital-t.inputReserve())/price)
 	if amount > 0 {
 		t.place(item, "buy", price, amount)
 	}

@@ -171,6 +171,13 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
+	happenings, err := game.PublicEvents(ctx, s.DB, round.ID, "world_event", 6)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	news = append(news, happenings...)
+	slices.SortStableFunc(news, func(a, b game.StoredEvent) int { return cmp.Compare(b.ID, a.ID) })
 	view := buildView(state, companyID)
 	seen, err := game.LastSeen(ctx, s.DB, round.ID, account.ID)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/score"
+	"github.com/praetorianer777/bitfamine/internal/worldevent"
 )
 
 func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
@@ -23,6 +24,8 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 	tickMinutes := flags.Int64("tick-minutes", 15, "minutes per tick; must divide a day")
 	every := flags.Int64("every", 7, "print the standings every this many days")
 	speed := flags.Int64("speed", 1, "round speed, one of 1, 2, 5, 10")
+	seed := flags.String("seed", "simulation", "round seed; it decides the market cycles and the world events")
+	quiet := flags.Bool("no-events", false, "run without world events")
 	bots := flags.String("bots", strings.Join(bot.Names(), ","),
 		"comma-separated strategies, one company each: "+strings.Join(bot.Names(), ", "))
 	npcs := flags.String("npcs", "", "comma-separated NPC corporations, played by their default policy: "+
@@ -34,7 +37,7 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 
 	// There is no wall clock here: everyone acts at the ticks, so round time
 	// is the tick times its length and constructions finish in between.
-	w := engine.NewWorld("simulation", 24*60 / *tickMinutes)
+	w := engine.NewWorld(*seed, 24*60 / *tickMinutes)
 	w.Speed = *speed
 	for i, name := range strings.Split(*bots, ",") {
 		s, ok := bot.Lookup(strings.TrimSpace(name))
@@ -68,8 +71,17 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 		var events []engine.Event
 		actions := append(bot.Decide(w), npc.Decide(w)...)
 		actions = append(actions, rival.Decide(w, *days*w.TicksPerDay)...)
+		if !*quiet && w.Tick > 0 && w.Tick%w.TicksPerDay == 1 {
+			if pick := worldevent.Draw(w); pick.Kind != "" {
+				actions = append(actions, pick.Action())
+			}
+		}
 		w, events = engine.Step(w, actions)
 		for _, e := range events {
+			if e.Kind == "world_event" {
+				fmt.Printf("event day %d: %s %s %+d %% for %d days\n", w.Tick/w.TicksPerDay+1,
+					e.Payload["kind"], e.Payload["item"], e.Payload["percent"], e.Payload["days"])
+			}
 			if e.Kind == "action_rejected" {
 				rejected[fmt.Sprint(e.Payload["action"], ": ", e.Payload["reason"])]++
 			}

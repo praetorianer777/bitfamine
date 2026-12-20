@@ -35,7 +35,7 @@ func costs(w *World, c *Company, ticksLeft int64) Costs {
 	k := Costs{Salaries: c.Engineers * SalaryPerDay}
 	if !c.IsNPC {
 		used := c.PowerUsed + c.PowerDraw()*ticksLeft
-		k.Power = used * PowerCostPerKWDay / w.TicksPerDay
+		k.Power = used * PowerCostPerKWDay * (100 + EventPercent(w, EventPower, "")) / 100 / w.TicksPerDay
 		var value int64
 		for i := range c.Buildings {
 			b := &c.Buildings[i]

@@ -91,3 +91,23 @@ func kindsOf(events []Event, kind string) []Event {
 	}
 	return out
 }
+
+func TestTheBankSellsSupportBuildingsLast(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "fab")
+	c := w.Company(1)
+	for i := range c.Buildings {
+		if c.Buildings[i].Kind == "grid" {
+			c.Buildings[i].Level = 2
+		}
+	}
+	c.Capital = -10 * Credit
+	var events []Event
+	liquidate(w, c, &events)
+	kinds := map[string]int64{}
+	for _, b := range c.Buildings {
+		kinds[b.Kind] = b.Level
+	}
+	if kinds["grid"] != 2 || kinds["office"] != 1 || kinds["warehouse"] != 1 || c.Capital < 0 {
+		t.Errorf("after liquidation: %v, capital %d", kinds, c.Capital)
+	}
+}

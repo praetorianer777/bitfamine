@@ -26,11 +26,14 @@ type roundView struct {
 	Orders     []engine.Order      `json:"orders"`
 	Queued     []game.QueuedAction `json:"queued"`
 	Events     []game.StoredEvent  `json:"events"`
-	// News are the latest public statements of NPC corporations.
-	News       []game.StoredEvent `json:"news"`
-	Companies  []companyRef       `json:"companies"`
-	Rules      rules              `json:"rules"`
-	Production production         `json:"production"`
+	// News are the latest public statements of NPC corporations and world
+	// events, newest first.
+	News []game.StoredEvent `json:"news"`
+	// WorldEvents are the world events running now.
+	WorldEvents []engine.WorldEvent `json:"world_events"`
+	Companies   []companyRef        `json:"companies"`
+	Rules       rules               `json:"rules"`
+	Production  production          `json:"production"`
 	// Costs forecasts what the company pays at the coming midnight.
 	Costs engine.Costs `json:"costs"`
 	Since *sinceView   `json:"since"`
@@ -226,9 +229,10 @@ func buildView(w *engine.World, companyID int64) roundView {
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
 			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
 			InterestBPS: c.InterestBPS(), RedDays: c.RedDays},
-		Orders:    []engine.Order{},
-		Offers:    []engine.Offer{},
-		Contracts: []engine.Contract{},
+		Orders:      []engine.Order{},
+		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
+		Offers:      []engine.Offer{},
+		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
 			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute)},
 		Costs: engine.DailyCosts(w, c),
