@@ -407,6 +407,9 @@ const (
 	WorldEventJob = "world_event"
 	CourierJob    = "courier"
 	CourierHour   = 7
+	// ChronicleJob writes the story of a round once it has finished;
+	// package chronicle handles it.
+	ChronicleJob = "chronicle"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -479,6 +482,23 @@ func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.W
 		}
 	}
 	return nil
+}
+
+// enqueueRoundEnd queues the last Courier edition and the chronicle, which
+// waits for it: it has the lower priority.
+func enqueueRoundEnd(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.World, now time.Time) error {
+	payload, err := json.Marshal(map[string]int64{"tick": w.Tick})
+	if err != nil {
+		return err
+	}
+	if w.Tick%w.TicksPerDay == 0 {
+		if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: CourierJob, Priority: jobs.Medium,
+			Payload: payload}, now); err != nil {
+			return err
+		}
+	}
+	_, err = jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: ChronicleJob, Priority: jobs.Low, Payload: payload}, now)
+	return err
 }
 
 // QueueNPCActions queues an NPC corporation's actions for the next tick and
@@ -981,6 +1001,9 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		status := "running"
 		if next.Tick >= r.TotalTicks {
 			status = "finished"
+			if err := enqueueRoundEnd(ctx, tx, roundID, next, now); err != nil {
+				return err
+			}
 		} else if err := enqueueLLMTurns(ctx, tx, roundID, next, now); err != nil {
 			return err
 		}

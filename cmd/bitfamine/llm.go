@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/praetorianer777/bitfamine/internal/chronicle"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/courier"
 	"github.com/praetorianer777/bitfamine/internal/game"
@@ -39,6 +40,7 @@ var jobHandlers = map[string]jobs.Handler{
 	game.OfferAnswerJob: negotiate.Handler(negotiate.Parties),
 	game.WorldEventJob:  worldevent.Handler(),
 	game.CourierJob:     courier.Handler(),
+	game.ChronicleJob:   chronicle.Handler(),
 }
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
