@@ -485,6 +485,9 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      dumping_noted:
+        "The regulator took note: you sold {items} far below the world's bid. One more such day within a week and you will be fined.",
+      antitrust_fine: "Antitrust fine for price dumping: {fine}, and your reputation suffers.",
       spy_failed: "The spy at {target} came back empty-handed.",
       spy_stock: "Stock at {target}: {stock}.",
       spy_plans: "{target} holds {capital} in capital and is building: {building}.",
@@ -785,6 +788,10 @@ export const en = {
     hint: "A caught spy becomes evidence against you – and the target learns who sent them.",
     missions: { stock: "stock", plans: "capital and plans", contracts: "contracts" },
   },
+  dumping: {
+    headline: "Regulator cracks down",
+    news: "{name} has to pay a fine of {fine} for price dumping.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -826,6 +833,7 @@ export const en = {
         body: "Credibility {amount} of 10, hype {level} of 10.",
       },
       rumor: { title: "Whispers", body: "{claim}" },
+      antitrust: { title: "Antitrust fine for {company}", body: "For price dumping: {value}." },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },

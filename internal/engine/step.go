@@ -90,6 +90,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		settleCompute(w, &events)
 		payDay(w, &events)
 		settleLoans(w, &events)
+		checkDumping(w, &events)
 		dailyMarket(w)
 		whisper(w, &events)
 	}

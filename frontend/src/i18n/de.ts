@@ -492,6 +492,9 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      dumping_noted:
+        "Die Aufsicht hat notiert: Du hast {items} weit unter dem Weltgebot verkauft. Noch ein solcher Tag binnen einer Woche, und es gibt eine Strafe.",
+      antitrust_fine: "Kartellstrafe wegen Preisdumpings: {fine}, dazu Rufschaden.",
       spy_failed: "Der Spion bei {target} kam mit leeren Händen zurück.",
       spy_stock: "Lagerbestand bei {target}: {stock}.",
       spy_plans: "{target} hat {capital} Kapital und baut: {building}.",
@@ -798,6 +801,10 @@ export const de: Messages = {
     hint: "Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat.",
     missions: { stock: "Lagerbestand", plans: "Kapital und Baupläne", contracts: "Verträge" },
   },
+  dumping: {
+    headline: "Kartellamt greift durch",
+    news: "{name} muss wegen Preisdumpings {fine} Strafe zahlen.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -839,6 +846,7 @@ export const de: Messages = {
         body: "Glaubwürdigkeit {amount} von 10, Hype {level} von 10.",
       },
       rumor: { title: "Geflüster", body: "{claim}" },
+      antitrust: { title: "Kartellstrafe für {company}", body: "Wegen Preisdumpings: {value}." },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },

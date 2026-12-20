@@ -94,6 +94,8 @@ type Company struct {
 	// Compute is what the company's halls made since the last midnight.
 	Compute int64  `json:"compute,omitempty"`
 	Loans   []Loan `json:"loans,omitempty"`
+	// Day is what the company sold since midnight, for the dumping check.
+	Day DayTrade `json:"day,omitempty"`
 	// Security is the level of the company's security, 0 to MaxSecurity.
 	Security int64 `json:"security,omitempty"`
 	// MoraleShift is the staff's morale less StartMorale; see Morale.
@@ -323,6 +325,8 @@ func (w *World) Clone() *World {
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
+		c.Day.Sold = cloneMap(c.Day.Sold)
+		c.Day.Dumped = cloneMap(c.Day.Dumped)
 		if c.NPC != nil {
 			economy := *c.NPC
 			economy.Daily = cloneMap(economy.Daily)

@@ -291,6 +291,12 @@ export function useDescribe(buildings: Building[] = []) {
         if (p.caught) parts.push(t("game.events.spy_was_caught"));
         return parts.join(" ");
       }
+      case "dumping_noted":
+        return t("game.events.dumping_noted", {
+          items: ((p.items as string[] | null) ?? []).map(item).join(", "),
+        });
+      case "antitrust_fine":
+        return t("game.events.antitrust_fine", { fine: money(p.fine) });
       case "spy_caught":
         return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
       case "raise_security_done":

@@ -626,7 +626,7 @@ function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => str
 }
 
 function News({ view }: { view: RoundView }) {
-  const { t } = useI18n();
+  const { t, credits } = useI18n();
   const when = useWhen(view);
   if (view.news.length === 0 && !view.companies.some((c) => c.npc)) return null;
   return (
@@ -640,6 +640,19 @@ function News({ view }: { view: RoundView }) {
               <WorldEventNews key={e.id} e={e} when={when} />
             ) : e.kind === "press_release" || e.kind === "release_rated" ? (
               <PressNews key={e.id} e={e} when={when} />
+            ) : e.kind === "antitrust_fine" ? (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-bad">{t("dumping.headline")}</span>
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+                <p className="border-l-2 border-bad/40 pl-3">
+                  {t("dumping.news", {
+                    name: String(e.payload.name ?? ""),
+                    fine: credits(Number(e.payload.fine ?? 0)),
+                  })}
+                </p>
+              </li>
             ) : (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -61,6 +61,8 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "antitrust":
+		return fmt.Sprintf("The regulator fined %s %s cr for price dumping.", f.Company, cr(f.Value))
 	case "rumor":
 		claims := map[string]string{"low_cash": "is short of cash", "hoarding": "is hoarding " + deal.ItemName(f.Item),
 			"expanding": "is quietly expanding", "contract_trouble": "is struggling to deliver on a contract"}
@@ -84,7 +86,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -112,6 +114,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Reaction string `json:"reaction"`
 			Cred     int64  `json:"credibility"`
 			Subject  int64  `json:"subject"`
+			Fine     int64  `json:"fine"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -132,6 +135,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "antitrust_fine":
+			facts = append(facts, Fact{Kind: "antitrust", Company: name(company), Value: p.Fine, weight: 80})
 		case "rumor":
 			facts = append(facts, Fact{Kind: "rumor", Company: name(p.Subject), Event: p.Kind, Item: p.Item, weight: 25})
 		case "trade":
