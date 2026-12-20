@@ -437,6 +437,7 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      press_release: "Pressemitteilung",
       upgrade_node: "Prozess-Upgrade",
       take_loan: "Kreditaufnahme",
       repay_loan: "Rückzahlung",
@@ -457,6 +458,7 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      press_release: "Pressemitteilung über {item} veröffentlichen",
       upgrade_node: "{building} auf den neuen Prozess umrüsten",
       take_loan: "{amount} für {days} Tage leihen",
       repay_loan: "Kredit #{loan_id} zurückzahlen",
@@ -708,6 +710,19 @@ export const de: Messages = {
       storage: "Das Lager ist fast voll.",
     },
   },
+  press: {
+    title: "Pressemitteilung",
+    hint: "Eine am Tag, für {cost}. Der Courier bewertet Glaubwürdigkeit und Hype: Glaubwürdiger Hype hebt die Nachfrage nach dem Produkt einen Tag lang um bis zu 5 %, Hype, den keiner glaubt, kostet Ruf.",
+    done: "Für heute ist deine Mitteilung raus.",
+    placeholder: "Was soll die Branche über dich lesen?",
+    text: "Text der Pressemitteilung",
+    item: "Produkt",
+    publish: "Veröffentlichen · {cost}",
+    release: "„{text}“",
+    reactionTo: "Der Courier zu {name}",
+    rating:
+      "Glaubwürdigkeit {credibility}/10, Hype {hype}/10: Nachfrage nach {item} +{effect} % für einen Tag.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -744,6 +759,10 @@ export const de: Messages = {
         body: "{building} auf Stufe {level} ist fertig.",
       },
       statement: { title: "{company} meldet sich zu Wort", body: "„{text}“" },
+      press: {
+        title: "{company} trommelt für {item}",
+        body: "Glaubwürdigkeit {amount} von 10, Hype {level} von 10.",
+      },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
@@ -775,6 +794,8 @@ export const de: Messages = {
     },
   },
   errors: {
+    release_today: "Heute hast du schon eine Pressemitteilung veröffentlicht.",
+    invalid_text: "Der Text fehlt oder ist zu lang.",
     max_node: "Die Fab läuft schon auf dem neuen Prozess.",
     loan_too_large: "So viel leiht dir die Bank nicht.",
     invalid_loan_id: "Diesen Kredit gibt es nicht.",

@@ -413,6 +413,8 @@ const (
 	// AdvisorJob writes a human player's daily note; package advisor
 	// handles it.
 	AdvisorJob = "advisor"
+	// PressJob rates a press release; package press handles it.
+	PressJob = "press_rating"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -1009,6 +1011,19 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		}
 		if err := saveEvents(ctx, tx, roundID, events); err != nil {
 			return err
+		}
+		for _, e := range events {
+			if e.Kind != "press_release" {
+				continue
+			}
+			payload, err := json.Marshal(e.Payload)
+			if err != nil {
+				return err
+			}
+			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: PressJob, SubjectID: e.CompanyID,
+				Priority: jobs.Medium, Payload: payload, DeadlineTick: next.Tick + max(1, next.TicksPerDay/8)}, now); err != nil {
+				return err
+			}
 		}
 		status := "running"
 		if next.Tick >= r.TotalTicks {

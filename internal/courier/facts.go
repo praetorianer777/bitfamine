@@ -58,6 +58,9 @@ func (f Fact) Describe() string {
 		return fmt.Sprintf("%s finished a %s at level %d.", f.Company, strings.ReplaceAll(f.Event, "_", " "), f.Level)
 	case "statement":
 		return fmt.Sprintf("%s said: %q", f.Company, f.Text)
+	case "press":
+		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
+			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
 	case "leader":
 		return fmt.Sprintf("%s leads the round, worth %s cr.", f.Company, cr(f.Value))
 	}
@@ -77,7 +80,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -101,6 +104,9 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Level    int64  `json:"level"`
 			Amount   int64  `json:"amount"`
 			Price    int64  `json:"price"`
+			Hype     int64  `json:"hype"`
+			Reaction string `json:"reaction"`
+			Cred     int64  `json:"credibility"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -118,6 +124,9 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 				facts = append(facts, Fact{Kind: "construction", Company: name(company), Event: p.Kind, Level: p.Level,
 					weight: 30 + p.Level})
 			}
+		case "release_rated":
+			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
+				Text: p.Reaction, weight: 35 + p.Hype})
 		case "trade":
 			v := volume[p.Item]
 			volume[p.Item] = [2]int64{v[0] + p.Amount, v[1] + p.Amount*p.Price}

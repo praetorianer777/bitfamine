@@ -12,14 +12,15 @@ import (
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
 
 var actions = map[string]handler{
-	"build":        build,
-	"upgrade":      upgrade,
-	"hire":         hire,
-	"fire":         fire,
-	"configure":    configure,
-	"place_order":  placeOrder,
-	"cancel_order": cancelOrder,
-	"announce":     announce,
+	"build":         build,
+	"upgrade":       upgrade,
+	"hire":          hire,
+	"fire":          fire,
+	"configure":     configure,
+	"place_order":   placeOrder,
+	"cancel_order":  cancelOrder,
+	"announce":      announce,
+	"press_release": pressRelease,
 
 	"offer_contract":  offerContract,
 	"accept_offer":    acceptOffer,
@@ -120,8 +121,14 @@ func applyAction(w *World, action Action, events *[]Event) {
 // A construction slot it frees, or money it brings in, starts queued
 // constructions right away.
 func perform(w *World, action Action, events *[]Event) error {
-	if action.CompanyID == 0 && action.Kind == "world_event" {
-		return startWorldEvent(w, action.Params, events)
+	if action.CompanyID == 0 {
+		switch action.Kind {
+		case "world_event":
+			return startWorldEvent(w, action.Params, events)
+		case "rate_release":
+			return rateRelease(w, action.Params, events)
+		}
+		return reject("unknown_action")
 	}
 	c := w.Company(action.CompanyID)
 	if c == nil {
@@ -134,6 +141,10 @@ func perform(w *World, action Action, events *[]Event) error {
 	payload, err := run(w, c, action.Params)
 	if err != nil {
 		return err
+	}
+	if action.Kind == "press_release" {
+		*events = append(*events, Event{Tick: w.eventTick(), Kind: "press_release", CompanyID: c.ID, Payload: payload, Public: true})
+		return nil
 	}
 	if action.Kind == "announce" {
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "statement", CompanyID: c.ID, Payload: payload, Public: true})

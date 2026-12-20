@@ -430,6 +430,7 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      press_release: "Press release",
       upgrade_node: "Node upgrade",
       take_loan: "Loan",
       repay_loan: "Repayment",
@@ -450,6 +451,7 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      press_release: "Publish a press release about {item}",
       upgrade_node: "Move {building} to the advanced node",
       take_loan: "Borrow {amount} for {days} days",
       repay_loan: "Repay loan #{loan_id}",
@@ -697,6 +699,19 @@ export const en = {
       storage: "The warehouse is nearly full.",
     },
   },
+  press: {
+    title: "Press release",
+    hint: "One a day, for {cost}. The Courier rates credibility and hype: credible hype lifts demand for the product by up to 5 % for a day, hype nobody believes costs reputation.",
+    done: "Your release for today is out.",
+    placeholder: "What should the industry read about you?",
+    text: "Press release text",
+    item: "Product",
+    publish: "Publish · {cost}",
+    release: "“{text}”",
+    reactionTo: "The Courier on {name}",
+    rating:
+      "Credibility {credibility}/10, hype {hype}/10: demand for {item} +{effect} % for a day.",
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -733,6 +748,10 @@ export const en = {
         body: "{building} at level {level} is finished.",
       },
       statement: { title: "{company} speaks", body: "“{text}”" },
+      press: {
+        title: "{company} beats the drum for {item}",
+        body: "Credibility {amount} of 10, hype {level} of 10.",
+      },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
@@ -764,6 +783,8 @@ export const en = {
     },
   },
   errors: {
+    release_today: "You already published a press release today.",
+    invalid_text: "The text is missing or too long.",
     max_node: "The fab already runs on the advanced node.",
     loan_too_large: "The bank does not lend you that much.",
     invalid_loan_id: "There is no such loan.",

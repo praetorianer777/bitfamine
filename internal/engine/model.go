@@ -94,6 +94,8 @@ type Company struct {
 	// Compute is what the company's halls made since the last midnight.
 	Compute int64  `json:"compute,omitempty"`
 	Loans   []Loan `json:"loans,omitempty"`
+	// ReleaseDay is the round day, counted from 1, of the last press release.
+	ReleaseDay int64 `json:"release_day,omitempty"`
 	// RedDays counts the midnights in a row at which capital ended below zero.
 	RedDays int64 `json:"red_days,omitempty"`
 	Stats   Stats `json:"stats"`
@@ -224,6 +226,8 @@ type Market struct {
 	History map[string][]int64 `json:"history,omitempty"`
 	// Events are the world events of the round, oldest first.
 	Events []WorldEvent `json:"events,omitempty"`
+	// Sentiment are the rated press releases still moving demand.
+	Sentiment []Sentiment `json:"sentiment,omitempty"`
 }
 
 func (m *Market) Order(id int64) *Order {
@@ -327,6 +331,7 @@ func (w *World) Clone() *World {
 		Segments:     maps.Clone(w.Market.Segments),
 	}
 	clone.Market.Events = slices.Clone(w.Market.Events)
+	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)
 	if w.Market.History != nil {
 		clone.Market.History = make(map[string][]int64, len(w.Market.History))
 		for item, prices := range w.Market.History {

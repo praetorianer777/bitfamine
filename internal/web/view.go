@@ -116,6 +116,8 @@ type companyView struct {
 	MaxLoan     int64 `json:"max_loan"`
 	InterestBPS int64 `json:"interest_bps"`
 	RedDays     int64 `json:"red_days"`
+	// ReleaseDay is the round day of the company's last press release.
+	ReleaseDay int64 `json:"release_day"`
 }
 
 type loadView struct {
@@ -221,6 +223,8 @@ type rules struct {
 	ContractItems     []string          `json:"contract_items"`
 	LoanDays          []int64           `json:"loan_days"`
 	LoanStep          int64             `json:"loan_step"`
+	PressReleaseCost  int64             `json:"press_release_cost"`
+	MaxRelease        int64             `json:"max_release"`
 	Contracts         contractRules     `json:"contracts"`
 }
 
@@ -231,7 +235,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
 			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
-			InterestBPS: c.InterestBPS(), RedDays: c.RedDays},
+			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay},
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Offers:      []engine.Offer{},
@@ -411,6 +415,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		ContractItems:     engine.ContractItems,
 		LoanDays:          engine.LoanDays,
 		LoanStep:          engine.LoanStep,
+		PressReleaseCost:  engine.PressReleaseCost,
+		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{
 			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,

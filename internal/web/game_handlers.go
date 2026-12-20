@@ -32,6 +32,7 @@ var actionFields = map[string][]string{
 	"fire":                {"count"},
 	"configure":           {"building_id", "grade", "product"},
 	"install":             {"building_id", "item", "amount"},
+	"press_release":       {"text", "item"},
 	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},
 	"repay_loan":          {"loan_id", "amount"},
@@ -174,12 +175,14 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
-	happenings, err := game.PublicEvents(ctx, s.DB, round.ID, "world_event", 6)
-	if err != nil {
-		s.fail(w, r, err)
-		return
+	for _, kind := range []string{"world_event", "press_release", "release_rated"} {
+		more, err := game.PublicEvents(ctx, s.DB, round.ID, kind, 6)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		news = append(news, more...)
 	}
-	news = append(news, happenings...)
 	slices.SortStableFunc(news, func(a, b game.StoredEvent) int { return cmp.Compare(b.ID, a.ID) })
 	view := buildView(state, companyID)
 	seen, err := game.LastSeen(ctx, s.DB, round.ID, account.ID)
