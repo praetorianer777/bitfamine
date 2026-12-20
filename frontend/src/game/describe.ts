@@ -82,6 +82,8 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "repay_loan":
         return t("game.actions.repay_loan", { loan_id: num(p.loan_id) });
+      case "upgrade_node":
+        return t("game.actions.upgrade_node", { building: buildingName(p.building_id) });
       case "install":
         return t("game.actions.install", {
           amount: num(Number(p.amount)),
@@ -242,6 +244,11 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.loan_due", { amount: money(p.amount) });
       case "liquidated":
         return t("game.events.liquidated", { capital: money(p.capital) });
+      case "upgrade_node_done":
+        return t("game.events.upgrade_node_done", {
+          building: buildingName(p.building_id),
+          cost: money(p.cost),
+        });
       case "install_done":
         return t("game.events.install_done", {
           amount: num(p.amount),

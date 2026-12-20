@@ -243,6 +243,12 @@ export const de: Messages = {
     building: "im Bau",
     readyIn: "fertig in {time}",
     fabOutput: "{n} Wafer pro Tag",
+    fabOutputNode: "{n} Wafer pro Tag (neuer Prozess, +30 %)",
+    nodeUpgrade: "Neuer Prozess · {cost}",
+    nodeHint:
+      "Der neue Prozessknoten bringt 30 % mehr Ausbeute, kostet das Dreifache der Fab und legt sie drei Tage still.",
+    nodeConfirm:
+      "Die Fab für {cost} auf den neuen Prozess umrüsten? Sie steht dann drei Tage still und liefert danach 30 % mehr.",
     labOutput: "{wafers} Wafer → {chips} {grade}-Chips pro Tag",
     lineOutput: "{chips} {chip}-Chips → {n} {product} pro Tag",
     offCore: "+50 % fachfremd",
@@ -396,6 +402,7 @@ export const de: Messages = {
       sell: "Verkauf",
     },
     idle: {
+      retooling: "Umrüstung",
       no_power: "zu wenig Strom",
       no_engineers: "zu wenig Engineers",
       no_wafers: "keine Wafer mehr",
@@ -429,6 +436,7 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      upgrade_node: "Prozess-Upgrade",
       take_loan: "Kreditaufnahme",
       repay_loan: "Rückzahlung",
       build: "Bau",
@@ -448,6 +456,7 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      upgrade_node: "{building} auf den neuen Prozess umrüsten",
       take_loan: "{amount} für {days} Tage leihen",
       repay_loan: "Kredit #{loan_id} zurückzahlen",
       build: "Bauen: {kind}",
@@ -470,6 +479,8 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      upgrade_node_done:
+        "{building} wird für {cost} auf den neuen Prozess umgerüstet; drei Tage Stillstand.",
       take_loan_done: "Kredit über {amount} für {days} Tage aufgenommen.",
       repay_loan_done: "{amount} zurückgezahlt; offen sind noch {left}.",
       loan_due: "Ein Kredit war fällig: {amount} wurden vom Kapital abgezogen.",
@@ -594,6 +605,8 @@ export const de: Messages = {
     you: "du",
     value: "Wert",
     valueParts: "Kapital {capital} + Waren {goods} + Gebäude {buildings} (zum halben Baupreis)",
+    debtPart: "Schulden {debt}",
+    contractsPart: "offene Verträge {value}",
     marketShare: "Marktanteil {share} %",
     points: "{points} Pkt.",
     partValue: "Firmenwert",
@@ -674,6 +687,7 @@ export const de: Messages = {
     },
   },
   errors: {
+    max_node: "Die Fab läuft schon auf dem neuen Prozess.",
     loan_too_large: "So viel leiht dir die Bank nicht.",
     invalid_loan_id: "Diesen Kredit gibt es nicht.",
     network: "Der Server ist nicht erreichbar. Prüfe deine Verbindung.",

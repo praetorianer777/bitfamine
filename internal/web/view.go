@@ -139,6 +139,9 @@ type buildingView struct {
 	BuildSeconds int64 `json:"build_seconds"`
 	// Refund is what cancelling the running construction pays back.
 	Refund *int64 `json:"refund"`
+	// NodeCost is what moving a fab to the advanced node costs, 0 once it is
+	// there.
+	NodeCost int64 `json:"node_cost"`
 	// Slots and ComputePerDay describe a data center hall.
 	Slots         int64 `json:"slots"`
 	ComputePerDay int64 `json:"compute_per_day"`
@@ -260,7 +263,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
 			row.UpgradeCost = &cost
 		}
-		row.OutputPerDay = engine.Buildings[b.Kind].OutputPerDay * b.Level
+		row.OutputPerDay = b.OutputPerDay()
 		row.BuildSeconds = engine.LevelBuildSeconds(b.Kind, b.Level, speed)
 		if b.Constructing {
 			refund := engine.LevelCost(b.Kind, b.Level, c.Archetype) * engine.CancelRefundPercent / 100
@@ -268,11 +271,6 @@ func buildView(w *engine.World, companyID int64) roundView {
 		}
 		running := row.Ready && b.IdleReason == ""
 		switch b.Kind {
-		case "fab":
-			view.Production.WaferCapacity += row.OutputPerDay
-			if running {
-				view.Production.Wafers += row.OutputPerDay
-			}
 		case "test_lab":
 			grade := cmp.Or(b.Setting, "commodity")
 			row.ChipsPerDay = row.OutputPerDay * engine.ChipsPerWafer[grade]
@@ -280,6 +278,14 @@ func buildView(w *engine.World, companyID int64) roundView {
 			if running {
 				view.Production.Tested += row.OutputPerDay
 				view.Production.Chips[grade] += row.ChipsPerDay
+			}
+		case "fab":
+			if b.Node == 0 {
+				row.NodeCost = engine.NodeCost(&b, c.Archetype)
+			}
+			view.Production.WaferCapacity += row.OutputPerDay
+			if running {
+				view.Production.Wafers += row.OutputPerDay
 			}
 		case "data_hall":
 			row.Slots, row.ComputePerDay = b.Slots(), b.ComputePerDay()

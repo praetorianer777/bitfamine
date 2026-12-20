@@ -237,6 +237,12 @@ export const en = {
     building: "under construction",
     readyIn: "ready in {time}",
     fabOutput: "{n} wafers per day",
+    fabOutputNode: "{n} wafers a day (advanced node, +30 %)",
+    nodeUpgrade: "Advanced node · {cost}",
+    nodeHint:
+      "The advanced process node yields 30 % more, costs three times the fab and stops it for three days.",
+    nodeConfirm:
+      "Move the fab to the advanced node for {cost}? It stops for three days and then yields 30 % more.",
     labOutput: "{wafers} wafers → {chips} {grade} chips per day",
     lineOutput: "{chips} {chip} chips → {n} {product} per day",
     offCore: "+50 % off-core",
@@ -389,6 +395,7 @@ export const en = {
       sell: "sell",
     },
     idle: {
+      retooling: "retooling",
       no_power: "not enough power",
       no_engineers: "not enough engineers",
       no_wafers: "out of wafers",
@@ -422,6 +429,7 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      upgrade_node: "Node upgrade",
       take_loan: "Loan",
       repay_loan: "Repayment",
       build: "Build",
@@ -441,6 +449,7 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      upgrade_node: "Move {building} to the advanced node",
       take_loan: "Borrow {amount} for {days} days",
       repay_loan: "Repay loan #{loan_id}",
       build: "Build: {kind}",
@@ -463,6 +472,8 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      upgrade_node_done:
+        "{building} moves to the advanced node for {cost}; three days of downtime.",
       take_loan_done: "Took a loan of {amount} for {days} days.",
       repay_loan_done: "Repaid {amount}; {left} still owed.",
       loan_due: "A loan fell due: {amount} was taken from capital.",
@@ -585,6 +596,8 @@ export const en = {
     you: "you",
     value: "value",
     valueParts: "capital {capital} + goods {goods} + buildings {buildings} (at half their cost)",
+    debtPart: "debt {debt}",
+    contractsPart: "open contracts {value}",
     marketShare: "Market share {share} %",
     points: "{points} pts",
     partValue: "Company value",
@@ -665,6 +678,7 @@ export const en = {
     },
   },
   errors: {
+    max_node: "The fab already runs on the advanced node.",
     loan_too_large: "The bank does not lend you that much.",
     invalid_loan_id: "There is no such loan.",
     network: "The server cannot be reached. Check your connection.",

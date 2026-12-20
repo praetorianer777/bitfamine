@@ -29,6 +29,7 @@ var actionFields = map[string][]string{
 	"fire":                {"count"},
 	"configure":           {"building_id", "grade", "product"},
 	"install":             {"building_id", "item", "amount"},
+	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},
 	"repay_loan":          {"loan_id", "amount"},
 	"place_order":         {"item", "side", "price", "amount"},

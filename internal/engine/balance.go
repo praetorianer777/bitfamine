@@ -183,6 +183,34 @@ var ChipsPerWafer = map[string]int64{"commodity": 12, "server": 7, "hbm": 2}
 var MinTestLabLevel = map[string]int64{"commodity": 1, "server": 1, "hbm": 2}
 
 const (
+	// A node upgrade costs NodeCostMultiple times what the fab cost, stops it
+	// for NodeDowntimeDays and raises its yield by NodeYieldPercent.
+	NodeCostMultiple = 3
+	NodeDowntimeDays = 3
+	NodeYieldPercent = 30
+	// Switching a test lab to another grade stops it for half a day.
+	SwitchDowntimeSeconds = DaySeconds / 2
+)
+
+// NodeCost is what upgrading the fab to the advanced node costs.
+func NodeCost(b *Building, archetype string) int64 {
+	var cost int64
+	for level := int64(1); level <= b.Level; level++ {
+		cost += LevelCost(b.Kind, level, archetype)
+	}
+	return cost * NodeCostMultiple
+}
+
+// OutputPerDay is what the building makes or processes a day at full output.
+func (b *Building) OutputPerDay() int64 {
+	out := Buildings[b.Kind].OutputPerDay * b.Level
+	if b.Node > 0 {
+		out = out * (100 + NodeYieldPercent) / 100
+	}
+	return out
+}
+
+const (
 	FabStartupFabDiscountPercent = 25
 	OffCoreSurchargePercent      = 50
 	// AssemblyScrapPercent of the chips an assembly line uses fail; module

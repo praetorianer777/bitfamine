@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -27,6 +28,7 @@ var actions = map[string]handler{
 	"cancel_contract": cancelContract,
 
 	"install":             install,
+	"upgrade_node":        upgradeNode,
 	"take_loan":           takeLoan,
 	"repay_loan":          repayLoan,
 	"cancel_construction": cancelConstruction,
@@ -234,6 +236,9 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 	if b.Level < MinTestLabLevel[grade] {
 		return nil, reject("level_too_low")
 	}
+	if grade != cmp.Or(b.Setting, "commodity") {
+		b.DownUntil = max(b.DownUntil, w.Time+SwitchDowntimeSeconds/w.SpeedFactor())
+	}
 	b.Setting = grade
 	return map[string]any{"building_id": b.ID, "grade": grade}, nil
 }
@@ -259,6 +264,8 @@ func produce(w *World, c *Company, events *[]Event) {
 		needEngineers := spec.Engineers * b.Level
 		var reason string
 		switch {
+		case w.Time < b.DownUntil:
+			reason = "retooling"
 		case needPower > power:
 			reason = "no_power"
 		case needEngineers > engineers:
@@ -302,8 +309,8 @@ func produce(w *World, c *Company, events *[]Event) {
 // then, or it would flap between running and idle every few ticks. A building
 // that finished during the tick counts only the seconds since.
 func takeDailyQuota(w *World, b *Building) int64 {
-	seconds := max(0, min(w.TickSeconds(), w.Time-b.ReadyAt))
-	b.Progress += Buildings[b.Kind].OutputPerDay * b.Level * w.SpeedFactor() * seconds
+	seconds := max(0, min(w.TickSeconds(), w.Time-max(b.ReadyAt, b.DownUntil)))
+	b.Progress += b.OutputPerDay() * w.SpeedFactor() * seconds
 	due := b.Progress / DaySeconds
 	b.Progress %= DaySeconds
 	return due
@@ -393,4 +400,32 @@ func runAssembly(w *World, c *Company, b *Building) string {
 		count(&c.Stats.Produced, Module(product), made)
 	}
 	return reason
+}
+
+// upgradeNode moves a fab to the advanced process node: it pays for it now
+// and stands still for the downtime.
+func upgradeNode(w *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "building_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	b := c.Building(id)
+	if b == nil || b.Kind != "fab" {
+		return nil, reject("invalid_building_id")
+	}
+	if !b.Operational() || w.Time < b.DownUntil {
+		return nil, reject("building_busy")
+	}
+	if b.Node > 0 {
+		return nil, reject("max_node")
+	}
+	cost := NodeCost(b, c.Archetype)
+	if c.Capital < cost {
+		return nil, reject("not_enough_capital")
+	}
+	c.Capital -= cost
+	c.Stats.Invested += cost
+	b.Node = 1
+	b.DownUntil = w.Time + NodeDowntimeDays*DaySeconds/w.SpeedFactor()
+	return map[string]any{"building_id": b.ID, "cost": cost, "down_until": b.DownUntil}, nil
 }

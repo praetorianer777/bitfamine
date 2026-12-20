@@ -150,7 +150,11 @@ function BuildingCard({
   }
 
   let output: string | null = null;
-  if (b.kind === "fab") output = t("dashboard.fabOutput", { n: number(b.output_per_day) });
+  if (b.kind === "fab") {
+    output = t(b.node ? "dashboard.fabOutputNode" : "dashboard.fabOutput", {
+      n: number(b.output_per_day),
+    });
+  }
   if (b.kind === "test_lab") {
     output = t("dashboard.labOutput", {
       wafers: number(b.output_per_day),
@@ -227,6 +231,20 @@ function BuildingCard({
           </>
         )}
         {b.kind === "data_hall" && b.ready && <InstallForm b={b} view={view} act={act} />}
+        {b.kind === "fab" && b.ready && b.node_cost > 0 && b.idle_reason !== "retooling" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={b.node_cost > view.company.capital}
+            title={t("dashboard.nodeHint")}
+            onClick={() =>
+              window.confirm(t("dashboard.nodeConfirm", { cost: credits(b.node_cost) })) &&
+              act("upgrade_node", { building_id: b.id })
+            }
+          >
+            {t("dashboard.nodeUpgrade", { cost: credits(b.node_cost) })}
+          </Button>
+        )}
         {upgradeCost !== null && nextLevel <= view.rules.max_building_level && (
           <Button
             size="sm"

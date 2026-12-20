@@ -36,10 +36,14 @@ type Standing struct {
 	Score     int64  `json:"score"`
 	// Value is Capital + Goods + Buildings, in cents. Capital includes money held
 	// in buy orders, Goods includes goods held in sell orders.
-	Value            int64    `json:"value"`
-	Capital          int64    `json:"capital"`
-	Goods            int64    `json:"goods"`
-	Debt             int64    `json:"debt"`
+	Value   int64 `json:"value"`
+	Capital int64 `json:"capital"`
+	Goods   int64 `json:"goods"`
+	Debt    int64 `json:"debt"`
+	// Contracts is what the deliveries still open under active contracts
+	// are worth to the company against the world's bid: positive when it
+	// sells above or buys below it.
+	Contracts        int64    `json:"contracts"`
 	Buildings        int64    `json:"buildings"`
 	MarketShareBPS   int64    `json:"market_share_bps"`
 	Reputation       int64    `json:"reputation"`
@@ -91,6 +95,27 @@ func Titles() []string {
 	return names
 }
 
+// contractValue is what the open deliveries of the company's active
+// contracts gain or lose against the world's bid: the seller gets the price
+// less the share prepaid, which is already in its capital, for goods worth
+// the bid, and the buyer the other way round.
+func contractValue(w *engine.World, companyID int64) int64 {
+	var sum int64
+	for _, k := range w.Contracts {
+		t := k.Terms
+		if k.Status != engine.ContractActive || !t.Party(companyID) {
+			continue
+		}
+		left := t.UnitsPerDay * max(0, t.Days-k.Deliveries)
+		margin := (t.Price*(10_000-t.PrepayBPS)/10_000 - engine.WorldBid(w, t.Item)) * left
+		if t.Buyer == companyID {
+			margin = -margin
+		}
+		sum += margin
+	}
+	return sum
+}
+
 // sales is the company's revenue from chips, modules and compute before fees,
 // HBM chips and stacks weighted.
 func sales(c *engine.Company) int64 {
@@ -131,7 +156,8 @@ func Compute(w *engine.World) Result {
 			Capital: capital, Goods: goods, Buildings: buildings, Debt: c.Debt(), Reputation: c.Reputation,
 			Titles: []string{},
 		}
-		s.Value = s.Capital + s.Goods + s.Buildings - s.Debt
+		s.Contracts = contractValue(w, c.ID)
+		s.Value = s.Capital + s.Goods + s.Buildings - s.Debt + s.Contracts
 		bestValue = max(bestValue, s.Value)
 		marketTotal += sales(c)
 		standings[i] = s
