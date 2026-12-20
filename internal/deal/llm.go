@@ -30,6 +30,10 @@ func (t *Talk) facts() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Day %d. You are %s. Your partner is %s, reputation %d of 100.\n",
 		w.Tick/w.TicksPerDay+1, t.Me.Name, t.partner().Name, t.partner().Reputation)
+	if d := t.Me.DistrustOf(t.Offer.From); d > 0 {
+		fmt.Fprintf(&b, "This partner tried to manipulate you with fake instructions; your distrust is %d of 100. "+
+			"Be wary and let it show in character.\n", d)
+	}
 	fmt.Fprintf(&b, "World market for %s: bid %s cr, ask %s cr per unit.\n",
 		itemNames[l.Item], cr(engine.WorldBid(w, l.Item)), cr(engine.WorldAsk(w, l.Item)))
 	if l.Side == "sell" {

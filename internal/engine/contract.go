@@ -202,6 +202,10 @@ func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
 	}
 	offer := Offer{From: c.ID, To: t.Other(c.ID), Terms: t, Message: message, Round: 1,
 		MadeTick: w.Tick, ExpiresAt: w.Tick + w.TicksPerDay}
+	receiver := w.Company(offer.To)
+	if receiver != nil && receiver.IsNPC && receiver.DistrustOf(c.ID) >= DistrustRefuse {
+		return nil, reject("npc_distrusts")
+	}
 	if _, given := p["reply_to"]; given {
 		replyTo, err := intParam(p, "reply_to", 1, 1<<40)
 		if err != nil {
@@ -222,8 +226,15 @@ func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
 		offer.Thread = offer.ID
 	}
 	w.Offers = append(w.Offers, offer)
-	return map[string]any{"offer_id": offer.ID, "thread": offer.Thread, "round": offer.Round, "from": c.ID,
-		"terms": t, "message": message, notifyKey: offer.To, notifyKindKey: "offer_received"}, nil
+	out := map[string]any{"offer_id": offer.ID, "thread": offer.Thread, "round": offer.Round, "from": c.ID,
+		"terms": t, "message": message, notifyKey: offer.To, notifyKindKey: "offer_received"}
+	if receiver != nil && receiver.IsNPC && Manipulative(message) {
+		receiver.distrust(c.ID, DistrustPerAttempt)
+		out["manipulation"], out["distrust"] = true, receiver.DistrustOf(c.ID)
+		out[publicKey] = Event{Tick: w.eventTick(), Kind: "manipulation_noticed", CompanyID: receiver.ID, Public: true,
+			Payload: map[string]any{"name": receiver.Name, "persona": receiver.Persona}}
+	}
+	return out, nil
 }
 
 func removeOffer(w *World, id int64) {

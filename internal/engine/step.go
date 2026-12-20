@@ -88,6 +88,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
 		driftMorale(w)
+		fadeDistrust(w)
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
 		payDay(w, &events)

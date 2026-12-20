@@ -219,6 +219,13 @@ export function useDescribe(buildings: Building[] = []) {
         return p.side === "buy" ? t("game.events.bought", vars) : t("game.events.sold", vars);
       }
       case "offer_contract_done":
+        if (p.manipulation) {
+          return `${t("game.events.offer_contract_done", { offer_id: num(p.offer_id) })} ${t(
+            "game.events.manipulation_flagged",
+            { distrust: num(p.distrust) },
+          )}`;
+        }
+        return t("game.events.offer_contract_done", { offer_id: num(p.offer_id) });
       case "offer_received":
       case "offer_accepted":
       case "offer_rejected":

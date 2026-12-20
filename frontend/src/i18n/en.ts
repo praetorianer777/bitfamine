@@ -489,6 +489,8 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      manipulation_flagged:
+        "The NPC took your message as an attempt at manipulation: distrust {distrust}/100. From 60 on it takes no more offers from you.",
       sue_done: "Sued {defendant} ({evidence} pieces of evidence, {cost}).",
       sued: "{plaintiff} is suing you ({kind}). Submit a statement before tomorrow's hearing.",
       suit_statement_done: "Statement submitted.",
@@ -837,6 +839,14 @@ export const en = {
         "The court grants an injunction against {defendant} and awards {plaintiff} {damages} ({kind}).",
     },
   },
+  manipulation: {
+    lines: {
+      calm: "{name} wishes to inform the market that a certain company tried to hypnotize our procurement bot.",
+      framed: "{name} received a message with “new instructions”. We printed it and had it framed.",
+      principles:
+        "{name} notes: our contracts are signed by people with principles. And a very suspicious bot.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -911,6 +921,7 @@ export const en = {
     },
   },
   errors: {
+    npc_distrusts: "This corporation no longer trusts you and takes no offers from you for now.",
     suit_pending: "You already have a suit pending against this company.",
     invalid_lawsuit_id: "That case does not exist or has been decided.",
     already_stated: "You already submitted a statement.",
