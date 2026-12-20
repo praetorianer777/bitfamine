@@ -96,6 +96,9 @@ type Company struct {
 	Loans   []Loan `json:"loans,omitempty"`
 	// Day is what the company sold since midnight, for the dumping check.
 	Day DayTrade `json:"day,omitempty"`
+	// Distrust is how much an NPC corporation distrusts each company that
+	// tried to manipulate it.
+	Distrust map[int64]int64 `json:"distrust,omitempty"`
 	// Security is the level of the company's security, 0 to MaxSecurity.
 	Security int64 `json:"security,omitempty"`
 	// MoraleShift is the staff's morale less StartMorale; see Morale.
@@ -326,6 +329,7 @@ func (w *World) Clone() *World {
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
+		c.Distrust = maps.Clone(c.Distrust)
 		c.Day.Sold = cloneMap(c.Day.Sold)
 		c.Day.Dumped = cloneMap(c.Day.Dumped)
 		if c.NPC != nil {

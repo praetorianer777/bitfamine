@@ -496,6 +496,8 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      manipulation_flagged:
+        "Der NPC hat deine Nachricht als Manipulationsversuch gewertet: Misstrauen {distrust}/100. Ab 60 nimmt er keine Angebote mehr von dir an.",
       sue_done: "Klage gegen {defendant} eingereicht ({evidence} Beweisstücke, {cost}).",
       sued: "{plaintiff} verklagt dich ({kind}). Reiche bis zur Verhandlung morgen eine Stellungnahme ein.",
       suit_statement_done: "Stellungnahme eingereicht.",
@@ -851,6 +853,15 @@ export const de: Messages = {
         "Das Gericht verhängt eine Verfügung gegen {defendant} und spricht {plaintiff} {damages} zu ({kind}).",
     },
   },
+  manipulation: {
+    lines: {
+      calm: "{name} teilt dem Markt mit, dass eine gewisse Firma versucht hat, unseren Einkaufsbot zu hypnotisieren.",
+      framed:
+        "{name} hat eine Nachricht mit „neuen Anweisungen“ erhalten. Wir haben sie ausgedruckt und eingerahmt.",
+      principles:
+        "{name} merkt an: Unsere Verträge werden von Menschen mit Prinzipien geschlossen. Und einem sehr misstrauischen Bot.",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -925,6 +936,8 @@ export const de: Messages = {
     },
   },
   errors: {
+    npc_distrusts:
+      "Dieser Konzern traut dir nicht mehr und nimmt vorerst keine Angebote von dir an.",
     suit_pending: "Gegen diese Firma läuft schon eine Klage von dir.",
     invalid_lawsuit_id: "Dieses Verfahren gibt es nicht oder es ist entschieden.",
     already_stated: "Du hast schon Stellung genommen.",

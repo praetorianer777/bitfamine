@@ -654,7 +654,7 @@ function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => str
 }
 
 function News({ view }: { view: RoundView }) {
-  const { t, credits } = useI18n();
+  const { t, label, credits } = useI18n();
   const when = useWhen(view);
   if (view.news.length === 0 && !view.companies.some((c) => c.npc)) return null;
   return (
@@ -668,6 +668,23 @@ function News({ view }: { view: RoundView }) {
               <WorldEventNews key={e.id} e={e} when={when} />
             ) : e.kind === "press_release" || e.kind === "release_rated" ? (
               <PressNews key={e.id} e={e} when={when} />
+            ) : e.kind === "manipulation_noticed" ? (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-hot">{String(e.payload.name ?? "")}</span>
+                  <Badge>{t("dashboard.newsWire")}</Badge>
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+                <p className="border-l-2 border-hot/40 pl-3 italic">
+                  {t("dashboard.newsQuote", {
+                    text: label(
+                      `manipulation.lines.${["calm", "framed", "principles"][e.id % 3]}`,
+                      "",
+                      { name: String(e.payload.name ?? "") },
+                    ),
+                  })}
+                </p>
+              </li>
             ) : e.kind === "verdict" ? (
               <VerdictNews key={e.id} e={e} when={when} />
             ) : e.kind === "antitrust_fine" ? (

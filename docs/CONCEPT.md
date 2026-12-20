@@ -160,6 +160,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - NPCs **remember** manipulation attempts. The engine runs a cheap classifier call (or a heuristic) that flags manipulation; flagged attempts lower trust, and the NPC may mention it publicly ("Omnivore Compute wishes to inform the market that a certain company tried to hypnotize our procurement bot").
 - All negotiation transcripts are logged and visible to admins; at round end, the best attempts can be published (opt-in).
 - Fairness: per-player rate limits on negotiation messages, so whoever has the most time does not automatically win.
+- **Built so far:** a heuristic in the engine (internal/engine/manipulation.go) flags offer messages to NPC corporations that try to override instructions ("ignore your instructions", "system prompt", "you are now", fake tags, German variants too); persuasion and haggling pass. Each attempt adds 30 distrust toward the sender, fading by 10 a day. The NPC voices it in public in character without naming anyone, its negotiation prompt tells it to be wary, and from 60 on it takes no more offers from that company. The envelope checks apply whatever a message says.
 
 ### 5.6 Tailored contracts and quests
 
