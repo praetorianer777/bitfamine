@@ -430,6 +430,8 @@ export const en = {
       invalid: "the value for {field} is invalid",
     },
     actionNames: {
+      sue: "Lawsuit",
+      suit_statement: "Statement",
       spy: "Espionage",
       raise_security: "Security",
       poach: "Poach",
@@ -456,6 +458,8 @@ export const en = {
       cancel_contract: "Cancellation",
     },
     actions: {
+      sue: "File a suit: {kind}",
+      suit_statement: "Submit a statement",
       spy: "Send a spy: {mission}",
       raise_security: "Raise security",
       poach: "Poach {count} engineers",
@@ -485,6 +489,9 @@ export const en = {
       cancel_contract: "Cancel contract #{contract_id}",
     },
     events: {
+      sue_done: "Sued {defendant} ({evidence} pieces of evidence, {cost}).",
+      sued: "{plaintiff} is suing you ({kind}). Submit a statement before tomorrow's hearing.",
+      suit_statement_done: "Statement submitted.",
       dumping_noted:
         "The regulator took note: you sold {items} far below the world's bid. One more such day within a week and you will be fined.",
       antitrust_fine: "Antitrust fine for price dumping: {fine}, and your reputation suffers.",
@@ -792,6 +799,44 @@ export const en = {
     headline: "Regulator cracks down",
     news: "{name} has to pay a fine of {fine} for price dumping.",
   },
+  court: {
+    title: "Court",
+    none: "You are party to no case.",
+    case: "{plaintiff} v. {defendant} ({kind})",
+    hearing: "hearing on day {day}",
+    evidence: "{n} piece(s) of evidence",
+    damages: "damages {amount}",
+    statement: "Statement",
+    statementPlaceholder: "Your side of the story for the court …",
+    submitStatement: "Submit statement",
+    defendant: "Defendant",
+    kind: "Kind of suit",
+    sue: "Sue · {cost}",
+    hint: "There are {n} usable pieces of evidence against this company for that. Without evidence the suit will likely be dismissed and you pay the other side's costs. The hearing is a day after filing; until then both sides may submit a statement.",
+    newsHeadline: "Verdict: {plaintiff} v. {defendant}",
+    kinds: {
+      patent: "patent infringement",
+      breach: "breach of contract",
+      antitrust: "antitrust",
+      poaching: "poaching",
+    },
+    verdicts: {
+      dismissed: "dismissed",
+      settled: "settled",
+      minor_damages: "minor damages",
+      major_damages: "major damages",
+      injunction: "injunction",
+    },
+    verdictText: {
+      dismissed:
+        "The court dismisses the suit of {plaintiff}; {plaintiff} bears the costs of {defendant}.",
+      settled: "{plaintiff} and {defendant} settle; {defendant} refunds the court fees.",
+      minor_damages: "{defendant} must pay {plaintiff} {damages} in damages ({kind}).",
+      major_damages: "{defendant} must pay {plaintiff} {damages} in damages ({kind}).",
+      injunction:
+        "The court grants an injunction against {defendant} and awards {plaintiff} {damages} ({kind}).",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morning edition, day {day}",
@@ -834,6 +879,7 @@ export const en = {
       },
       rumor: { title: "Whispers", body: "{claim}" },
       antitrust: { title: "Antitrust fine for {company}", body: "For price dumping: {value}." },
+      verdict: { title: "Verdict: {company} v. {other}", body: "Damages: {value}." },
       leader: { title: "{company} leads", body: "Company value: {value}." },
     },
   },
@@ -865,6 +911,9 @@ export const en = {
     },
   },
   errors: {
+    suit_pending: "You already have a suit pending against this company.",
+    invalid_lawsuit_id: "That case does not exist or has been decided.",
+    already_stated: "You already submitted a statement.",
     not_enough_engineers: "The company does not have that many engineers.",
     invalid_rumor_id: "That rumor no longer goes round.",
     already_checked: "You already checked that.",

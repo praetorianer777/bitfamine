@@ -280,6 +280,7 @@ type World struct {
 	Contracts []Contract `json:"contracts,omitempty"`
 	// Evidence is what companies did to each other that a court can weigh.
 	Evidence []Evidence `json:"evidence,omitempty"`
+	Lawsuits []Lawsuit  `json:"lawsuits,omitempty"`
 }
 
 func (w *World) TickSeconds() int64 { return DaySeconds / w.TicksPerDay }
@@ -343,6 +344,11 @@ func (w *World) Clone() *World {
 		Segments:     maps.Clone(w.Market.Segments),
 	}
 	clone.Evidence = slices.Clone(w.Evidence)
+	clone.Lawsuits = slices.Clone(w.Lawsuits)
+	for i, l := range clone.Lawsuits {
+		clone.Lawsuits[i].Evidence = slices.Clone(l.Evidence)
+		clone.Lawsuits[i].Statements = maps.Clone(l.Statements)
+	}
 	clone.Market.Events = slices.Clone(w.Market.Events)
 	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)
 	clone.Market.Rumors = slices.Clone(w.Market.Rumors)

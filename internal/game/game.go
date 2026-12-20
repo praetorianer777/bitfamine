@@ -415,6 +415,8 @@ const (
 	AdvisorJob = "advisor"
 	// PressJob rates a press release; package press handles it.
 	PressJob = "press_rating"
+	// VerdictJob hears a lawsuit; package court handles it.
+	VerdictJob = "verdict"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -1011,6 +1013,19 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 		}
 		if err := saveEvents(ctx, tx, roundID, events); err != nil {
 			return err
+		}
+		for _, l := range engine.DueHearings(next) {
+			if l.HearingTick != next.Tick {
+				continue
+			}
+			payload, err := json.Marshal(map[string]int64{"lawsuit_id": l.ID})
+			if err != nil {
+				return err
+			}
+			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: VerdictJob, Priority: jobs.High,
+				Payload: payload, DeadlineTick: next.Tick + max(1, next.TicksPerDay/8)}, now); err != nil {
+				return err
+			}
 		}
 		for _, e := range events {
 			if e.Kind != "press_release" {

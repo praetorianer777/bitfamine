@@ -208,6 +208,19 @@ export type RoundView = {
     planter?: string;
     mine: boolean;
   }[];
+  lawsuits: {
+    id: number;
+    kind: string;
+    plaintiff: string;
+    defendant: string;
+    plaintive: boolean;
+    evidence: number;
+    hearing_tick: number;
+    stated: boolean;
+    verdict?: string;
+    damages: number;
+  }[];
+  evidence: Record<string, Record<string, number>>;
   advisor: {
     day: number;
     summary: { capital_before: number; capital: number; revenue: number; costs: number };
@@ -289,6 +302,8 @@ export type RoundView = {
     spy_cost: number;
     spy_missions: string[];
     security_upkeep: number;
+    filing_cost: number;
+    suit_kinds: string[];
     max_poach: number;
     max_release: number;
     compute_per_module: Record<string, number>;

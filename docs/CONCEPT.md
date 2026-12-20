@@ -187,6 +187,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - Both parties may submit a short written statement.
 - **LLM judge:** reads evidence and statements and chooses a verdict from fixed levels: `dismissed`, `settled`, `minor_damages`, `major_damages`, `injunction`. It writes a short, dry verdict text.
 - **Bounds:** the verdict may move at most **one level** away from the level the engine's base probability suggests. Damages per level are fixed formulas.
+- **Built so far:** `sue {defendant_id, kind}` costs 1,000 cr. The four kinds rest on evidence in the record from the last 14 days, aimed at the plaintiff and not used before: patent (caught spies), breach (broken contracts), antitrust (dumping days, which count for any plaintiff) and poaching. No evidence suggests dismissal, one piece minor damages, two major damages, three an injunction. Both sides may file one statement (`suit_statement`) before the hearing a day later. A `verdict` job lets the LLM judge choose within one level of the base and write the verdict; without it the base stands and the client writes the verdict from a template. Damages: dismissed, the plaintiff pays 500 cr costs and loses 1 reputation; settled, the defendant refunds the filing cost; minor, 2,000 cr plus the evidence's value; major and injunction, 6,000 cr plus twice its value, and an injunction costs the defendant 5 reputation. Verdicts are public and make the Courier.
 
 ### 5.10 Rumor mill
 

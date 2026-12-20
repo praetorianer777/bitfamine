@@ -437,6 +437,8 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      sue: "Klage",
+      suit_statement: "Stellungnahme",
       spy: "Spionage",
       raise_security: "Sicherheit",
       poach: "Abwerben",
@@ -463,6 +465,8 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      sue: "Klage einreichen: {kind}",
+      suit_statement: "Stellungnahme einreichen",
       spy: "Spion schicken: {mission}",
       raise_security: "Sicherheit erhöhen",
       poach: "{count} Ingenieure abwerben",
@@ -492,6 +496,9 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      sue_done: "Klage gegen {defendant} eingereicht ({evidence} Beweisstücke, {cost}).",
+      sued: "{plaintiff} verklagt dich ({kind}). Reiche bis zur Verhandlung morgen eine Stellungnahme ein.",
+      suit_statement_done: "Stellungnahme eingereicht.",
       dumping_noted:
         "Die Aufsicht hat notiert: Du hast {items} weit unter dem Weltgebot verkauft. Noch ein solcher Tag binnen einer Woche, und es gibt eine Strafe.",
       antitrust_fine: "Kartellstrafe wegen Preisdumpings: {fine}, dazu Rufschaden.",
@@ -805,6 +812,45 @@ export const de: Messages = {
     headline: "Kartellamt greift durch",
     news: "{name} muss wegen Preisdumpings {fine} Strafe zahlen.",
   },
+  court: {
+    title: "Gericht",
+    none: "Du bist an keinem Verfahren beteiligt.",
+    case: "{plaintiff} gegen {defendant} ({kind})",
+    hearing: "Verhandlung an Tag {day}",
+    evidence: "{n} Beweisstück(e)",
+    damages: "Schadenersatz {amount}",
+    statement: "Stellungnahme",
+    statementPlaceholder: "Deine Sicht der Dinge für das Gericht …",
+    submitStatement: "Stellungnahme einreichen",
+    defendant: "Beklagte Firma",
+    kind: "Art der Klage",
+    sue: "Klagen · {cost}",
+    hint: "Gegen diese Firma liegen dafür {n} verwertbare Beweisstücke vor. Ohne Beweise wird die Klage wohl abgewiesen, und du zahlst die Kosten der Gegenseite. Die Verhandlung ist einen Tag nach der Einreichung; bis dahin können beide Seiten eine Stellungnahme abgeben.",
+    newsHeadline: "Urteil: {plaintiff} gegen {defendant}",
+    kinds: {
+      patent: "Patentverletzung",
+      breach: "Vertragsbruch",
+      antitrust: "Kartellrecht",
+      poaching: "Abwerbung",
+    },
+    verdicts: {
+      dismissed: "abgewiesen",
+      settled: "Vergleich",
+      minor_damages: "geringer Schadenersatz",
+      major_damages: "hoher Schadenersatz",
+      injunction: "einstweilige Verfügung",
+    },
+    verdictText: {
+      dismissed:
+        "Das Gericht weist die Klage von {plaintiff} ab; {plaintiff} trägt die Kosten von {defendant}.",
+      settled:
+        "{plaintiff} und {defendant} einigen sich; {defendant} erstattet die Gerichtskosten.",
+      minor_damages: "{defendant} muss {plaintiff} {damages} Schadenersatz zahlen ({kind}).",
+      major_damages: "{defendant} muss {plaintiff} {damages} Schadenersatz zahlen ({kind}).",
+      injunction:
+        "Das Gericht verhängt eine Verfügung gegen {defendant} und spricht {plaintiff} {damages} zu ({kind}).",
+    },
+  },
   courier: {
     title: "The Memory Courier",
     edition: "Morgenausgabe, Tag {day}",
@@ -847,6 +893,7 @@ export const de: Messages = {
       },
       rumor: { title: "Geflüster", body: "{claim}" },
       antitrust: { title: "Kartellstrafe für {company}", body: "Wegen Preisdumpings: {value}." },
+      verdict: { title: "Urteil: {company} gegen {other}", body: "Schadenersatz: {value}." },
       leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
@@ -878,6 +925,9 @@ export const de: Messages = {
     },
   },
   errors: {
+    suit_pending: "Gegen diese Firma läuft schon eine Klage von dir.",
+    invalid_lawsuit_id: "Dieses Verfahren gibt es nicht oder es ist entschieden.",
+    already_stated: "Du hast schon Stellung genommen.",
     not_enough_engineers: "So viele Ingenieure hat die Firma nicht.",
     invalid_rumor_id: "Dieses Gerücht geht nicht mehr um.",
     already_checked: "Das hast du schon geprüft.",
