@@ -12,27 +12,34 @@ import (
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
 
 var actions = map[string]handler{
-	"build":            build,
-	"upgrade":          upgrade,
-	"hire":             hire,
-	"fire":             fire,
-	"configure":        configure,
-	"place_order":      placeOrder,
-	"cancel_order":     cancelOrder,
-	"announce":         announce,
-	"press_release":    pressRelease,
-	"answer_interview": answerInterview,
-	"test_gray":        testGray,
-	"buy_gray":         buyGray,
-	"buy_shares":       buyShares,
-	"buy_back":         buyBack,
-	"check_rumor":      checkRumor,
-	"poach":            poach,
-	"spy":              spy,
-	"sue":              sue,
-	"suit_statement":   suitStatement,
-	"raise_security":   raiseSecurity,
-	"plant_rumor":      plantRumor,
+	"build":               build,
+	"upgrade":             upgrade,
+	"hire":                hire,
+	"fire":                fire,
+	"configure":           configure,
+	"place_order":         placeOrder,
+	"cancel_order":        cancelOrder,
+	"announce":            announce,
+	"press_release":       pressRelease,
+	"answer_interview":    answerInterview,
+	"test_gray":           testGray,
+	"buy_gray":            buyGray,
+	"buy_shares":          buyShares,
+	"buy_back":            buyBack,
+	"found_consortium":    foundConsortium,
+	"invite_consortium":   inviteConsortium,
+	"join_consortium":     joinConsortium,
+	"deposit_consortium":  depositConsortium,
+	"withdraw_consortium": withdrawConsortium,
+	"leave_consortium":    leaveConsortium,
+	"betray_consortium":   betrayConsortium,
+	"check_rumor":         checkRumor,
+	"poach":               poach,
+	"spy":                 spy,
+	"sue":                 sue,
+	"suit_statement":      suitStatement,
+	"raise_security":      raiseSecurity,
+	"plant_rumor":         plantRumor,
 
 	"offer_contract":  offerContract,
 	"accept_offer":    acceptOffer,
@@ -98,6 +105,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		settleCompute(w, &events)
 		payDay(w, &events)
 		payDividends(w, &events)
+		bailOut(w, &events)
 		settleLoans(w, &events)
 		checkDumping(w, &events)
 		dailyMarket(w)

@@ -101,6 +101,9 @@ type Company struct {
 	// ParentID is the company that took this one over, 0 if independent.
 	ParentID  int64     `json:"parent_id,omitempty"`
 	SharesDay SharesDay `json:"shares_day,omitzero"`
+	// Betrayer marks a company that betrayed a consortium; none takes it in
+	// again.
+	Betrayer bool `json:"betrayer,omitempty"`
 	// GrayLots are gray market purchases whose quality has not shown yet.
 	GrayLots []GrayLot `json:"gray_lots,omitempty"`
 	// Distrust is how much an NPC corporation distrusts each company that
@@ -289,8 +292,9 @@ type World struct {
 	Offers    []Offer    `json:"offers,omitempty"`
 	Contracts []Contract `json:"contracts,omitempty"`
 	// Evidence is what companies did to each other that a court can weigh.
-	Evidence []Evidence `json:"evidence,omitempty"`
-	Lawsuits []Lawsuit  `json:"lawsuits,omitempty"`
+	Evidence    []Evidence   `json:"evidence,omitempty"`
+	Lawsuits    []Lawsuit    `json:"lawsuits,omitempty"`
+	Consortiums []Consortium `json:"consortiums,omitempty"`
 	// Gray are the gray market's listings.
 	Gray []GrayListing `json:"gray,omitempty"`
 	// Interviewing lets the Courier's journalist ask players for interviews.
@@ -368,6 +372,12 @@ func (w *World) Clone() *World {
 	for i, l := range clone.Lawsuits {
 		clone.Lawsuits[i].Evidence = slices.Clone(l.Evidence)
 		clone.Lawsuits[i].Statements = maps.Clone(l.Statements)
+	}
+	clone.Consortiums = slices.Clone(w.Consortiums)
+	for i, k := range clone.Consortiums {
+		clone.Consortiums[i].Members = slices.Clone(k.Members)
+		clone.Consortiums[i].Invites = slices.Clone(k.Invites)
+		clone.Consortiums[i].Deposits = maps.Clone(k.Deposits)
 	}
 	clone.Gray = slices.Clone(w.Gray)
 	for i, l := range clone.Gray {

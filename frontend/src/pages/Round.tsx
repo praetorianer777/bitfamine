@@ -21,6 +21,7 @@ import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading, Select } from "../components/ui";
 import { Advisor } from "../game/Advisor";
 import { Buildings, Constructions } from "../game/Buildings";
+import { Consortium } from "../game/Consortium";
 import { Contracts } from "../game/Contracts";
 import { Courier } from "../game/Courier";
 import { Court } from "../game/Court";
@@ -736,6 +737,23 @@ function News({ view }: { view: RoundView }) {
                   })}
                 </p>
               </li>
+            ) : e.kind.startsWith("consortium_") ? (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span
+                    className={
+                      e.kind === "consortium_betrayed" ? "font-semibold text-bad" : "font-semibold"
+                    }
+                  >
+                    {label(`consortium.news.${e.kind}`, e.kind, {
+                      consortium: String(e.payload.consortium ?? ""),
+                      name: String(e.payload.name ?? e.payload.founder ?? ""),
+                      amount: credits(Number(e.payload.amount ?? 0)),
+                    })}
+                  </span>
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+              </li>
             ) : e.kind === "takeover" || e.kind === "independence" ? (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1015,6 +1033,7 @@ export function Round() {
               <Espionage view={data} act={act} />
               <Court view={data} act={act} />
               <Shares view={data} act={act} />
+              <Consortium view={data} act={act} />
               <Rivals view={data} />
             </>
           }

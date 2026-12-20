@@ -95,6 +95,15 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.answer_interview");
       case "test_gray":
         return t("game.actions.test_gray");
+      case "found_consortium":
+      case "invite_consortium":
+      case "join_consortium":
+      case "leave_consortium":
+      case "betray_consortium":
+        return t(`game.actions.${kind}`);
+      case "deposit_consortium":
+      case "withdraw_consortium":
+        return t(`game.actions.${kind}`, { amount: money(p.amount) });
       case "buy_shares":
         return t("game.actions.buy_shares", { shares: num(p.shares) });
       case "buy_back":
@@ -349,6 +358,32 @@ export function useDescribe(buildings: Building[] = []) {
           item: item(p.item),
           cost: money(p.cost),
         });
+      case "found_consortium_done":
+      case "join_consortium_done":
+        return t(`game.events.${e.kind}`, { consortium: String(p.name ?? p.consortium ?? "") });
+      case "invite_consortium_done":
+        return t("game.events.invite_consortium_done", {
+          name: typeof p.company_id === "number" ? (names.get(p.company_id) ?? "") : "",
+        });
+      case "consortium_invited":
+        return t("game.events.consortium_invited", {
+          from: String(p.from ?? ""),
+          consortium: String(p.consortium ?? ""),
+        });
+      case "deposit_consortium_done":
+      case "withdraw_consortium_done":
+      case "leave_consortium_done":
+      case "betray_consortium_done":
+        return t(`game.events.${e.kind}`, { amount: money(p.amount), treasury: money(p.treasury) });
+      case "consortium_cover":
+        return t("game.events.consortium_cover", {
+          for: String(p.for ?? ""),
+          units: num(p.units),
+          item: item(p.item),
+          paid: money(p.paid),
+        });
+      case "consortium_bailout":
+        return t("game.events.consortium_bailout", { amount: money(p.amount) });
       case "buy_shares_done":
         return t(p.takeover ? "game.events.takeover_done" : "game.events.buy_shares_done", {
           shares: num(p.shares),
