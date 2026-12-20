@@ -219,6 +219,7 @@ func CreateRoundWithSpeed(ctx context.Context, conn *sql.DB, name string, tickMi
 			return err
 		}
 		w := engine.NewWorld(seed, ticksPerDay)
+		w.Interviewing = true
 		w.Speed = speed
 		return saveState(ctx, tx, id, w, now, false)
 	})
@@ -420,6 +421,10 @@ const (
 	// QuestJob makes a human player a tailored offer; package quest
 	// handles it.
 	QuestJob = "quest"
+	// InterviewQuestionsJob and InterviewRatingJob run the Courier's
+	// interviews; package interview handles them.
+	InterviewQuestionsJob = "interview_questions"
+	InterviewRatingJob    = "interview_rating"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -1035,14 +1040,16 @@ func RunTick(ctx context.Context, conn *sql.DB, roundID int64, now time.Time, up
 			}
 		}
 		for _, e := range events {
-			if e.Kind != "press_release" {
+			kind, ok := map[string]string{"press_release": PressJob, "interview_requested": InterviewQuestionsJob,
+				"answer_interview_done": InterviewRatingJob}[e.Kind]
+			if !ok {
 				continue
 			}
 			payload, err := json.Marshal(e.Payload)
 			if err != nil {
 				return err
 			}
-			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: PressJob, SubjectID: e.CompanyID,
+			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: kind, SubjectID: e.CompanyID,
 				Priority: jobs.Medium, Payload: payload, DeadlineTick: next.Tick + max(1, next.TicksPerDay/8)}, now); err != nil {
 				return err
 			}

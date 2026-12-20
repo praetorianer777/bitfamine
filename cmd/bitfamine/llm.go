@@ -13,6 +13,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/courier"
 	"github.com/praetorianer777/bitfamine/internal/court"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/interview"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
 	"github.com/praetorianer777/bitfamine/internal/llm"
 	"github.com/praetorianer777/bitfamine/internal/negotiate"
@@ -39,16 +40,18 @@ func llmClient(s config.LLM) (*llm.Client, error) {
 
 // jobHandlers lists every kind of LLM job the server runs.
 var jobHandlers = map[string]jobs.Handler{
-	game.NPCTurnJob:     npc.Handler(),
-	game.PlayerTurnJob:  rival.Handler(),
-	game.OfferAnswerJob: negotiate.Handler(negotiate.Parties),
-	game.WorldEventJob:  worldevent.Handler(),
-	game.CourierJob:     courier.Handler(),
-	game.ChronicleJob:   chronicle.Handler(),
-	game.AdvisorJob:     advisor.Handler(),
-	game.PressJob:       press.Handler(),
-	game.VerdictJob:     court.Handler(),
-	game.QuestJob:       quest.Handler(),
+	game.NPCTurnJob:            npc.Handler(),
+	game.PlayerTurnJob:         rival.Handler(),
+	game.OfferAnswerJob:        negotiate.Handler(negotiate.Parties),
+	game.WorldEventJob:         worldevent.Handler(),
+	game.CourierJob:            courier.Handler(),
+	game.ChronicleJob:          chronicle.Handler(),
+	game.AdvisorJob:            advisor.Handler(),
+	game.PressJob:              press.Handler(),
+	game.VerdictJob:            court.Handler(),
+	game.QuestJob:              quest.Handler(),
+	game.InterviewQuestionsJob: interview.QuestionsHandler(),
+	game.InterviewRatingJob:    interview.RatingHandler(),
 }
 
 func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {

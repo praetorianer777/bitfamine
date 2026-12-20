@@ -12,22 +12,23 @@ import (
 type handler func(w *World, c *Company, p Params) (map[string]any, error)
 
 var actions = map[string]handler{
-	"build":          build,
-	"upgrade":        upgrade,
-	"hire":           hire,
-	"fire":           fire,
-	"configure":      configure,
-	"place_order":    placeOrder,
-	"cancel_order":   cancelOrder,
-	"announce":       announce,
-	"press_release":  pressRelease,
-	"check_rumor":    checkRumor,
-	"poach":          poach,
-	"spy":            spy,
-	"sue":            sue,
-	"suit_statement": suitStatement,
-	"raise_security": raiseSecurity,
-	"plant_rumor":    plantRumor,
+	"build":            build,
+	"upgrade":          upgrade,
+	"hire":             hire,
+	"fire":             fire,
+	"configure":        configure,
+	"place_order":      placeOrder,
+	"cancel_order":     cancelOrder,
+	"announce":         announce,
+	"press_release":    pressRelease,
+	"answer_interview": answerInterview,
+	"check_rumor":      checkRumor,
+	"poach":            poach,
+	"spy":              spy,
+	"sue":              sue,
+	"suit_statement":   suitStatement,
+	"raise_security":   raiseSecurity,
+	"plant_rumor":      plantRumor,
 
 	"offer_contract":  offerContract,
 	"accept_offer":    acceptOffer,
@@ -96,6 +97,9 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		checkDumping(w, &events)
 		dailyMarket(w)
 		whisper(w, &events)
+		if w.Interviewing {
+			requestInterviews(w, &events)
+		}
 	}
 	for i := range w.Companies {
 		startQueued(w, &w.Companies[i], &events)
@@ -142,6 +146,10 @@ func perform(w *World, action Action, events *[]Event) error {
 			return rateRelease(w, action.Params, events)
 		case "verdict":
 			return giveVerdict(w, action.Params, events)
+		case "interview_questions":
+			return askInterview(w, action.Params)
+		case "rate_interview":
+			return rateInterview(w, action.Params, events)
 		}
 		return reject("unknown_action")
 	}

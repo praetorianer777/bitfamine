@@ -182,6 +182,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - An NPC journalist occasionally requests an interview, triggered by the engine when a player is in the news.
 - The LLM asks 2–3 pointed questions based on recent events. The player answers in free text, and the LLM rates the answers on fixed scales (`evasive`, `honest`, `arrogant`, `funny`).
 - The engine changes reputation within a fixed range. The interview runs in the next Courier edition.
+- **Built so far:** at midnight the engine looks at each human player who was in the news the day before (evidence against it, a lawsuit, a press release, a rumor about it). With a 50 % chance, and at most every four days, it asks for an interview with a deadline of a day (internal/engine/interviews.go). An `interview_questions` job lets the LLM ask two or three questions from the facts; without it the client shows template questions per topic. The player answers in up to 600 characters. An `interview_rating` job rates the answer from 0 to 10 as evasive, honest, arrogant and funny, and writes a headline. The engine moves reputation by (honest + funny − evasive − arrogant) / 4, bounded to ±3; without the LLM a neutral rating leaves it alone. Silence past the deadline is printed as "no comment" and costs 1 reputation. Both make the industry wire and the next Courier.
 
 ### 5.9 Lawsuits and the LLM judge
 

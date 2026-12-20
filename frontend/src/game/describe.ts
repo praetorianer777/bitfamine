@@ -91,6 +91,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.sue", { kind: label(`court.kinds.${p.kind}`, String(p.kind)) });
       case "suit_statement":
         return t("game.actions.suit_statement");
+      case "answer_interview":
+        return t("game.actions.answer_interview");
       case "plant_rumor":
         return t("game.actions.plant_rumor");
       case "take_loan":
@@ -321,6 +323,12 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "suit_statement_done":
         return t("game.events.suit_statement_done");
+      case "interview_requested":
+        return t("game.events.interview_requested", {
+          topic: label(`interview.topics.${p.topic}`, String(p.topic)),
+        });
+      case "answer_interview_done":
+        return t("game.events.answer_interview_done");
       case "spy_caught":
         return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
       case "raise_security_done":

@@ -33,6 +33,8 @@ type roundView struct {
 	// Rumors are the rumors going round, with their truth only for those
 	// who checked them.
 	Rumors []rumorView `json:"rumors"`
+	// Interview is the Courier's interview waiting for the company's answer.
+	Interview *engine.Interview `json:"interview,omitempty"`
 	// Lawsuits are the cases the company is party to, newest first.
 	Lawsuits []lawsuitView `json:"lawsuits"`
 	// Evidence counts, per rival and kind of suit, the evidence the company
@@ -339,6 +341,7 @@ type rules struct {
 	SpyMissions       []string          `json:"spy_missions"`
 	SecurityUpkeep    int64             `json:"security_upkeep"`
 	FilingCost        int64             `json:"filing_cost"`
+	MaxAnswer         int               `json:"max_answer"`
 	SuitKinds         []string          `json:"suit_kinds"`
 	MaxPoach          int64             `json:"max_poach"`
 	MaxRelease        int64             `json:"max_release"`
@@ -543,6 +546,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		SpyMissions:       engine.SpyMissions,
 		SecurityUpkeep:    engine.SecurityUpkeepPerDay,
 		FilingCost:        engine.FilingCost,
+		MaxAnswer:         engine.MaxInterviewAnswer,
 		SuitKinds:         engine.SuitKindList,
 		MaxPoach:          engine.MaxPoach,
 		MaxRelease:        engine.MaxRelease,
@@ -556,5 +560,6 @@ func buildView(w *engine.World, companyID int64) roundView {
 		},
 	}
 	view.Lawsuits, view.Evidence = lawsuitViews(w, companyID)
+	view.Interview = w.OpenInterview(companyID)
 	return view
 }

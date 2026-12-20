@@ -26,6 +26,7 @@ import { Courier } from "../game/Courier";
 import { Court } from "../game/Court";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
+import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
 import { Rumors } from "../game/Rumors";
@@ -564,6 +565,53 @@ function PressRelease({ view, act }: { view: RoundView; act: Act }) {
   );
 }
 
+function InterviewNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
+  const { t, label, number } = useI18n();
+  const questionsFor = useInterviewQuestions();
+  const p = e.payload;
+  const name = String(p.name ?? "");
+  const topic = label(`interview.topics.${p.topic}`, String(p.topic ?? ""));
+  const rep = Number(p.reputation ?? 0);
+  if (e.kind === "interview_declined") {
+    return (
+      <li className="space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold text-warn">
+            {t("interview.declinedHeadline", { name, topic })}
+          </span>
+          <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+        </div>
+        <p className="text-xs text-muted">{t("interview.reputation", { delta: number(rep) })}</p>
+      </li>
+    );
+  }
+  const ratings = (p.ratings ?? {}) as Record<string, number>;
+  const questions = questionsFor(String(p.topic ?? ""), p.questions as string[] | undefined);
+  return (
+    <li className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-semibold text-accent">
+          {String(p.headline ?? "") || t("interview.headline", { name, topic })}
+        </span>
+        {p.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+        <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+      </div>
+      <p className="text-xs italic text-muted">{questions.join(" ")}</p>
+      <p className="border-l-2 border-accent/40 pl-3">„{String(p.answer ?? "")}“</p>
+      <div className="flex flex-wrap gap-1 text-xs">
+        {Object.entries(ratings).map(([k, v]) => (
+          <Badge key={k}>
+            {label(`interview.scales.${k}`, k)} {number(v)}/10
+          </Badge>
+        ))}
+        <Badge tone={rep > 0 ? "good" : rep < 0 ? "bad" : "neutral"}>
+          {t("interview.reputation", { delta: `${rep > 0 ? "+" : ""}${number(rep)}` })}
+        </Badge>
+      </div>
+    </li>
+  );
+}
+
 function VerdictNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
   const { t, label, credits } = useI18n();
   const p = e.payload;
@@ -685,6 +733,8 @@ function News({ view }: { view: RoundView }) {
                   })}
                 </p>
               </li>
+            ) : e.kind === "interview_published" || e.kind === "interview_declined" ? (
+              <InterviewNews key={e.id} e={e} when={when} />
             ) : e.kind === "verdict" ? (
               <VerdictNews key={e.id} e={e} when={when} />
             ) : e.kind === "antitrust_fine" ? (
@@ -892,6 +942,7 @@ export function Round() {
           main={
             <>
               {summary && <Since since={summary} view={data} />}
+              <Interview view={data} act={act} />
               <Advisor view={data} />
               <Hints view={data} act={act} goMarket={() => setTab("market")} />
               <News view={data} />

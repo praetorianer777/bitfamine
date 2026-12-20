@@ -209,6 +209,12 @@ export type RoundView = {
     planter?: string;
     mine: boolean;
   }[];
+  interview?: {
+    id: number;
+    topic: string;
+    deadline_tick: number;
+    questions?: string[];
+  };
   lawsuits: {
     id: number;
     kind: string;
@@ -304,6 +310,7 @@ export type RoundView = {
     spy_missions: string[];
     security_upkeep: number;
     filing_cost: number;
+    max_answer: number;
     suit_kinds: string[];
     max_poach: number;
     max_release: number;
