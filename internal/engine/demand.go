@@ -80,7 +80,8 @@ func demandMilli(w *World, item string) int64 {
 	s := w.Market.Segments[item]
 	scaled := s.Demand * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
 	scaled = scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
-	return scaled * (100 + EventPercent(w, EventDemand, item)) / 100
+	scaled = scaled * (100 + EventPercent(w, EventDemand, item)) / 100
+	return scaled * (10_000 + SentimentBPS(w, item)) / 10_000
 }
 
 // OutsideSupply is what outside suppliers deliver per day right now, in units.

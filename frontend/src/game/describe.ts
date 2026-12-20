@@ -75,6 +75,8 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "cancel_order":
         return t("game.actions.cancel_order", { order_id: num(p.order_id) });
+      case "press_release":
+        return t("game.actions.press_release", { item: item(p.item) });
       case "take_loan":
         return t("game.actions.take_loan", {
           amount: money(Number(p.amount)),

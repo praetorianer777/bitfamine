@@ -6,6 +6,7 @@ import {
   Landmark,
   LayoutDashboard,
   type LucideIcon,
+  Megaphone,
   Newspaper,
   Receipt,
   ScrollText,
@@ -385,6 +386,100 @@ function useWhen(view: RoundView) {
   };
 }
 
+function PressRelease({ view, act }: { view: RoundView; act: Act }) {
+  const { t, credits } = useI18n();
+  const d = useDescribe(view.buildings);
+  const [text, setText] = useState("");
+  const [item, setItem] = useState(view.rules.contract_items[0] ?? "wafer");
+  const done = view.company.release_day === view.day;
+  const cost = view.rules.press_release_cost;
+  return (
+    <Card title={t("press.title")} icon={<Megaphone className="size-4" />}>
+      <p className="text-xs text-muted">{t("press.hint", { cost: credits(cost) })}</p>
+      {done ? (
+        <p className="mt-3 text-sm">{t("press.done")}</p>
+      ) : (
+        <form
+          className="mt-3 space-y-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await act("press_release", { text, item })) setText("");
+          }}
+        >
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={view.rules.max_release}
+            rows={3}
+            placeholder={t("press.placeholder")}
+            aria-label={t("press.text")}
+            className="w-full rounded-md border border-rule bg-panel px-3 py-2 text-sm"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={item}
+              onChange={(e) => setItem(e.target.value)}
+              aria-label={t("press.item")}
+              className="w-auto py-1 text-sm"
+            >
+              {view.rules.contract_items.map((i) => (
+                <option key={i} value={i}>
+                  {d.item(i)}
+                </option>
+              ))}
+            </Select>
+            <Button
+              size="sm"
+              variant="secondary"
+              type="submit"
+              disabled={text.trim() === "" || view.company.capital < cost}
+            >
+              {t("press.publish", { cost: credits(cost) })}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+function PressNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
+  const { t, number } = useI18n();
+  const d = useDescribe();
+  const p = e.payload;
+  const rated = e.kind === "release_rated";
+  return (
+    <li className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-semibold text-good">
+          {rated ? t("press.reactionTo", { name: String(p.name ?? "") }) : String(p.name ?? "")}
+        </span>
+        {rated && p.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+        <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+      </div>
+      {rated ? (
+        <>
+          {p.reaction ? (
+            <p className="border-l-2 border-good/40 pl-3">{String(p.reaction)}</p>
+          ) : null}
+          <p className="text-xs text-muted">
+            {t("press.rating", {
+              credibility: number(Number(p.credibility ?? 0)),
+              hype: number(Number(p.hype ?? 0)),
+              item: d.item(String(p.item ?? "")),
+              effect: number(Number(p.bps ?? 0) / 100),
+            })}
+          </p>
+        </>
+      ) : (
+        <p className="border-l-2 border-good/40 pl-3">
+          {t("press.release", { text: String(p.text ?? "") })}
+        </p>
+      )}
+    </li>
+  );
+}
+
 function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
   const { t, label, number } = useI18n();
   const d = useDescribe();
@@ -423,6 +518,8 @@ function News({ view }: { view: RoundView }) {
           {view.news.map((e) =>
             e.kind === "world_event" ? (
               <WorldEventNews key={e.id} e={e} when={when} />
+            ) : e.kind === "press_release" || e.kind === "release_rated" ? (
+              <PressNews key={e.id} e={e} when={when} />
             ) : (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -640,6 +737,7 @@ export function Round() {
           main={
             <>
               <Staff view={data} act={act} />
+              <PressRelease view={data} act={act} />
               <Log view={data} />
             </>
           }

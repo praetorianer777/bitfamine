@@ -176,6 +176,7 @@ export type RoundView = {
     max_loan: number;
     interest_bps: number;
     red_days: number;
+    release_day: number;
   };
   load: {
     power_needed: number;
@@ -266,6 +267,8 @@ export type RoundView = {
     contract_items: string[];
     loan_days: number[];
     loan_step: number;
+    press_release_cost: number;
+    max_release: number;
     compute_per_module: Record<string, number>;
     hall_modules: string[];
     wear_bps: number;

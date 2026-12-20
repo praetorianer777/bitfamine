@@ -172,6 +172,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - Players can publish a press release (limited per day, costs PR capacity).
 - **LLM:** rates the release as structured output: `credibility`, `hype`, `target` (own company or rival) on fixed scales, plus a one-line reaction from the Courier.
 - **Engine:** converts that into a temporary sentiment effect on share price, demand or reputation, **capped at ±5 %**. Releases that contradict the event log (claimed production the company does not have) cost reputation once discovered.
+- **Built so far:** a `press_release` action (one a day, 200 cr, up to 400 characters, about one product). A `press_rating` job lets the LLM rate credibility and hype from 0 to 10 against what the company can really make, and write a one-line reaction; without the LLM a neutral rating applies (credibility 5, hype 2). Demand for the product rises by hype × credibility × 5 % / 100 for a day, at most 5 % for all releases together; hype of 7+ at credibility 3 or less costs 2 reputation, credibility 7+ earns 1. Releases and reactions show in the industry wire and the Courier.
 
 ### 5.8 Journalist interviews and reputation
 
