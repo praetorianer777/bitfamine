@@ -312,9 +312,9 @@ Earlier drafts chose Python with server-rendered HTMX pages. We switched before 
 | **M5 Conflict** | Espionage, poaching, lawsuits with the LLM judge, takeovers, consortiums |
 | **M6 First real round** | Balancing, admin panel, round chronicle, playtest with friends |
 
-## 10. Open questions
+## 10. Decisions
 
-- Tick length (15 min?) and round length (5 weeks?).
-- Should NPCs take part in the final score, or only be scenery?
-- How public are negotiation transcripts: never, at round end, or opt-in?
-- Mobile-first UI or desktop-first?
+- **Tick and round length (#41):** 1 tick = 15 minutes, a round lasts 35 game days; the speed stays adjustable per round.
+- **NPCs in the score (#42):** scenery only. NPC corporations are not ranked and win no titles.
+- **Negotiation transcripts (#43):** private during the round, public on the results page once it is over (every thread in which a message was written).
+- **UI (#44):** mobile-first. Screens are designed for the phone first; the desktop gets a wider layout of the same screens.

@@ -237,7 +237,18 @@ func (s *Server) roundResults(w http.ResponseWriter, r *http.Request, account *a
 		s.fail(w, r, err)
 		return
 	}
+	negotiations, err := game.Negotiations(r.Context(), s.DB, round.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	names := map[int64]string{}
+	for _, c := range state.Companies {
+		names[c.ID] = c.Name
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
+		"negotiations": negotiations,
+		"names":        names,
 		"round": roundSummary{Round: *round, TicksPerDay: round.TicksPerDay(),
 			MaxPlayers: game.MaxPlayers, Players: len(state.Companies), CompanyID: company},
 		"final":   round.Status == "finished",
