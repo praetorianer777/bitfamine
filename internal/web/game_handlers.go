@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/praetorianer777/bitfamine/internal/advisor"
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/bot"
 	"github.com/praetorianer777/bitfamine/internal/chronicle"
@@ -214,6 +215,12 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 	view.NextTickAt = round.NextTickAt()
 	view.Queued = queued
 	view.Events = events
+	note, err := advisor.Latest(ctx, s.DB, round.ID, companyID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	view.Advisor = note
 	view.News = news
 	writeJSON(w, http.StatusOK, view)
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"github.com/praetorianer777/bitfamine/internal/advisor"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
@@ -29,6 +30,8 @@ type roundView struct {
 	// News are the latest public statements of NPC corporations and world
 	// events, newest first.
 	News []game.StoredEvent `json:"news"`
+	// Advisor is the company's latest note from its advisor.
+	Advisor *advisor.Note `json:"advisor"`
 	// WorldEvents are the world events running now.
 	WorldEvents []engine.WorldEvent `json:"world_events"`
 	Companies   []companyRef        `json:"companies"`

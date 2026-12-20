@@ -195,7 +195,7 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 
 ### 5.11 The advisor
 
-Every player has a personal advisor (default persona: a dry, sarcastic butler). After each day the advisor writes a short private summary of the player's situation with one or two suggestions that the engine computed (e.g. "your fab is idle 40 % of the time"). The LLM only provides the tone.
+Every player has a personal advisor (default persona: a dry, sarcastic butler). After each day the advisor writes a short private summary of the player's situation with one or two suggestions that the engine computed (e.g. "your fab is idle 40 % of the time"). The LLM only provides the tone. Built: an `advisor` job per human player after each midnight (internal/advisor) compares the company with the day before (capital, sales, costs, units made and sold) and picks at most two hints from its own state: bills above capital, idle buildings and why, short deliveries, loans due, unsold stock, a full warehouse. Without the LLM the overview card shows the figures and hints from templates.
 
 ### 5.12 Round chronicle
 
