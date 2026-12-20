@@ -23,6 +23,7 @@ import { Advisor } from "../game/Advisor";
 import { Buildings, Constructions } from "../game/Buildings";
 import { Contracts } from "../game/Contracts";
 import { Courier } from "../game/Courier";
+import { Court } from "../game/Court";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
@@ -563,6 +564,33 @@ function PressRelease({ view, act }: { view: RoundView; act: Act }) {
   );
 }
 
+function VerdictNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
+  const { t, label, credits } = useI18n();
+  const p = e.payload;
+  const vars = {
+    plaintiff: String(p.plaintiff ?? ""),
+    defendant: String(p.defendant ?? ""),
+    kind: label(`court.kinds.${p.kind}`, String(p.kind ?? "")),
+    damages: credits(Math.abs(Number(p.damages ?? 0))),
+  };
+  return (
+    <li className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-semibold text-warn">{t("court.newsHeadline", vars)}</span>
+        {p.wire === true && <Badge>{t("dashboard.newsWire")}</Badge>}
+        <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+      </div>
+      <p className="border-l-2 border-warn/40 pl-3">
+        {String(p.text ?? "") ||
+          label(`court.verdictText.${p.verdict}`, String(p.verdict ?? ""), vars)}
+      </p>
+      <p className="text-xs text-muted">
+        {label(`court.verdicts.${p.verdict}`, String(p.verdict ?? ""))}
+      </p>
+    </li>
+  );
+}
+
 function PressNews({ e, when }: { e: GameEvent; when: (tick: number) => string }) {
   const { t, number } = useI18n();
   const d = useDescribe();
@@ -640,6 +668,8 @@ function News({ view }: { view: RoundView }) {
               <WorldEventNews key={e.id} e={e} when={when} />
             ) : e.kind === "press_release" || e.kind === "release_rated" ? (
               <PressNews key={e.id} e={e} when={when} />
+            ) : e.kind === "verdict" ? (
+              <VerdictNews key={e.id} e={e} when={when} />
             ) : e.kind === "antitrust_fine" ? (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -880,6 +910,7 @@ export function Round() {
               <Costs view={data} />
               <Loans view={data} act={act} />
               <Espionage view={data} act={act} />
+              <Court view={data} act={act} />
               <Rivals view={data} />
             </>
           }

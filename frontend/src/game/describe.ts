@@ -87,6 +87,10 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "raise_security":
         return t("game.actions.raise_security");
+      case "sue":
+        return t("game.actions.sue", { kind: label(`court.kinds.${p.kind}`, String(p.kind)) });
+      case "suit_statement":
+        return t("game.actions.suit_statement");
       case "plant_rumor":
         return t("game.actions.plant_rumor");
       case "take_loan":
@@ -297,6 +301,19 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "antitrust_fine":
         return t("game.events.antitrust_fine", { fine: money(p.fine) });
+      case "sue_done":
+        return t("game.events.sue_done", {
+          defendant: String(p.defendant ?? ""),
+          evidence: num(p.evidence),
+          cost: money(p.cost),
+        });
+      case "sued":
+        return t("game.events.sued", {
+          plaintiff: String(p.plaintiff ?? ""),
+          kind: label(`court.kinds.${p.kind}`, String(p.kind)),
+        });
+      case "suit_statement_done":
+        return t("game.events.suit_statement_done");
       case "spy_caught":
         return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
       case "raise_security_done":

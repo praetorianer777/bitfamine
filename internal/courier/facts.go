@@ -61,6 +61,9 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "verdict":
+		return fmt.Sprintf("Court: in the %s suit of %s against %s the verdict is %s; damages %s cr.",
+			f.Text, f.Company, f.Other, strings.ReplaceAll(f.Event, "_", " "), cr(f.Value))
 	case "antitrust":
 		return fmt.Sprintf("The regulator fined %s %s cr for price dumping.", f.Company, cr(f.Value))
 	case "rumor":
@@ -86,7 +89,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -115,6 +118,10 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Cred     int64  `json:"credibility"`
 			Subject  int64  `json:"subject"`
 			Fine     int64  `json:"fine"`
+			Verdict  string `json:"verdict"`
+			Plaint   string `json:"plaintiff"`
+			Defend   string `json:"defendant"`
+			Damages  int64  `json:"damages"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -135,6 +142,9 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "verdict":
+			facts = append(facts, Fact{Kind: "verdict", Company: p.Plaint, Other: p.Defend, Event: p.Verdict,
+				Value: p.Damages, Text: p.Kind, weight: 75})
 		case "antitrust_fine":
 			facts = append(facts, Fact{Kind: "antitrust", Company: name(company), Value: p.Fine, weight: 80})
 		case "rumor":

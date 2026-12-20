@@ -24,6 +24,8 @@ var actions = map[string]handler{
 	"check_rumor":    checkRumor,
 	"poach":          poach,
 	"spy":            spy,
+	"sue":            sue,
+	"suit_statement": suitStatement,
 	"raise_security": raiseSecurity,
 	"plant_rumor":    plantRumor,
 
@@ -137,6 +139,8 @@ func perform(w *World, action Action, events *[]Event) error {
 			return startWorldEvent(w, action.Params, events)
 		case "rate_release":
 			return rateRelease(w, action.Params, events)
+		case "verdict":
+			return giveVerdict(w, action.Params, events)
 		}
 		return reject("unknown_action")
 	}

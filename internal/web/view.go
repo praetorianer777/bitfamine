@@ -33,6 +33,11 @@ type roundView struct {
 	// Rumors are the rumors going round, with their truth only for those
 	// who checked them.
 	Rumors []rumorView `json:"rumors"`
+	// Lawsuits are the cases the company is party to, newest first.
+	Lawsuits []lawsuitView `json:"lawsuits"`
+	// Evidence counts, per rival and kind of suit, the evidence the company
+	// could sue over now.
+	Evidence map[int64]map[string]int `json:"evidence"`
 	// Advisor is the company's latest note from its advisor.
 	Advisor *advisor.Note `json:"advisor"`
 	// WorldEvents are the world events running now.
@@ -114,6 +119,58 @@ type rumorView struct {
 	True    *bool  `json:"true,omitempty"`
 	Planter string `json:"planter,omitempty"`
 	Mine    bool   `json:"mine"`
+}
+
+type lawsuitView struct {
+	ID          int64  `json:"id"`
+	Kind        string `json:"kind"`
+	Plaintiff   string `json:"plaintiff"`
+	Defendant   string `json:"defendant"`
+	Plaintive   bool   `json:"plaintive"`
+	Evidence    int    `json:"evidence"`
+	HearingTick int64  `json:"hearing_tick"`
+	Stated      bool   `json:"stated"`
+	Verdict     string `json:"verdict,omitempty"`
+	Damages     int64  `json:"damages"`
+}
+
+func lawsuitViews(w *engine.World, companyID int64) ([]lawsuitView, map[int64]map[string]int) {
+	out := []lawsuitView{}
+	name := func(id int64) string {
+		if c := w.Company(id); c != nil {
+			return c.Name
+		}
+		return ""
+	}
+	for i := len(w.Lawsuits) - 1; i >= 0; i-- {
+		l := w.Lawsuits[i]
+		if l.Plaintiff != companyID && l.Defendant != companyID {
+			continue
+		}
+		_, stated := l.Statements[companyID]
+		v := lawsuitView{ID: l.ID, Kind: l.Kind, Plaintiff: name(l.Plaintiff), Defendant: name(l.Defendant),
+			Plaintive: l.Plaintiff == companyID, Evidence: len(l.Evidence), HearingTick: l.HearingTick, Stated: stated,
+			Damages: l.Damages}
+		if !l.Open() {
+			v.Verdict = engine.Verdicts[l.Verdict]
+		}
+		out = append(out, v)
+	}
+	evidence := map[int64]map[string]int{}
+	for _, c := range w.Companies {
+		if c.ID == companyID || c.IsNPC {
+			continue
+		}
+		for _, kind := range engine.SuitKindList {
+			if n := len(engine.UsableEvidence(w, companyID, c.ID, kind)); n > 0 {
+				if evidence[c.ID] == nil {
+					evidence[c.ID] = map[string]int{}
+				}
+				evidence[c.ID][kind] = n
+			}
+		}
+	}
+	return out, evidence
 }
 
 func securityCost(c *engine.Company) int64 {
@@ -281,6 +338,8 @@ type rules struct {
 	SpyCost           int64             `json:"spy_cost"`
 	SpyMissions       []string          `json:"spy_missions"`
 	SecurityUpkeep    int64             `json:"security_upkeep"`
+	FilingCost        int64             `json:"filing_cost"`
+	SuitKinds         []string          `json:"suit_kinds"`
 	MaxPoach          int64             `json:"max_poach"`
 	MaxRelease        int64             `json:"max_release"`
 	Contracts         contractRules     `json:"contracts"`
@@ -483,6 +542,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		SpyCost:           engine.SpyCost,
 		SpyMissions:       engine.SpyMissions,
 		SecurityUpkeep:    engine.SecurityUpkeepPerDay,
+		FilingCost:        engine.FilingCost,
+		SuitKinds:         engine.SuitKindList,
 		MaxPoach:          engine.MaxPoach,
 		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{
@@ -494,5 +555,6 @@ func buildView(w *engine.World, companyID int64) roundView {
 			MaxStatement: engine.MaxStatement,
 		},
 	}
+	view.Lawsuits, view.Evidence = lawsuitViews(w, companyID)
 	return view
 }
