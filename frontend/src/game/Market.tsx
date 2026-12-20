@@ -8,6 +8,35 @@ import type { MarketRow, Params, RoundView } from "./types";
 type Act = (kind: string, params: Params) => Promise<boolean>;
 type Draft = { side: "buy" | "sell"; item: string; price: number } | null;
 
+/** A line of the quoted prices at past midnights, with today's on the right. */
+function Sparkline({ prices, label }: { prices: number[]; label: string }) {
+  if (prices.length < 2) return null;
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const span = high - low || 1;
+  const points = prices
+    .map((p, i) => `${(i / (prices.length - 1)) * 100},${22 - ((p - low) / span) * 20}`)
+    .join(" ");
+  const rising = (prices.at(-1) ?? 0) >= (prices[0] ?? 0);
+  return (
+    <svg
+      viewBox="0 0 100 24"
+      preserveAspectRatio="none"
+      className="h-8 w-full"
+      role="img"
+      aria-label={label}
+    >
+      <polyline
+        points={points}
+        fill="none"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+        className={rising ? "stroke-good" : "stroke-bad"}
+      />
+    </svg>
+  );
+}
+
 function ItemCard({
   row,
   view,
@@ -58,6 +87,10 @@ function ItemCard({
           </span>
         )}
       </p>
+      <Sparkline
+        prices={row.history}
+        label={t("dashboard.priceHistory", { days: number(row.history.length) })}
+      />
       <div className="mt-auto flex flex-wrap gap-2">
         <Button
           size="sm"

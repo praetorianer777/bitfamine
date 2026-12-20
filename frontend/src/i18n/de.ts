@@ -135,6 +135,7 @@ export const de: Messages = {
     worldBuys: "Welt kauft für",
     worldSells: "Welt verkauft für",
     lastTrade: "Letzter Handel",
+    priceHistory: "Preisverlauf der letzten {days} Tage",
     quickSell: "Verkaufen",
     quickBuy: "Kaufen",
     ordersTitle: "Deine offenen Orders",
