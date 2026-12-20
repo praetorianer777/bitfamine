@@ -1,0 +1,199 @@
+// Package courier writes the Memory Courier, the daily trade paper: the
+// engine's facts of the day before, ranked, and the LLM's text around them,
+// or the facts alone for the client's templates when the LLM is off.
+package courier
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/praetorianer777/bitfamine/internal/db"
+	"github.com/praetorianer777/bitfamine/internal/deal"
+	"github.com/praetorianer777/bitfamine/internal/engine"
+	"github.com/praetorianer777/bitfamine/internal/score"
+)
+
+// MaxFacts is how many facts an edition reports.
+const MaxFacts = 8
+
+// Fact is one thing that happened. Money is in cents.
+type Fact struct {
+	Kind    string `json:"kind"`
+	Company string `json:"company,omitempty"`
+	Other   string `json:"other,omitempty"`
+	Item    string `json:"item,omitempty"`
+	Event   string `json:"event,omitempty"`
+	Amount  int64  `json:"amount,omitempty"`
+	Days    int64  `json:"days,omitempty"`
+	Percent int64  `json:"percent,omitempty"`
+	Price   int64  `json:"price,omitempty"`
+	Value   int64  `json:"value,omitempty"`
+	Level   int64  `json:"level,omitempty"`
+	Text    string `json:"text,omitempty"`
+	weight  int64
+}
+
+// Describe is the fact as the LLM reads it.
+func (f Fact) Describe() string {
+	cr := engine.FormatCredits
+	switch f.Kind {
+	case "world_event":
+		return fmt.Sprintf("World event %s: %s %+d %% for %d days (%s).", f.Event, deal.ItemName(f.Item), f.Percent, f.Days, f.Text)
+	case "price_move":
+		return fmt.Sprintf("The price of %s moved %+d %% to %s cr.", deal.ItemName(f.Item), f.Percent, cr(f.Price))
+	case "volume":
+		return fmt.Sprintf("The most traded item was %s: %d units for %s cr.", deal.ItemName(f.Item), f.Amount, cr(f.Value))
+	case "contract_signed":
+		return fmt.Sprintf("%s signed to deliver %d %s a day for %d days to %s at %s cr each.",
+			f.Company, f.Amount, deal.ItemName(f.Item), f.Days, f.Other, cr(f.Price))
+	case "contract_broken":
+		return fmt.Sprintf("The %s contract between %s (seller) and %s (buyer) broke.", deal.ItemName(f.Item), f.Company, f.Other)
+	case "liquidated":
+		return fmt.Sprintf("The bank sold off assets of %s, whose capital stayed below zero.", f.Company)
+	case "construction":
+		return fmt.Sprintf("%s finished a %s at level %d.", f.Company, strings.ReplaceAll(f.Event, "_", " "), f.Level)
+	case "statement":
+		return fmt.Sprintf("%s said: %q", f.Company, f.Text)
+	case "leader":
+		return fmt.Sprintf("%s leads the round, worth %s cr.", f.Company, cr(f.Value))
+	}
+	return ""
+}
+
+// Gather collects the facts of the day that ended at the world's tick, a
+// midnight, most important first.
+func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) ([]Fact, error) {
+	from, to := w.Tick-w.TicksPerDay, w.Tick
+	name := func(id int64) string {
+		if c := w.Company(id); c != nil {
+			return c.Name
+		}
+		return ""
+	}
+	var facts []Fact
+	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
+		WHERE round_id = ? AND tick > ? AND tick <= ?
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade') ORDER BY id`,
+		roundID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	volume := map[string][2]int64{}
+	for rows.Next() {
+		var kind string
+		var company int64
+		var data []byte
+		if err := rows.Scan(&kind, &company, &data); err != nil {
+			return nil, err
+		}
+		var p struct {
+			Kind     string `json:"kind"`
+			Item     string `json:"item"`
+			Percent  int64  `json:"percent"`
+			Days     int64  `json:"days"`
+			Headline string `json:"headline"`
+			Text     string `json:"text"`
+			Level    int64  `json:"level"`
+			Amount   int64  `json:"amount"`
+			Price    int64  `json:"price"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil {
+			return nil, err
+		}
+		switch kind {
+		case "world_event":
+			facts = append(facts, Fact{Kind: kind, Event: p.Kind, Item: p.Item, Percent: p.Percent, Days: p.Days,
+				Text: p.Headline, weight: 90})
+		case "statement":
+			facts = append(facts, Fact{Kind: kind, Company: name(company), Text: p.Text, weight: 30})
+		case "liquidated":
+			facts = append(facts, Fact{Kind: kind, Company: name(company), weight: 85})
+		case "building_completed":
+			if p.Level >= 3 || p.Kind == "data_hall" || p.Kind == "fab" {
+				facts = append(facts, Fact{Kind: "construction", Company: name(company), Event: p.Kind, Level: p.Level,
+					weight: 30 + p.Level})
+			}
+		case "trade":
+			v := volume[p.Item]
+			volume[p.Item] = [2]int64{v[0] + p.Amount, v[1] + p.Amount*p.Price}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var top string
+	for item, v := range volume {
+		if top == "" || v[1] > volume[top][1] || v[1] == volume[top][1] && item < top {
+			top = item
+		}
+	}
+	if top != "" {
+		facts = append(facts, Fact{Kind: "volume", Item: top, Amount: volume[top][0], Value: volume[top][1], weight: 20})
+	}
+	for _, item := range engine.SegmentItems {
+		h := w.Market.History[item]
+		if len(h) < 2 || h[len(h)-2] == 0 {
+			continue
+		}
+		before, now := h[len(h)-2], h[len(h)-1]
+		if pct := (now - before) * 100 / before; pct >= 10 || pct <= -10 {
+			facts = append(facts, Fact{Kind: "price_move", Item: item, Percent: pct, Price: now, weight: 45 + min(40, abs(pct))})
+		}
+	}
+	for _, k := range w.Contracts {
+		t := k.Terms
+		switch {
+		case k.SignedTick > from && k.SignedTick <= to:
+			facts = append(facts, Fact{Kind: "contract_signed", Company: name(t.Seller), Other: name(t.Buyer), Item: t.Item,
+				Amount: t.UnitsPerDay, Days: t.Days, Price: t.Price, weight: 55 + min(20, t.UnitsPerDay*t.Days*t.Price/(10_000*engine.Credit))})
+		case k.Status == engine.ContractBroken && k.EndTick > from && k.EndTick <= to:
+			facts = append(facts, Fact{Kind: "contract_broken", Company: name(t.Seller), Other: name(t.Buyer), Item: t.Item, weight: 70})
+		}
+	}
+	if standings := score.Compute(w).Standings; len(standings) > 0 {
+		facts = append(facts, Fact{Kind: "leader", Company: standings[0].Name, Value: standings[0].Value, weight: 40})
+	}
+	slices.SortStableFunc(facts, func(a, b Fact) int { return cmp.Compare(b.weight, a.weight) })
+	statements := 0
+	facts = slices.DeleteFunc(facts, func(f Fact) bool {
+		if f.Kind != "statement" {
+			return false
+		}
+		statements++
+		return statements > 2
+	})
+	return facts[:min(len(facts), MaxFacts)], nil
+}
+
+func abs(n int64) int64 { return max(n, -n) }
+
+// Bundle is the facts as the LLM reads them, one per line.
+func Bundle(day int64, facts []Fact) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Facts of day %d:\n", day)
+	for _, f := range facts {
+		fmt.Fprintf(&b, "- %s\n", f.Describe())
+	}
+	if len(facts) == 0 {
+		b.WriteString("- A quiet day: nothing of note happened.\n")
+	}
+	return b.String()
+}
+
+// Names are the companies the facts mention.
+func Names(facts []Fact) []string {
+	var out []string
+	for _, f := range facts {
+		for _, n := range []string{f.Company, f.Other} {
+			if n != "" && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}

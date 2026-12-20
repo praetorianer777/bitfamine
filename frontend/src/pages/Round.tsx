@@ -19,6 +19,7 @@ import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading, Select } from "../components/ui";
 import { Buildings, Constructions } from "../game/Buildings";
 import { Contracts } from "../game/Contracts";
+import { Courier } from "../game/Courier";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { Market } from "../game/Market";
@@ -30,13 +31,14 @@ import { statusTone } from "./Home";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
-const tabs = ["overview", "plant", "market", "contracts", "company"] as const;
+const tabs = ["overview", "plant", "market", "contracts", "courier", "company"] as const;
 type Tab = (typeof tabs)[number];
 const tabIcons: Record<Tab, LucideIcon> = {
   overview: LayoutDashboard,
   plant: Factory,
   market: Landmark,
   contracts: Handshake,
+  courier: Newspaper,
   company: Users,
 };
 
@@ -630,6 +632,7 @@ export function Round() {
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
       {tab === "contracts" && <Contracts view={data} act={act} />}
+      {tab === "courier" && <Courier roundId={data.round.id} />}
       {tab === "company" && (
         <Columns
           main={

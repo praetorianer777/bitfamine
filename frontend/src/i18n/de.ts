@@ -168,6 +168,7 @@ export const de: Messages = {
       plant: "Werk",
       market: "Börse",
       contracts: "Verträge",
+      courier: "Zeitung",
       company: "Firma",
     },
     dayOf: "Tag {day}/{days}",
@@ -684,6 +685,45 @@ export const de: Messages = {
       failed: "gescheitert",
       pending: "wartet",
       running: "läuft",
+    },
+  },
+  courier: {
+    title: "The Memory Courier",
+    edition: "Morgenausgabe, Tag {day}",
+    archive: "Ausgabe wählen",
+    none: "Die erste Ausgabe erscheint am Morgen des zweiten Tages.",
+    quiet: "Ein ruhiger Tag. Die Redaktion hat Kaffee getrunken.",
+    error: "Die Zeitung konnte nicht geladen werden.",
+    commentary: "Marktkommentar",
+    letter: "Leserbrief",
+    facts: {
+      world_event: { title: "{event}", body: "{text}" },
+      price_move: {
+        title: "{item}: {percent} %",
+        body: "Der Preis für {item} steht jetzt bei {price}.",
+      },
+      volume: {
+        title: "Am meisten gehandelt: {item}",
+        body: "{amount} Einheiten wechselten für {value} den Besitzer.",
+      },
+      contract_signed: {
+        title: "{company} liefert an {other}",
+        body: "{amount} {item} am Tag für {days} Tage, je {price}.",
+      },
+      contract_broken: {
+        title: "Vertrag geplatzt",
+        body: "Der Liefervertrag über {item} zwischen {company} und {other} ist gebrochen.",
+      },
+      liquidated: {
+        title: "Die Bank greift bei {company} durch",
+        body: "Nach zwei Nächten im Minus wurden Ware und Gebäude verkauft.",
+      },
+      construction: {
+        title: "{company} baut aus",
+        body: "{building} auf Stufe {level} ist fertig.",
+      },
+      statement: { title: "{company} meldet sich zu Wort", body: "„{text}“" },
+      leader: { title: "{company} führt", body: "Firmenwert: {value}." },
     },
   },
   worldEvents: {

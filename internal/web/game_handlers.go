@@ -11,6 +11,7 @@ import (
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/bot"
+	"github.com/praetorianer777/bitfamine/internal/courier"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/npc"
@@ -546,4 +547,31 @@ func (s *Server) adminRoundOperation(w http.ResponseWriter, r *http.Request, _ *
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// roundCourier serves an edition of the round's Memory Courier, the latest
+// unless ?day= names one, with the days that have an edition. The paper is
+// public, like the news.
+func (s *Server) roundCourier(w http.ResponseWriter, r *http.Request, account *auth.Account) {
+	id, ok := pathID(r, "id")
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	round, err := game.GetRound(r.Context(), s.DB, id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if round == nil {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	day, _ := strconv.ParseInt(r.URL.Query().Get("day"), 10, 64)
+	edition, days, err := courier.Load(r.Context(), s.DB, round.ID, max(0, day))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"edition": edition, "days": days})
 }
