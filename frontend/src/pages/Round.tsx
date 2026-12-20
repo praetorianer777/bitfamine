@@ -31,6 +31,7 @@ import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
 import { Rumors } from "../game/Rumors";
+import { Shares } from "../game/Shares";
 import type { GameEvent, Params, RoundView } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
@@ -735,6 +736,20 @@ function News({ view }: { view: RoundView }) {
                   })}
                 </p>
               </li>
+            ) : e.kind === "takeover" || e.kind === "independence" ? (
+              <li key={e.id} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-hot">
+                    {t(`shares.news.${e.kind}` as "shares.news.takeover", {
+                      parent: String(e.payload.parent ?? ""),
+                      subsidiary: String(e.payload.subsidiary ?? ""),
+                      name: String(e.payload.name ?? ""),
+                      held: String(e.payload.held ?? ""),
+                    })}
+                  </span>
+                  <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+                </div>
+              </li>
             ) : e.kind === "gray_scandal" ? (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -999,6 +1014,7 @@ export function Round() {
               <Loans view={data} act={act} />
               <Espionage view={data} act={act} />
               <Court view={data} act={act} />
+              <Shares view={data} act={act} />
               <Rivals view={data} />
             </>
           }

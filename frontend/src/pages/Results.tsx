@@ -20,6 +20,7 @@ type Standing = {
   buildings: number;
   debt: number;
   contracts: number;
+  shares: number;
   market_share_bps: number;
   reputation: number;
   value_points: number;
@@ -254,6 +255,8 @@ export function Results() {
                     buildings: credits(s.buildings),
                   })}
                   {s.debt > 0 && ` − ${t("results.debtPart", { debt: credits(s.debt) })}`}
+                  {s.shares !== 0 &&
+                    ` ${s.shares > 0 ? "+" : "−"} ${t("results.sharesPart", { value: credits(Math.abs(s.shares)) })}`}
                   {s.contracts !== 0 &&
                     ` ${s.contracts > 0 ? "+" : "−"} ${t("results.contractsPart", { value: credits(Math.abs(s.contracts)) })}`}
                 </p>

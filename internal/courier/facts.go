@@ -61,6 +61,11 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "takeover":
+		return fmt.Sprintf("Takeover: %s now holds %d of 100 shares of %s, which plays on as its subsidiary.",
+			f.Company, f.Amount, f.Other)
+	case "independence":
+		return fmt.Sprintf("%s bought back its shares and is independent of %s again.", f.Company, f.Other)
 	case "gray_scandal":
 		return fmt.Sprintf("Scandal: %d %s that %s bought on the gray market turned out to be relabeled %s.",
 			f.Amount, deal.ItemName(f.Item), f.Company, deal.ItemName(f.Other))
@@ -97,7 +102,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'independence') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -134,6 +139,10 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Answer   string `json:"answer"`
 			Rep      int64  `json:"reputation"`
 			Real     string `json:"real"`
+			Parent   string `json:"parent"`
+			Sub      string `json:"subsidiary"`
+			Held     int64  `json:"held"`
+			Name     string `json:"name"`
 			Units    int64  `json:"units"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
@@ -155,6 +164,10 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "takeover":
+			facts = append(facts, Fact{Kind: "takeover", Company: p.Parent, Other: p.Sub, Amount: p.Held, weight: 95})
+		case "independence":
+			facts = append(facts, Fact{Kind: "independence", Company: p.Name, Other: p.Parent, weight: 80})
 		case "gray_scandal":
 			facts = append(facts, Fact{Kind: "gray_scandal", Company: name(company), Item: p.Item, Other: p.Real,
 				Amount: p.Units, weight: 80})

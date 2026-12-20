@@ -95,6 +95,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.answer_interview");
       case "test_gray":
         return t("game.actions.test_gray");
+      case "buy_shares":
+        return t("game.actions.buy_shares", { shares: num(p.shares) });
+      case "buy_back":
+        return t("game.actions.buy_back", { shares: num(p.shares) });
       case "buy_gray":
         return t("game.actions.buy_gray", { units: num(p.units) });
       case "plant_rumor":
@@ -344,6 +348,37 @@ export function useDescribe(buildings: Building[] = []) {
           units: num(p.units),
           item: item(p.item),
           cost: money(p.cost),
+        });
+      case "buy_shares_done":
+        return t(p.takeover ? "game.events.takeover_done" : "game.events.buy_shares_done", {
+          shares: num(p.shares),
+          target: String(p.target ?? ""),
+          held: num(p.held),
+          cost: money(p.cost),
+        });
+      case "shares_bought_by":
+        return t(p.takeover ? "game.events.taken_over" : "game.events.shares_bought_by", {
+          buyer: String(p.buyer ?? ""),
+          shares: num(p.shares),
+          held: num(p.held),
+          cost: money(p.cost),
+        });
+      case "buy_back_done":
+        return t(p.independent ? "game.events.independent" : "game.events.buy_back_done", {
+          shares: num(p.shares),
+          cost: money(p.cost),
+        });
+      case "shares_bought_back":
+        return t("game.events.shares_bought_back", { shares: num(p.shares), cost: money(p.cost) });
+      case "dividend_paid":
+        return t("game.events.dividend_paid", {
+          parent: String(p.parent ?? ""),
+          amount: money(p.amount),
+        });
+      case "dividend_received":
+        return t("game.events.dividend_received", {
+          subsidiary: String(p.subsidiary ?? ""),
+          amount: money(p.amount),
         });
       case "gray_defects":
         return t("game.events.gray_defects", {

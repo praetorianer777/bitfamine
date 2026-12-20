@@ -126,3 +126,15 @@ func TestOpenContractsCountTowardValue(t *testing.T) {
 		t.Errorf("buyer %d", got)
 	}
 }
+
+func TestSharesMoveValueToTheHolder(t *testing.T) {
+	w := world(t, "fab_startup", "broker")
+	before := Compute(w)
+	w.Companies[1].Shares = map[int64]int64{w.Companies[0].ID: 60}
+	after := Compute(w)
+	a, b := byID(after, w.Companies[0].ID), byID(after, w.Companies[1].ID)
+	stake := byID(before, w.Companies[1].ID).Value * 60 / engine.TotalShares
+	if a.Shares != stake || b.Shares != -stake || a.Value+b.Value != byID(before, w.Companies[0].ID).Value+byID(before, w.Companies[1].ID).Value {
+		t.Errorf("holder %+v, held %+v, stake %d", a, b, stake)
+	}
+}

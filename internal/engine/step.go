@@ -24,6 +24,8 @@ var actions = map[string]handler{
 	"answer_interview": answerInterview,
 	"test_gray":        testGray,
 	"buy_gray":         buyGray,
+	"buy_shares":       buyShares,
+	"buy_back":         buyBack,
 	"check_rumor":      checkRumor,
 	"poach":            poach,
 	"spy":              spy,
@@ -95,6 +97,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
 		payDay(w, &events)
+		payDividends(w, &events)
 		settleLoans(w, &events)
 		checkDumping(w, &events)
 		dailyMarket(w)
@@ -164,6 +167,9 @@ func perform(w *World, action Action, events *[]Event) error {
 	run, ok := actions[action.Kind]
 	if !ok {
 		return reject("unknown_action")
+	}
+	if againstParent(c, action) {
+		return reject("parent_company")
 	}
 	payload, err := run(w, c, action.Params)
 	if err != nil {

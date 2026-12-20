@@ -36,6 +36,8 @@ type roundView struct {
 	// Gray are the gray market's listings; the quality only for companies
 	// that tested them.
 	Gray []grayView `json:"gray"`
+	// Shares are the player companies' share registers.
+	Shares []shareView `json:"shares"`
 	// Interview is the Courier's interview waiting for the company's answer.
 	Interview *engine.Interview `json:"interview,omitempty"`
 	// Lawsuits are the cases the company is party to, newest first.
@@ -183,6 +185,39 @@ func securityCost(c *engine.Company) int64 {
 		return 0
 	}
 	return engine.SecurityCost(c.Security + 1)
+}
+
+type shareView struct {
+	ID      int64           `json:"id"`
+	Name    string          `json:"name"`
+	Price   int64           `json:"price"`
+	Own     int64           `json:"own"`
+	Holders map[int64]int64 `json:"holders"`
+	Parent  int64           `json:"parent,omitempty"`
+	// BoughtToday is how many shares of this company the viewer bought today.
+	BoughtToday int64 `json:"bought_today"`
+}
+
+func shareViews(w *engine.World, companyID int64) []shareView {
+	out := []shareView{}
+	me := w.Company(companyID)
+	day := w.Tick / w.TicksPerDay
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.IsNPC {
+			continue
+		}
+		v := shareView{ID: c.ID, Name: c.Name, Price: engine.SharePrice(w, c), Own: c.OwnShares(),
+			Holders: map[int64]int64{}, Parent: c.ParentID}
+		for id, n := range c.Shares {
+			v.Holders[id] = n
+		}
+		if me != nil && me.SharesDay.Day == day {
+			v.BoughtToday = me.SharesDay.Bought[c.ID]
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 type grayView struct {
@@ -363,6 +398,9 @@ type rules struct {
 	PressReleaseCost  int64             `json:"press_release_cost"`
 	RumorCheckCost    int64             `json:"rumor_check_cost"`
 	GrayTestCost      int64             `json:"gray_test_cost"`
+	MaxSharesPerDay   int64             `json:"max_shares_per_day"`
+	ControlShares     int64             `json:"control_shares"`
+	BuyBackPremium    int64             `json:"buy_back_premium"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
 	RumorKinds        []string          `json:"rumor_kinds"`
 	PoachBonus        int64             `json:"poach_bonus"`
@@ -390,6 +428,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
+		Shares:      shareViews(w, companyID),
 		Offers:      []engine.Offer{},
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
@@ -570,6 +609,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		PressReleaseCost:  engine.PressReleaseCost,
 		RumorCheckCost:    engine.RumorCheckCost,
 		GrayTestCost:      engine.GrayTestCost,
+		MaxSharesPerDay:   engine.MaxSharesPerDay,
+		ControlShares:     engine.ControlShares,
+		BuyBackPremium:    engine.BuyBackPremium,
 		RumorPlantCost:    engine.RumorPlantCost,
 		RumorKinds:        engine.RumorKinds,
 		PoachBonus:        engine.HireCost * engine.PoachBonusMultiple,

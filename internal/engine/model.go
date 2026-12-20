@@ -96,6 +96,11 @@ type Company struct {
 	Loans   []Loan `json:"loans,omitempty"`
 	// Day is what the company sold since midnight, for the dumping check.
 	Day DayTrade `json:"day,omitempty"`
+	// Shares maps the companies holding shares of this one to how many.
+	Shares map[int64]int64 `json:"shares,omitempty"`
+	// ParentID is the company that took this one over, 0 if independent.
+	ParentID  int64     `json:"parent_id,omitempty"`
+	SharesDay SharesDay `json:"shares_day,omitzero"`
 	// GrayLots are gray market purchases whose quality has not shown yet.
 	GrayLots []GrayLot `json:"gray_lots,omitempty"`
 	// Distrust is how much an NPC corporation distrusts each company that
@@ -339,6 +344,8 @@ func (w *World) Clone() *World {
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		c.Distrust = maps.Clone(c.Distrust)
 		c.GrayLots = slices.Clone(c.GrayLots)
+		c.Shares = maps.Clone(c.Shares)
+		c.SharesDay.Bought = maps.Clone(c.SharesDay.Bought)
 		c.Day.Sold = cloneMap(c.Day.Sold)
 		c.Day.Dumped = cloneMap(c.Day.Dumped)
 		if c.NPC != nil {
