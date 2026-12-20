@@ -21,7 +21,11 @@ export function Consortium({ view, act }: { view: RoundView; act: Act }) {
   const [confirm, setConfirm] = useState(false);
   const cents = amount * 100;
   return (
-    <Card title={t("consortium.title")} icon={<Handshake className="size-4" />}>
+    <Card
+      title={t("consortium.title")}
+      icon={<Handshake className="size-4" />}
+      collapsible={!mine && invites.length === 0}
+    >
       <p className="text-xs text-muted">{t("consortium.hint")}</p>
       {mine ? (
         <div className="mt-2 space-y-3 text-sm">

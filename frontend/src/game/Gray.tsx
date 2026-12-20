@@ -64,7 +64,7 @@ function Listing({ view, act, l }: { view: RoundView; act: Act; l: RoundView["gr
 export function Gray({ view, act }: { view: RoundView; act: Act }) {
   const { t } = useI18n();
   return (
-    <Card title={t("gray.title")} icon={<PackageSearch className="size-4" />}>
+    <Card title={t("gray.title")} icon={<PackageSearch className="size-4" />} collapsible>
       <p className="text-xs text-muted">{t("gray.hint")}</p>
       {view.gray.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{t("gray.none")}</p>
