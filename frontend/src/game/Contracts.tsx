@@ -331,6 +331,7 @@ function Offers({
                   ? t("contracts.from", { name: name(o.from) })
                   : t("contracts.to", { name: name(o.to) })}
               </Badge>
+              {o.quest && <Badge tone="good">{t("contracts.quest")}</Badge>}
               <span className="text-muted">
                 {t("contracts.round", { round: o.round, max: rounds })}
               </span>

@@ -417,6 +417,9 @@ const (
 	PressJob = "press_rating"
 	// VerdictJob hears a lawsuit; package court handles it.
 	VerdictJob = "verdict"
+	// QuestJob makes a human player a tailored offer; package quest
+	// handles it.
+	QuestJob = "quest"
 )
 
 // OfferAnswerJob answers a contract offer to an NPC corporation or an LLM
@@ -469,6 +472,10 @@ func enqueueLLMTurns(ctx context.Context, tx *sql.Tx, roundID int64, w *engine.W
 			}
 			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: AdvisorJob, SubjectID: c.ID,
 				Priority: jobs.Low, Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay/2)}, now); err != nil {
+				return err
+			}
+			if _, err := jobs.Enqueue(ctx, tx, jobs.Job{RoundID: roundID, Kind: QuestJob, SubjectID: c.ID,
+				Priority: jobs.Low, Payload: payload, DeadlineTick: w.Tick + max(1, w.TicksPerDay/4)}, now); err != nil {
 				return err
 			}
 		}
