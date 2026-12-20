@@ -437,6 +437,8 @@ export const de: Messages = {
       invalid: "der Wert für {field} ist ungültig",
     },
     actionNames: {
+      spy: "Spionage",
+      raise_security: "Sicherheit",
       poach: "Abwerben",
       check_rumor: "Gerücht prüfen",
       plant_rumor: "Gerücht streuen",
@@ -461,6 +463,8 @@ export const de: Messages = {
       cancel_contract: "Kündigung",
     },
     actions: {
+      spy: "Spion schicken: {mission}",
+      raise_security: "Sicherheit erhöhen",
       poach: "{count} Ingenieure abwerben",
       check_rumor: "Gerücht prüfen",
       plant_rumor: "Gerücht streuen",
@@ -488,6 +492,16 @@ export const de: Messages = {
       cancel_contract: "Vertrag #{contract_id} kündigen",
     },
     events: {
+      spy_failed: "Der Spion bei {target} kam mit leeren Händen zurück.",
+      spy_stock: "Lagerbestand bei {target}: {stock}.",
+      spy_plans: "{target} hat {capital} Kapital und baut: {building}.",
+      spy_contracts: "Verträge von {target}: {list}.",
+      spy_sells: "liefert {units} {item}/Tag für {days} Tage zu {price} an {partner}",
+      spy_buys: "kauft {units} {item}/Tag für {days} Tage zu {price} von {partner}",
+      spy_was_caught: "Der Spion wurde erwischt – das ist jetzt ein Beweis gegen dich.",
+      spy_caught:
+        "Deine Sicherheit hat einen Spion von {spy} erwischt. Das ist ein Beweis für eine Klage.",
+      raise_security_done: "Sicherheit auf Stufe {level} erhöht ({cost}).",
       poach_success: "{count} Ingenieure von {target} abgeworben (Handgeld {bonus}).",
       poach_failure:
         "Der Abwerbeversuch bei {target} ist gescheitert; das Handgeld von {bonus} ist weg.",
@@ -771,6 +785,18 @@ export const de: Messages = {
     do: "Abwerben · {cost}",
     hint: "Das Handgeld zahlst du in jedem Fall. Ob die Leute kommen, hängt von der Personalabteilung (Bürostufe) und der Stimmung beim Rivalen ab. Gelingt es, sinkt dort die Moral; scheitert es, kostet es dich Ruf.",
     morale: "Moral der Belegschaft: {morale}/100.",
+  },
+  spy: {
+    title: "Sicherheit & Spionage",
+    security: "Sicherheitsstufe {level}/3",
+    raise: "Erhöhen · {cost}",
+    securityHint:
+      "Jede Stufe senkt die Erfolgschance fremder Spione und erhöht die Chance, sie zu erwischen. Unterhalt {upkeep} pro Stufe und Tag.",
+    target: "Ziel",
+    mission: "Auftrag",
+    send: "Spion schicken · {cost}",
+    hint: "Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat.",
+    missions: { stock: "Lagerbestand", plans: "Kapital und Baupläne", contracts: "Verträge" },
   },
   courier: {
     title: "The Memory Courier",

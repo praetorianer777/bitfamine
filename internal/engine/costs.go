@@ -43,7 +43,7 @@ func costs(w *World, c *Company, ticksLeft int64) Costs {
 				value += LevelCost(b.Kind, b.Level, c.Archetype)
 			}
 		}
-		k.Maintenance = value * MaintenanceBPSPerDay / 10_000
+		k.Maintenance = value*MaintenanceBPSPerDay/10_000 + c.Security*SecurityUpkeepPerDay
 		over := max(0, c.StoredUnits()-c.Capacity("warehouse"))
 		k.Storage = over * StorageCostPerUnitDay
 		k.Interest = c.Debt() * c.InterestBPS() / 10_000

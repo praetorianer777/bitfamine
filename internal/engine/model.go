@@ -94,6 +94,8 @@ type Company struct {
 	// Compute is what the company's halls made since the last midnight.
 	Compute int64  `json:"compute,omitempty"`
 	Loans   []Loan `json:"loans,omitempty"`
+	// Security is the level of the company's security, 0 to MaxSecurity.
+	Security int64 `json:"security,omitempty"`
 	// MoraleShift is the staff's morale less StartMorale; see Morale.
 	MoraleShift int64 `json:"morale_shift,omitempty"`
 	// ReleaseDay is the round day, counted from 1, of the last press release.
@@ -274,6 +276,8 @@ type World struct {
 	Market    Market     `json:"market"`
 	Offers    []Offer    `json:"offers,omitempty"`
 	Contracts []Contract `json:"contracts,omitempty"`
+	// Evidence is what companies did to each other that a court can weigh.
+	Evidence []Evidence `json:"evidence,omitempty"`
 }
 
 func (w *World) TickSeconds() int64 { return DaySeconds / w.TicksPerDay }
@@ -334,6 +338,7 @@ func (w *World) Clone() *World {
 		Orders:       slices.Clone(w.Market.Orders),
 		Segments:     maps.Clone(w.Market.Segments),
 	}
+	clone.Evidence = slices.Clone(w.Evidence)
 	clone.Market.Events = slices.Clone(w.Market.Events)
 	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)
 	clone.Market.Rumors = slices.Clone(w.Market.Rumors)

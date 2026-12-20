@@ -399,6 +399,7 @@ func deliverContracts(w *World, events *[]Event) {
 			seller.Reputation = clampReputation(seller.Reputation - ReputationBreach)
 			seller.Stats.ContractsBroken++
 			k.Status, k.EndTick = ContractBroken, w.Tick
+			addEvidence(w, "breach", seller.ID, buyer.ID, k.ID)
 			payload := map[string]any{"contract_id": k.ID, "exit_fee": t.ExitFee, "refund": refund}
 			emit(events, w, "contract_broken", seller.ID, payload)
 			emit(events, w, "contract_broken", buyer.ID, payload)

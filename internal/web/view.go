@@ -116,6 +116,13 @@ type rumorView struct {
 	Mine    bool   `json:"mine"`
 }
 
+func securityCost(c *engine.Company) int64 {
+	if c.Security >= engine.MaxSecurity {
+		return 0
+	}
+	return engine.SecurityCost(c.Security + 1)
+}
+
 func rumorViews(w *engine.World, companyID int64) []rumorView {
 	out := []rumorView{}
 	for _, r := range w.Market.Rumors {
@@ -158,6 +165,9 @@ type companyView struct {
 	// ReleaseDay is the round day of the company's last press release.
 	ReleaseDay int64 `json:"release_day"`
 	Morale     int64 `json:"morale"`
+	Security   int64 `json:"security"`
+	// SecurityCost is what the next security level costs, 0 at the top.
+	SecurityCost int64 `json:"security_cost"`
 }
 
 type loadView struct {
@@ -268,6 +278,9 @@ type rules struct {
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
 	RumorKinds        []string          `json:"rumor_kinds"`
 	PoachBonus        int64             `json:"poach_bonus"`
+	SpyCost           int64             `json:"spy_cost"`
+	SpyMissions       []string          `json:"spy_missions"`
+	SecurityUpkeep    int64             `json:"security_upkeep"`
 	MaxPoach          int64             `json:"max_poach"`
 	MaxRelease        int64             `json:"max_release"`
 	Contracts         contractRules     `json:"contracts"`
@@ -281,7 +294,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
 			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
 			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
-			Morale: c.Morale()},
+			Morale: c.Morale(), Security: c.Security, SecurityCost: securityCost(c)},
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
@@ -467,6 +480,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		RumorPlantCost:    engine.RumorPlantCost,
 		RumorKinds:        engine.RumorKinds,
 		PoachBonus:        engine.HireCost * engine.PoachBonusMultiple,
+		SpyCost:           engine.SpyCost,
+		SpyMissions:       engine.SpyMissions,
+		SecurityUpkeep:    engine.SecurityUpkeepPerDay,
 		MaxPoach:          engine.MaxPoach,
 		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{

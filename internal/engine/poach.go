@@ -86,6 +86,7 @@ func poach(w *World, c *Company, p Params) (map[string]any, error) {
 		c.Engineers += count
 		target.shiftMorale(MoralePoached)
 		c.shiftMorale(MoralePoacher)
+		addEvidence(w, "poaching", c.ID, target.ID, 0)
 		out["success"] = true
 		out[notifyKey], out[notifyKindKey] = target.ID, "poached"
 	} else {

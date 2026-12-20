@@ -26,7 +26,7 @@ type QueuedConstruction struct {
 }
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
-	"cancel_construction", "cancel_queued"}
+	"cancel_construction", "cancel_queued", "raise_security"}
 
 // IsInstant reports whether a player's action of this kind takes effect when
 // it is given (see Apply) instead of at the next tick.
