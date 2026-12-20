@@ -232,6 +232,7 @@ func trader(t *turn) {
 		wealth += held[item] * engine.WorldBid(t.w, item)
 	}
 	space := t.c.Capacity("warehouse") / n
+	t.grayDeals()
 
 	for _, item := range engine.Items {
 		bid := engine.WorldBid(t.w, item) + 1
@@ -251,6 +252,35 @@ func trader(t *turn) {
 		}
 	}
 }
+
+// grayDeals tests every gray market listing it can afford to and buys
+// genuine goods well below the world's bid, to sell on.
+func (t *turn) grayDeals() {
+	for _, l := range t.w.Gray {
+		if l.Units == 0 || t.w.Tick >= l.ExpiresAt {
+			continue
+		}
+		if !l.TestedBy(t.c.ID) {
+			if t.capital-engine.GrayTestCost/2 > t.reserve() {
+				t.do("test_gray", engine.Params{"listing_id": l.ID})
+				t.capital -= engine.GrayTestCost / 2
+			}
+			continue
+		}
+		if l.Quality != "genuine" || l.Price*100 > engine.WorldBid(t.w, l.Item)*GrayMarginPercent {
+			continue
+		}
+		units := min(l.Units, t.c.FreeStorage(), max(0, t.capital-t.reserve())/l.Price)
+		if units > 0 {
+			t.do("buy_gray", engine.Params{"listing_id": l.ID, "units": units})
+			t.capital -= units * l.Price
+		}
+	}
+}
+
+// GrayMarginPercent of the world's bid is the most the trader pays on the
+// gray market.
+const GrayMarginPercent = 90
 
 // quote keeps a single order for item and side at price and replaces the open
 // one when the price moved. For a sell, amount is the stock to add to the open
