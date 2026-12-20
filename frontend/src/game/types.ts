@@ -209,6 +209,15 @@ export type RoundView = {
     planter?: string;
     mine: boolean;
   }[];
+  consortiums: {
+    id: number;
+    name: string;
+    members: number[];
+    mine: boolean;
+    invited: boolean;
+    treasury?: number;
+    deposits?: Record<string, number>;
+  }[];
   shares: {
     id: number;
     name: string;
@@ -325,6 +334,8 @@ export type RoundView = {
     max_shares_per_day: number;
     control_shares: number;
     buy_back_premium: number;
+    consortium_cost: number;
+    max_members: number;
     rumor_plant_cost: number;
     rumor_kinds: string[];
     poach_bonus: number;

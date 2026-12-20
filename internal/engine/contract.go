@@ -380,6 +380,9 @@ func deliverContracts(w *World, events *[]Event) {
 			units = available
 			seller.Compute -= units
 		} else {
+			if short := t.UnitsPerDay - seller.Amount(t.Item); short > 0 {
+				coverFromConsortium(w, seller, t.Item, short, t.Price, events)
+			}
 			available = min(t.UnitsPerDay, seller.Amount(t.Item))
 			units = min(available, buyer.FreeStorage())
 			if units > 0 {

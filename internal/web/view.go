@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"github.com/praetorianer777/bitfamine/internal/advisor"
+	"slices"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
@@ -36,6 +37,9 @@ type roundView struct {
 	// Gray are the gray market's listings; the quality only for companies
 	// that tested them.
 	Gray []grayView `json:"gray"`
+	// Consortiums are all consortiums with their members; the treasury and
+	// deposits only of the viewer's own.
+	Consortiums []consortiumView `json:"consortiums"`
 	// Shares are the player companies' share registers.
 	Shares []shareView `json:"shares"`
 	// Interview is the Courier's interview waiting for the company's answer.
@@ -185,6 +189,29 @@ func securityCost(c *engine.Company) int64 {
 		return 0
 	}
 	return engine.SecurityCost(c.Security + 1)
+}
+
+type consortiumView struct {
+	ID       int64           `json:"id"`
+	Name     string          `json:"name"`
+	Members  []int64         `json:"members"`
+	Mine     bool            `json:"mine"`
+	Invited  bool            `json:"invited"`
+	Treasury int64           `json:"treasury,omitempty"`
+	Deposits map[int64]int64 `json:"deposits,omitempty"`
+}
+
+func consortiumViews(w *engine.World, companyID int64) []consortiumView {
+	out := []consortiumView{}
+	for _, k := range w.Consortiums {
+		v := consortiumView{ID: k.ID, Name: k.Name, Members: k.Members, Mine: slices.Contains(k.Members, companyID),
+			Invited: slices.Contains(k.Invites, companyID)}
+		if v.Mine {
+			v.Treasury, v.Deposits = k.Treasury, k.Deposits
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 type shareView struct {
@@ -401,6 +428,8 @@ type rules struct {
 	MaxSharesPerDay   int64             `json:"max_shares_per_day"`
 	ControlShares     int64             `json:"control_shares"`
 	BuyBackPremium    int64             `json:"buy_back_premium"`
+	ConsortiumCost    int64             `json:"consortium_cost"`
+	MaxMembers        int               `json:"max_members"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
 	RumorKinds        []string          `json:"rumor_kinds"`
 	PoachBonus        int64             `json:"poach_bonus"`
@@ -429,6 +458,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
 		Shares:      shareViews(w, companyID),
+		Consortiums: consortiumViews(w, companyID),
 		Offers:      []engine.Offer{},
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
@@ -612,6 +642,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		MaxSharesPerDay:   engine.MaxSharesPerDay,
 		ControlShares:     engine.ControlShares,
 		BuyBackPremium:    engine.BuyBackPremium,
+		ConsortiumCost:    engine.ConsortiumCost,
+		MaxMembers:        engine.MaxConsortiumMembers,
 		RumorPlantCost:    engine.RumorPlantCost,
 		RumorKinds:        engine.RumorKinds,
 		PoachBonus:        engine.HireCost * engine.PoachBonusMultiple,

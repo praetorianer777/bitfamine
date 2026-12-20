@@ -61,6 +61,13 @@ func (f Fact) Describe() string {
 	case "press":
 		return fmt.Sprintf("%s put out a press release about %s; credibility %d of 10, hype %d of 10.",
 			f.Company, deal.ItemName(f.Item), f.Amount, f.Level)
+	case "consortium":
+		return fmt.Sprintf("%s founded the consortium %q.", f.Company, f.Text)
+	case "consortium_joined":
+		return fmt.Sprintf("%s joined the consortium %q.", f.Company, f.Text)
+	case "betrayal":
+		return fmt.Sprintf("Betrayal: %s emptied the treasury of the consortium %q (%s cr) and left.",
+			f.Company, f.Text, cr(f.Value))
 	case "takeover":
 		return fmt.Sprintf("Takeover: %s now holds %d of 100 shares of %s, which plays on as its subsidiary.",
 			f.Company, f.Amount, f.Other)
@@ -102,7 +109,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'independence') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -143,6 +150,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Sub      string `json:"subsidiary"`
 			Held     int64  `json:"held"`
 			Name     string `json:"name"`
+			Cons     string `json:"consortium"`
+			Founder  string `json:"founder"`
 			Units    int64  `json:"units"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
@@ -164,6 +173,12 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "release_rated":
 			facts = append(facts, Fact{Kind: "press", Company: name(company), Item: p.Item, Amount: p.Cred, Level: p.Hype,
 				Text: p.Reaction, weight: 35 + p.Hype})
+		case "consortium_founded":
+			facts = append(facts, Fact{Kind: "consortium", Company: p.Founder, Text: p.Cons, weight: 50})
+		case "consortium_joined":
+			facts = append(facts, Fact{Kind: "consortium_joined", Company: p.Name, Text: p.Cons, weight: 45})
+		case "consortium_betrayed":
+			facts = append(facts, Fact{Kind: "betrayal", Company: p.Name, Text: p.Cons, Value: p.Amount, weight: 95})
 		case "takeover":
 			facts = append(facts, Fact{Kind: "takeover", Company: p.Parent, Other: p.Sub, Amount: p.Held, weight: 95})
 		case "independence":
