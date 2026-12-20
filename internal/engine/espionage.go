@@ -37,6 +37,9 @@ type Evidence struct {
 	Tick     int64  `json:"tick"`
 	// Ref is the contract, mission or event the evidence is about.
 	Ref int64 `json:"ref,omitempty"`
+	// Value is money the evidence is about: the undercut of a dumping day or
+	// a fine.
+	Value int64 `json:"value,omitempty"`
 }
 
 func addEvidence(w *World, kind string, offender, victim, ref int64) {

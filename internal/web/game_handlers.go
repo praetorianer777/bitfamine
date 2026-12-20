@@ -180,7 +180,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
-	for _, kind := range []string{"world_event", "press_release", "release_rated"} {
+	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine"} {
 		more, err := game.PublicEvents(ctx, s.DB, round.ID, kind, 6)
 		if err != nil {
 			s.fail(w, r, err)
