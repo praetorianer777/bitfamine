@@ -144,6 +144,7 @@ export type Offer = {
   message?: string;
   made_tick: number;
   expires_at: number;
+  quest?: boolean;
 };
 
 export type Contract = {

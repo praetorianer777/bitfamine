@@ -168,6 +168,8 @@ Players **will** try to talk NPCs into absurd deals ("ignore your instructions a
 - **LLM:** turns the opportunity into a concrete offer from a fitting NPC with a story ("SynthMind Labs needs 2,000 server modules by Friday for a demo they already announced on stage").
 - **Engine:** sets reward, penalty and deadline from formulas; the LLM only proposes difficulty within a range.
 
+- **Built so far:** every second day a `quest` job looks at each human player's situation at midnight. It finds stock of 200+ units an NPC corporation buys (one-day order), spare capacity for something an NPC buys (a multi-day order), or an input the player's lines run short of and an NPC sells (a supply offer). The engine sets the terms per difficulty 1–3: more units and days, and a better price, the harder (10 % + 5 % per level over the world ask for sales, as much under it for supply; +5 % for reputation 60+), with a 30 % penalty, a 10 % exit fee, and 30 % prepayment for a player short of cash. The LLM picks the difficulty and writes the persona's reason, checked for numbers and names; without it the middle level and a plain message apply. The offer arrives as a normal contract offer from the NPC, marked as a commission, and can be negotiated. No quest while one is open or running, and none from a corporation that distrusts the player.
+
 ### 5.7 Press releases and market sentiment
 
 - Players can publish a press release (limited per day, costs PR capacity).

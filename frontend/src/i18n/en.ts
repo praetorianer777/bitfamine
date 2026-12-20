@@ -573,6 +573,7 @@ export const en = {
     },
   },
   contracts: {
+    quest: "Tailored commission",
     title: "Delivery contracts",
     intro:
       "A contract is not prose but fixed terms: units per day, duration, price, prepayment, penalty per missing unit, breach limit and exit fee. The engine delivers at every midnight and collects penalties by itself. Bots, AI corporations and Qwen players negotiate over exactly these terms.",

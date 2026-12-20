@@ -584,6 +584,7 @@ export const de: Messages = {
     },
   },
   contracts: {
+    quest: "Maßgeschneiderter Auftrag",
     title: "Lieferverträge",
     intro:
       "Ein Vertrag ist kein Text, sondern feste Bedingungen: Menge pro Tag, Laufzeit, Preis, Vorauszahlung, Strafe je fehlender Einheit, Bruchgrenze und Ausstiegsgebühr. Die Engine liefert jede Mitternacht und zieht Strafen automatisch ein. Bots, KI-Konzerne und Qwen-Spieler verhandeln über genau diese Bedingungen.",

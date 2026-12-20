@@ -60,6 +60,9 @@ type Offer struct {
 	Message   string `json:"message,omitempty"`
 	MadeTick  int64  `json:"made_tick"`
 	ExpiresAt int64  `json:"expires_at"`
+	// Quest marks an offer an NPC corporation made from a player's
+	// situation (docs/CONCEPT.md §5.6).
+	Quest bool `json:"quest,omitempty"`
 }
 
 // Contract is an accepted offer being carried out.
@@ -77,6 +80,7 @@ type Contract struct {
 	Delivered int64 `json:"delivered"`
 	Penalties int64 `json:"penalties"`
 	EndTick   int64 `json:"end_tick,omitempty"`
+	Quest     bool  `json:"quest,omitempty"`
 }
 
 const (
@@ -202,6 +206,7 @@ func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
 	}
 	offer := Offer{From: c.ID, To: t.Other(c.ID), Terms: t, Message: message, Round: 1,
 		MadeTick: w.Tick, ExpiresAt: w.Tick + w.TicksPerDay}
+	offer.Quest = c.IsNPC && p["quest"] == true
 	receiver := w.Company(offer.To)
 	if receiver != nil && receiver.IsNPC && receiver.DistrustOf(c.ID) >= DistrustRefuse {
 		return nil, reject("npc_distrusts")
@@ -228,6 +233,9 @@ func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
 	w.Offers = append(w.Offers, offer)
 	out := map[string]any{"offer_id": offer.ID, "thread": offer.Thread, "round": offer.Round, "from": c.ID,
 		"terms": t, "message": message, notifyKey: offer.To, notifyKindKey: "offer_received"}
+	if offer.Quest {
+		out["quest"] = true
+	}
 	if receiver != nil && receiver.IsNPC && Manipulative(message) {
 		receiver.distrust(c.ID, DistrustPerAttempt)
 		out["manipulation"], out["distrust"] = true, receiver.DistrustOf(c.ID)
@@ -281,7 +289,7 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	seller.Capital += prepay
 	day := w.Tick / w.TicksPerDay
 	contract := Contract{ID: w.NewID(), Terms: t, SignedTick: w.Tick, Status: ContractActive,
-		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay}
+		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay, Quest: o.Quest}
 	w.Contracts = append(w.Contracts, contract)
 	removeOffer(w, o.ID)
 	return map[string]any{"offer_id": o.ID, "contract_id": contract.ID, "prepayment": prepay,
