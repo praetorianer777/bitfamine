@@ -771,7 +771,7 @@ export const de: Messages = {
     useOpenRouter: "OpenRouter-Adresse einsetzen",
     key: "API-Key",
     keyHint: "Wird nie wieder angezeigt.",
-    keyKept: "Leer lassen, um den hinterlegten Key zu behalten.",
+    keyKept: "Leer lassen, um den hinterlegten Key zu behalten (nur bei gleicher Adresse).",
     slots: "Slots",
     slotsHint: "Wie viele Anfragen gleichzeitig laufen.",
     timeout: "Timeout (Sekunden)",
@@ -1159,6 +1159,7 @@ export const de: Messages = {
     },
   },
   errors: {
+    backend_key_required: "Für eine neue Adresse musst du den API-Key erneut eingeben.",
     backend_configured:
       "Dieses Backend kommt aus der Server-Konfiguration und lässt sich hier nicht ändern.",
     invalid_backend_name:

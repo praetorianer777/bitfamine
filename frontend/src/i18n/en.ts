@@ -756,7 +756,7 @@ export const en = {
     useOpenRouter: "Use the OpenRouter address",
     key: "API key",
     keyHint: "Never shown again.",
-    keyKept: "Leave empty to keep the stored key.",
+    keyKept: "Leave empty to keep the stored key (same address only).",
     slots: "Slots",
     slotsHint: "How many requests run at once.",
     timeout: "Timeout (seconds)",
@@ -1135,6 +1135,7 @@ export const en = {
     },
   },
   errors: {
+    backend_key_required: "A new address needs the API key entered again.",
     backend_configured:
       "This backend comes from the server configuration and cannot be changed here.",
     invalid_backend_name:

@@ -42,6 +42,10 @@ func TestSaveKeepsTheKeyAndLeavesEnvironmentBackendsAlone(t *testing.T) {
 	if _, err := Save(ctx, conn, env, Backend{Name: "router", URL: "https://r", Model: "b"}, now); err != nil {
 		t.Fatal(err)
 	}
+	var invalid *ErrInvalid
+	if _, err := Save(ctx, conn, env, Backend{Name: "router", URL: "https://elsewhere", Model: "b"}, now); !errors.As(err, &invalid) || invalid.Reason != "backend_key_required" {
+		t.Errorf("the stored key would go to a new address: %v", err)
+	}
 	if _, err := Save(ctx, conn, env, Backend{Name: "q5", URL: "https://elsewhere"}, now); err == nil {
 		t.Error("an environment backend was overwritten")
 	}
