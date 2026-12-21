@@ -81,6 +81,26 @@ type Queue struct {
 	// before it answers; they get ThinkingTokens more room for it.
 	Thinking map[string]bool
 	Now      func() time.Time
+
+	mu sync.RWMutex
+	// liveWorkers, set with the backends, replaces Workers when above zero.
+	liveWorkers int
+}
+
+// SetBackends replaces the backends while jobs run, and with them the number
+// of workers; running workers above the new count stop after their job.
+func (q *Queue) SetBackends(backends map[string]Backend, workers int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.Backends = backends
+	q.liveWorkers = workers
+}
+
+func (q *Queue) backend(name string) (Backend, bool) {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	b, ok := q.Backends[name]
+	return b, ok
 }
 
 // Enqueue adds a job that is due at once.
@@ -192,6 +212,11 @@ func (q *Queue) AwaitDeadlines(ctx context.Context, roundID int64) error {
 }
 
 func (q *Queue) workers() int {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	if q.liveWorkers > 0 {
+		return q.liveWorkers
+	}
 	return max(q.Workers, 1)
 }
 
@@ -225,18 +250,36 @@ func (q *Queue) Work(ctx context.Context, interval time.Duration, log *slog.Logg
 		log.Error("recovering llm jobs", "err", err)
 	}
 	var wg sync.WaitGroup
-	for range q.workers() {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			q.work(ctx, interval, log)
-		}()
+	var mu sync.Mutex
+	running := map[int]bool{}
+	for ctx.Err() == nil {
+		mu.Lock()
+		for i := range q.workers() {
+			if running[i] {
+				continue
+			}
+			running[i] = true
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				q.work(ctx, i, interval, log)
+				mu.Lock()
+				delete(running, i)
+				mu.Unlock()
+			}()
+		}
+		mu.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-time.After(interval):
+		}
 	}
 	wg.Wait()
 }
 
-func (q *Queue) work(ctx context.Context, interval time.Duration, log *slog.Logger) {
-	for ctx.Err() == nil {
+// work runs jobs as worker i while there are more than i workers.
+func (q *Queue) work(ctx context.Context, i int, interval time.Duration, log *slog.Logger) {
+	for ctx.Err() == nil && i < q.workers() {
 		found, err := q.RunOne(ctx)
 		if err != nil {
 			log.Error("llm job", "err", err)
@@ -347,12 +390,12 @@ func (e *Env) Chat(ctx context.Context, req llm.Request) (Call, error) {
 		}
 		// A backend taken out of the configuration since the admin chose it
 		// falls back to the main server instead of failing every turn.
-		if _, ok := e.queue.Backends[backend]; ok {
+		if _, ok := e.queue.backend(backend); ok {
 			req.Backend = backend
 		}
 	}
 	if req.Backend != "" {
-		b, ok := e.queue.Backends[req.Backend]
+		b, ok := e.queue.backend(req.Backend)
 		if !ok || b.LLM == nil {
 			return Call{}, fmt.Errorf("jobs: no LLM backend %q", req.Backend)
 		}

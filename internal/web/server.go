@@ -18,6 +18,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
+	"github.com/praetorianer777/bitfamine/internal/llmbackend"
 )
 
 const (
@@ -35,6 +36,9 @@ type Server struct {
 	Log      *slog.Logger
 	// Jobs runs LLM jobs; admins can wait for NPC turns while advancing.
 	Jobs *jobs.Queue
+	// LLMBackends hands the queue the LLM servers again after an admin
+	// changes them; nil when no queue runs.
+	LLMBackends *llmbackend.Registry
 
 	logins loginLimiter
 }
@@ -74,6 +78,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/rounds/{id}/llm-models", s.admin(s.adminLLMModels))
 	mux.HandleFunc("PUT /api/admin/rounds/{id}/llm-models/{company}", s.admin(s.adminSetLLMModel))
 	mux.HandleFunc("GET /api/admin/llm", s.admin(s.adminLLMLog))
+	mux.HandleFunc("GET /api/admin/llm-backends", s.admin(s.adminListBackends))
+	mux.HandleFunc("PUT /api/admin/llm-backends/{name}", s.admin(s.adminSaveBackend))
+	mux.HandleFunc("DELETE /api/admin/llm-backends/{name}", s.admin(s.adminDeleteBackend))
+	mux.HandleFunc("POST /api/admin/llm-backends/{name}/test", s.admin(s.adminTestBackend))
 	mux.HandleFunc("GET /api/admin/llm/calls/{id}", s.admin(s.adminLLMCall))
 	mux.HandleFunc("GET /api/admin/invites", s.admin(s.listInvites))
 	mux.HandleFunc("POST /api/admin/invites", s.admin(s.createInvite))
