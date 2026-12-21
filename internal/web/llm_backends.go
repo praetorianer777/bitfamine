@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -125,7 +126,7 @@ func (s *Server) adminTestBackend(w http.ResponseWriter, r *http.Request, _ *aut
 	defer cancel()
 	headline, resp, err := llmbackend.Ping(ctx, client)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "problem": problem(err)})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "problem": problem(err, b.Configured)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -133,8 +134,18 @@ func (s *Server) adminTestBackend(w http.ResponseWriter, r *http.Request, _ *aut
 	})
 }
 
-// problem tells an admin why a test failed without echoing a long reply.
-func problem(err error) string {
+// problem tells an admin why a test failed without echoing a long reply,
+// and without the address of a backend from the environment, which the list
+// keeps hidden too.
+func problem(err error, hideURL bool) string {
+	var urlErr *url.Error
+	if hideURL && errors.As(err, &urlErr) {
+		// The wrapped dial error names the address as well.
+		if urlErr.Timeout() {
+			return "timeout"
+		}
+		return "no connection to the server"
+	}
 	var status *llm.StatusError
 	if errors.As(err, &status) {
 		body := status.Body

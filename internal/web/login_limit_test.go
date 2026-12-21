@@ -30,3 +30,22 @@ func TestLoginLockGrowsAndExpires(t *testing.T) {
 		t.Errorf("a login does not reset the lock: %v", got)
 	}
 }
+
+func TestLoginLimiterChecksOneAttemptPerKeyAtATime(t *testing.T) {
+	var l loginLimiter
+	now := time.Unix(1_800_000_000, 0)
+	first := []string{"account:alice", "ip:1.2.3.4"}
+	if got := l.begin(first, now); got != 0 {
+		t.Fatalf("first attempt waits %v", got)
+	}
+	if got := l.begin([]string{"account:alice", "ip:9.9.9.9"}, now); got != busyWait {
+		t.Errorf("a parallel guess at the same account waits %v", got)
+	}
+	if got := l.begin([]string{"account:bob", "ip:1.2.3.4"}, now); got != busyWait {
+		t.Errorf("a parallel guess from the same address waits %v", got)
+	}
+	l.done(first)
+	if got := l.begin(first, now); got != 0 {
+		t.Errorf("after done the next attempt waits %v", got)
+	}
+}

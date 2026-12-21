@@ -31,6 +31,10 @@ type loginFailures struct {
 type loginLimiter struct {
 	mu       sync.Mutex
 	failures map[string]loginFailures
+	// checking holds the keys with a password check under way; a second
+	// attempt under one of them waits, so parallel guesses cannot all pass
+	// before the first failure counts.
+	checking map[string]bool
 }
 
 func loginKeys(r *http.Request, login string) []string {
@@ -52,10 +56,42 @@ func lockFor(count int) time.Duration {
 	return min(lock, LoginLockMax)
 }
 
-// wait is how long logins under these keys stay locked.
-func (l *loginLimiter) wait(keys []string, now time.Time) time.Duration {
+// busyWait is what a login hears while another attempt under its account
+// or address is being checked.
+const busyWait = time.Second
+
+// begin is how long logins under these keys stay locked; when it is zero,
+// the attempt holds the keys until done.
+func (l *loginLimiter) begin(keys []string, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	for _, key := range keys {
+		if l.checking[key] {
+			return busyWait
+		}
+	}
+	if wait := l.wait(keys, now); wait > 0 {
+		return wait
+	}
+	if l.checking == nil {
+		l.checking = map[string]bool{}
+	}
+	for _, key := range keys {
+		l.checking[key] = true
+	}
+	return 0
+}
+
+func (l *loginLimiter) done(keys []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, key := range keys {
+		delete(l.checking, key)
+	}
+}
+
+// wait is how long logins under these keys stay locked; l.mu is held.
+func (l *loginLimiter) wait(keys []string, now time.Time) time.Duration {
 	var longest time.Duration
 	for _, key := range keys {
 		f := l.failures[key]

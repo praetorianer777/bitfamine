@@ -320,3 +320,17 @@ func TestDataCenterInstallsModulesAndSellsCompute(t *testing.T) {
 		t.Errorf("installed %v", b.Installed)
 	}
 }
+
+func TestParseKeepsOrderPricesInTheirRange(t *testing.T) {
+	w, c := company(t)
+	c.Add(engine.Wafer, 50)
+	turn := Plan(w, c, 3360, nil)
+	actions, err := turn.Parse(`{"plan":"Dump wafers.","actions":[{"action":"sell","item":"wafer","amount":50,"price":0.01}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	low, _ := priceBounds(w, engine.Wafer, "sell")
+	if len(actions) != 1 || actions[0].Params["price"] != low {
+		t.Fatalf("actions %+v, want price %d", actions, low)
+	}
+}
