@@ -64,12 +64,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	keys := loginKeys(r, body.Login)
-	if wait := s.logins.wait(keys, s.now()); wait > 0 {
+	if wait := s.logins.begin(keys, s.now()); wait > 0 {
 		seconds := int(wait.Seconds() + 0.999)
 		w.Header().Set("Retry-After", strconv.Itoa(seconds))
 		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "too_many_attempts", "retry_after": seconds})
 		return
 	}
+	defer s.logins.done(keys)
 	account, err := auth.Authenticate(r.Context(), s.DB, strings.TrimSpace(body.Login), body.Password)
 	if err != nil {
 		s.fail(w, r, err)

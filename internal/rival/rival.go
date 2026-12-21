@@ -445,8 +445,10 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			}
 		case "sell", "buy":
 			item := deal.ItemByKey(a.Item)
-			add("place_order", engine.Params{"item": item, "side": a.Action,
-				"price": max(engine.MinPrice, int64(a.Price*100+0.5)), "amount": a.Amount})
+			// Lenient dropped the schema's price range; it holds here.
+			low, high := priceBounds(t.World, item, a.Action)
+			price := min(max(int64(a.Price*100+0.5), low), max(high, low))
+			add("place_order", engine.Params{"item": item, "side": a.Action, "price": price, "amount": a.Amount})
 		case "cancel":
 			add("cancel_order", engine.Params{"order_id": a.OrderID})
 		case "install":
