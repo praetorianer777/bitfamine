@@ -428,10 +428,15 @@ func (s *Server) adminListRounds(w http.ResponseWriter, r *http.Request, _ *auth
 	for _, p := range npc.Personas() {
 		personas = append(personas, persona{p.Key, p.Name})
 	}
+	backends, err := s.backends(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"rounds": summaries, "now": s.now().Unix(), "strategies": bot.Names(), "personas": personas,
 		"llm_styles": rival.Styles(), "llm_on": s.Jobs != nil && s.Jobs.LLM != nil, "speeds": engine.Speeds,
-		"llm_backends": s.backends(),
+		"llm_backends": backends,
 	})
 }
 
@@ -493,7 +498,15 @@ func (s *Server) adminAddLLMPlayer(w http.ResponseWriter, r *http.Request, _ *au
 		Style     string `json:"style"`
 		Model     string `json:"model"`
 	}
-	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) || !s.hasBackend(body.Model) {
+	if err := readJSON(r, &body); err != nil || !slices.Contains(rival.Styles(), body.Style) {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if ok, err := s.hasBackend(r.Context(), body.Model); err != nil || !ok {
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}

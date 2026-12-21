@@ -1,11 +1,12 @@
 package web
 
 import (
+	"context"
 	"net/http"
-	"slices"
 
 	"github.com/praetorianer777/bitfamine/internal/auth"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/llmbackend"
 )
 
 type llmBackend struct {
@@ -16,22 +17,20 @@ type llmBackend struct {
 
 // backends lists the LLM servers an admin can put a company on, the main one
 // first; models are shown, URLs and keys never.
-func (s *Server) backends() []llmBackend {
+func (s *Server) backends(ctx context.Context) ([]llmBackend, error) {
+	all, err := llmbackend.All(ctx, s.DB, s.Settings.LLM.Backends)
+	if err != nil {
+		return nil, err
+	}
 	out := []llmBackend{{Name: "", Model: s.Settings.LLM.Model}}
-	var names []string
-	for name := range s.Settings.LLM.Backends {
-		names = append(names, name)
+	for _, b := range all {
+		out = append(out, llmBackend{Name: b.Name, Model: b.Model})
 	}
-	slices.Sort(names)
-	for _, name := range names {
-		out = append(out, llmBackend{Name: name, Model: s.Settings.LLM.Backends[name].Model})
-	}
-	return out
+	return out, nil
 }
 
-func (s *Server) hasBackend(name string) bool {
-	_, ok := s.Settings.LLM.Backends[name]
-	return name == "" || ok
+func (s *Server) hasBackend(ctx context.Context, name string) (bool, error) {
+	return llmbackend.Exists(ctx, s.DB, s.Settings.LLM.Backends, name)
 }
 
 func (s *Server) adminLLMModels(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
@@ -71,7 +70,12 @@ func (s *Server) adminLLMModels(w http.ResponseWriter, r *http.Request, _ *auth.
 			companies = append(companies, company{c.ID, c.Name, c.IsNPC, models[c.ID]})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"companies": companies, "backends": s.backends()})
+	backends, err := s.backends(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"companies": companies, "backends": backends})
 }
 
 func (s *Server) adminSetLLMModel(w http.ResponseWriter, r *http.Request, _ *auth.Account) {
@@ -84,7 +88,15 @@ func (s *Server) adminSetLLMModel(w http.ResponseWriter, r *http.Request, _ *aut
 	var body struct {
 		Backend string `json:"backend"`
 	}
-	if err := readJSON(r, &body); err != nil || !s.hasBackend(body.Backend) {
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if ok, err := s.hasBackend(r.Context(), body.Backend); err != nil || !ok {
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}

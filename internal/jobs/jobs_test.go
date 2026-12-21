@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -428,5 +430,56 @@ func TestJobsFollowTheirRoute(t *testing.T) {
 			t.Errorf("route %q did not reach its server", route)
 		}
 		route = "gone"
+	}
+}
+
+func TestWorkFollowsTheWorkerCount(t *testing.T) {
+	conn := dbtest.Open(t)
+	var mu sync.Mutex
+	var running, most int
+	release := make(chan struct{})
+	q := &Queue{DB: conn, LLM: &fakeLLM{}, Workers: 1, Handlers: map[string]Handler{
+		"turn": {Run: func(ctx context.Context, env *Env, job Job) error {
+			mu.Lock()
+			running++
+			most = max(most, running)
+			mu.Unlock()
+			<-release
+			mu.Lock()
+			running--
+			mu.Unlock()
+			return nil
+		}},
+	}}
+	for company := int64(1); company <= 4; company++ {
+		if _, err := Enqueue(t.Context(), conn, Job{Kind: "turn", SubjectID: company}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q.SetBackends(map[string]Backend{"other": {LLM: &fakeLLM{}}}, 3)
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan struct{})
+	go func() {
+		q.Work(ctx, 5*time.Millisecond, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		close(stopped)
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		mu.Lock()
+		n := running
+		mu.Unlock()
+		if n == 3 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(release)
+	cancel()
+	<-stopped
+	if most != 3 {
+		t.Errorf("%d jobs ran at once, want the 3 workers set with the backends", most)
+	}
+	if _, ok := q.backend("other"); !ok {
+		t.Error("the backend set at runtime is unknown")
 	}
 }

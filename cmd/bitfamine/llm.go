@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/interview"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
 	"github.com/praetorianer777/bitfamine/internal/llm"
+	"github.com/praetorianer777/bitfamine/internal/llmbackend"
 	"github.com/praetorianer777/bitfamine/internal/negotiate"
 	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/press"
@@ -54,7 +54,7 @@ var jobHandlers = map[string]jobs.Handler{
 	game.InterviewRatingJob:    interview.RatingHandler(),
 }
 
-func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
+func newQueue(ctx context.Context, conn *sql.DB, settings config.Settings) (*jobs.Queue, *llmbackend.Registry, error) {
 	queue := &jobs.Queue{DB: conn, Model: settings.LLM.Model, Handlers: jobHandlers, MaxAttempts: 3,
 		Workers: settings.LLM.Slots, Thinking: kinds(settings.LLM.Thinking),
 		Route: func(ctx context.Context, job jobs.Job) (string, error) {
@@ -67,18 +67,11 @@ func newQueue(conn *sql.DB, settings config.Settings) *jobs.Queue {
 	if client, err := newLLM(settings); err == nil {
 		queue.LLM = client
 	}
-	for name, backend := range settings.LLM.Backends {
-		client, err := llmClient(backend)
-		if err != nil {
-			continue
-		}
-		if queue.Backends == nil {
-			queue.Backends = map[string]jobs.Backend{}
-		}
-		queue.Backends[name] = jobs.Backend{LLM: client, Thinking: kinds(backend.Thinking)}
-		queue.Workers += backend.Slots
+	registry := &llmbackend.Registry{DB: conn, Env: settings.LLM.Backends, Queue: queue, BaseWorkers: max(settings.LLM.Slots, 1)}
+	if err := registry.Reload(ctx); err != nil {
+		return nil, nil, err
 	}
-	return queue
+	return queue, registry, nil
 }
 
 func kinds(list []string) map[string]bool {
@@ -89,13 +82,6 @@ func kinds(list []string) map[string]bool {
 	return set
 }
 
-var pingSchema = json.RawMessage(`{
-  "type": "object",
-  "properties": {"headline": {"type": "string", "maxLength": 120}},
-  "required": ["headline"],
-  "additionalProperties": false
-}`)
-
 func cmdLLM(ctx context.Context, settings config.Settings, args []string) error {
 	if len(args) != 1 || args[0] != "ping" {
 		return errors.New("usage: bitfamine llm ping")
@@ -104,24 +90,10 @@ func cmdLLM(ctx context.Context, settings config.Settings, args []string) error 
 	if err != nil {
 		return err
 	}
-	resp, err := client.Chat(ctx, llm.Request{
-		Messages: []llm.Message{
-			{Role: "system", Content: "You write headlines for The Memory Courier, a satirical trade paper about a memory chip shortage."},
-			{Role: "user", Content: "Write one headline: HBM prices rose 12 % overnight."},
-		},
-		Schema:      pingSchema,
-		Temperature: 0.7,
-		MaxTokens:   100,
-	})
+	headline, resp, err := llmbackend.Ping(ctx, client)
 	if err != nil {
 		return err
 	}
-	var reply struct {
-		Headline string `json:"headline"`
-	}
-	if err := json.Unmarshal([]byte(resp.Content), &reply); err != nil || reply.Headline == "" {
-		return fmt.Errorf("the reply does not match the schema: %s", resp.Content)
-	}
-	fmt.Printf("%s\n\nmodel %s, %d+%d tokens, %s\n", reply.Headline, resp.Model, resp.PromptTokens, resp.CompletionTokens, resp.Duration.Round(10e6))
+	fmt.Printf("%s\n\nmodel %s, %d+%d tokens, %s\n", headline, resp.Model, resp.PromptTokens, resp.CompletionTokens, resp.Duration.Round(10e6))
 	return nil
 }

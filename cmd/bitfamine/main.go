@@ -222,7 +222,7 @@ func cmdRound(ctx context.Context, settings config.Settings, args []string) erro
 		archetype := flags.String("archetype", "fab_startup", "the company type")
 		style := flags.String("style", rival.Styles()[0], "the play style")
 		name := flags.String("name", "", "company name; generated when empty")
-		model := flags.String("model", "", "the LLM backend it plays on, from BITFAMINE_LLM_BACKENDS; the main model when empty")
+		model := flags.String("model", "", "the LLM backend it plays on, from BITFAMINE_LLM_BACKENDS or the admin page; the main model when empty")
 		flags.Parse(args[1:])
 		company, err := game.AddLLMPlayer(ctx, conn, id, *name, *archetype, *style, *model, now)
 		if err != nil {
@@ -271,7 +271,10 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	if settings.SchedulerEnabled {
 		go scheduler.Run(ctx, conn, settings.SchedulerInterval, log)
 	}
-	queue := newQueue(conn, settings)
+	queue, registry, err := newQueue(ctx, conn, settings)
+	if err != nil {
+		return err
+	}
 	if queue.LLM == nil {
 		log.Info("llm off, jobs use their fallbacks")
 	} else {
@@ -279,7 +282,7 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	}
 	go queue.Work(ctx, 2*time.Second, log)
 
-	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue}
+	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue, LLMBackends: registry}
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(*port)),
 		Handler:           server.Handler(),

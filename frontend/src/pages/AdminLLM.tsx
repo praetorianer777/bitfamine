@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Alert, Badge, Button, Card, cx, Loading, Select, type Tone } from "../components/ui";
 import { useApi } from "../hooks";
 import { useI18n } from "../i18n";
+import { LLMBackends } from "./LLMBackends";
 
 type Call = {
   id: number;
@@ -253,6 +254,7 @@ export function AdminLLM() {
   return (
     <>
       <h1 className="text-2xl font-bold sm:text-3xl">{t("llmLog.title")}</h1>
+      <LLMBackends />
       {log.error && <Alert>{describeError(log.error)}</Alert>}
       {log.loading && !log.data && <Loading />}
       {log.data && stats && (
