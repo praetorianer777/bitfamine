@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -146,7 +147,9 @@ func Exists(ctx context.Context, q db.Querier, env map[string]config.LLM, name s
 }
 
 // Save adds or replaces a stored backend. An empty key keeps the one stored,
-// so the admin UI need not know it; names from the environment are refused.
+// so the admin UI need not know it, but only at the same URL: a stored key is
+// never sent to a server the admin did not enter it for. Names from the
+// environment are refused.
 func Save(ctx context.Context, q db.Querier, env map[string]config.LLM, b Backend, now time.Time) (Backend, error) {
 	b, err := Normalize(b)
 	if err != nil {
@@ -155,11 +158,22 @@ func Save(ctx context.Context, q db.Querier, env map[string]config.LLM, b Backen
 	if _, ok := env[b.Name]; ok {
 		return b, &ErrInvalid{"backend_configured"}
 	}
+	if b.Key == "" {
+		var url, key string
+		err := q.QueryRowContext(ctx, "SELECT url, api_key FROM llm_backend WHERE name = ?", b.Name).Scan(&url, &key)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return b, err
+		}
+		if key != "" && url != b.URL {
+			return b, &ErrInvalid{"backend_key_required"}
+		}
+	}
 	_, err = q.ExecContext(ctx, `INSERT INTO llm_backend
 		(name, url, api_key, model, slots, timeout_seconds, thinking, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (name) DO UPDATE SET url = excluded.url,
-			api_key = CASE WHEN excluded.api_key = '' THEN llm_backend.api_key ELSE excluded.api_key END,
+			api_key = CASE WHEN excluded.api_key = '' AND excluded.url = llm_backend.url
+				THEN llm_backend.api_key ELSE excluded.api_key END,
 			model = excluded.model, slots = excluded.slots, timeout_seconds = excluded.timeout_seconds,
 			thinking = excluded.thinking, updated_at = excluded.updated_at`,
 		b.Name, b.URL, b.Key, b.Model, b.Slots, b.TimeoutSeconds, strings.Join(b.Thinking, ","), now.Unix())
@@ -217,12 +231,14 @@ type cached struct {
 
 // Reload reads the backends again and gives them to the queue.
 func (r *Registry) Reload(ctx context.Context) error {
+	// Read under the lock too, so a reload that read earlier cannot hand the
+	// queue its older list after a later one.
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	all, err := All(ctx, r.DB, r.Env)
 	if err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	clients := map[string]cached{}
 	backends := map[string]jobs.Backend{}
 	workers := r.BaseWorkers
