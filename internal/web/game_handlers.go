@@ -74,6 +74,11 @@ var textFields = map[string]int{
 	"name":    4 * engine.MaxConsortiumName,
 }
 
+// announcedKinds are the public announcements of actions that also leave an
+// event of their own in the company's log.
+var announcedKinds = []string{"takeover", "takeover_notice", "independence", "consortium_founded",
+	"consortium_joined", "consortium_left", "consortium_betrayed", "manipulation_noticed"}
+
 const maxAdvanceTicks = 2_000
 
 func pathID(r *http.Request, name string) (int64, bool) {
@@ -242,7 +247,9 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 	view.RoundTime = state.Time
 	view.NextTickAt = round.NextTickAt()
 	view.Queued = queued
-	view.Events = events
+	view.Events = slices.DeleteFunc(events, func(e game.StoredEvent) bool {
+		return e.Public && slices.Contains(announcedKinds, e.Kind)
+	})
 	note, err := advisor.Latest(ctx, s.DB, round.ID, companyID)
 	if err != nil {
 		s.fail(w, r, err)

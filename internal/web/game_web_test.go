@@ -215,6 +215,29 @@ func TestLongTextsReachTheEngine(t *testing.T) {
 	}
 }
 
+func TestTheLogShowsAnAnnouncedActionOnce(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "Acme Memory", "fab_startup")
+	if err := game.StartRound(context.Background(), c.conn, round, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c.act(round, "found_consortium", map[string]any{"name": "Pact"})
+	if _, _, err := game.RunTick(context.Background(), c.conn, round, time.Now(), -1); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	for _, e := range c.view(round)["events"].([]any) {
+		if kind := e.(map[string]any)["kind"].(string); strings.Contains(kind, "consortium") {
+			kinds = append(kinds, kind)
+		}
+	}
+	if len(kinds) != 1 || kinds[0] != "found_consortium_done" {
+		t.Errorf("log %v", kinds)
+	}
+}
+
 func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
 	c := newClient(t)
 	round := c.newRound()
