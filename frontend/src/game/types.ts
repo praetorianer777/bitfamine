@@ -282,6 +282,12 @@ export type RoundView = {
     end_tick: number;
   }[];
   companies: CompanyRef[];
+  /** Running totals of the round, by item. */
+  progress: {
+    sold: Record<string, number>;
+    produced: Record<string, number>;
+    invested: number;
+  };
   production: {
     wafers: number;
     wafer_capacity: number;

@@ -27,6 +27,7 @@ import { Courier } from "../game/Courier";
 import { Court } from "../game/Court";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
+import { FirstSteps } from "../game/FirstSteps";
 import { Gray } from "../game/Gray";
 import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
@@ -990,6 +991,7 @@ export function Round() {
           )}
         </div>
       )}
+      {tab === "overview" && <FirstSteps view={data} go={setTab} />}
       {tab === "overview" && <Flow view={data} />}
       {tab === "overview" && (
         <Columns
