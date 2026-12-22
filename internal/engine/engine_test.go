@@ -141,7 +141,7 @@ func TestFabStartupBuildsCheaperFab(t *testing.T) {
 		act(2, "build", Params{"kind": "fab"}),
 	})
 	fabCost := Buildings["fab"].Cost
-	if got := w.Company(1).Capital; got != bareCapital-fabCost*3/4 {
+	if got := w.Company(1).Capital; got != bareCapital-fabCost*(100-FabStartupFabDiscountPercent)/100 {
 		t.Errorf("fab startup capital %d", got)
 	}
 	if got := w.Company(2).Capital; got != bareCapital-fabCost*(100+OffCoreSurchargePercent)/100 {
@@ -683,8 +683,9 @@ func TestNodeUpgradeStopsTheFabAndRaisesItsYield(t *testing.T) {
 	}
 	wafers = w.Company(1).Amount(Wafer)
 	w, _ = run(w, tpd+1, nil)
-	if made := w.Company(1).Amount(Wafer) - wafers; made < 129 || made > 131 {
-		t.Errorf("made %d wafers a day after the upgrade, want 130", made)
+	want := Buildings["fab"].OutputPerDay * (100 + NodeYieldPercent) / 100
+	if made := w.Company(1).Amount(Wafer) - wafers; made < want-1 || made > want+1 {
+		t.Errorf("made %d wafers a day after the upgrade, want %d", made, want)
 	}
 }
 

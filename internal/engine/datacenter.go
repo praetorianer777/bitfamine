@@ -57,6 +57,19 @@ func runHall(w *World, c *Company, b *Building) string {
 	return ""
 }
 
+// ComputeSupply is what the halls of all companies make a day at full output.
+func ComputeSupply(w *World) int64 {
+	var sum int64
+	for i := range w.Companies {
+		for j := range w.Companies[i].Buildings {
+			if b := &w.Companies[i].Buildings[j]; b.Kind == "data_hall" && b.Operational() {
+				sum += b.ComputePerDay() * w.SpeedFactor()
+			}
+		}
+	}
+	return sum
+}
+
 // settleCompute sells the compute that no contract took to the AI segment and
 // wears out installed modules. It runs after the contract deliveries.
 func settleCompute(w *World, events *[]Event) {

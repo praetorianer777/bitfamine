@@ -7,6 +7,7 @@ import (
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/score"
 )
 
 // roundView is everything the company dashboard shows, computed on the server so
@@ -57,12 +58,21 @@ type roundView struct {
 	Rules       rules               `json:"rules"`
 	Production  production          `json:"production"`
 	Progress    progress            `json:"progress"`
+	// Standing is the company's score as if the round ended now.
+	Standing standingView `json:"standing"`
 	// Costs forecasts what the company pays at the coming midnight.
 	Costs engine.Costs `json:"costs"`
 	Since *sinceView   `json:"since"`
 	// Offers are the open contract offers from and to the company.
-	Offers    []engine.Offer    `json:"offers"`
+	Offers    []offerView       `json:"offers"`
 	Contracts []engine.Contract `json:"contracts"`
+}
+
+// offerView is an offer with the party that has no contract slot for it, if
+// one has none.
+type offerView struct {
+	engine.Offer
+	Blocked string `json:"blocked,omitempty"`
 }
 
 type contractRules struct {
@@ -82,6 +92,27 @@ type contractRules struct {
 
 // production is the company's output per game day: what running buildings make
 // now and what all of them could make. Chips are counted per grade.
+type standingView struct {
+	Rank         int   `json:"rank"`
+	Of           int   `json:"of"`
+	Score        int64 `json:"score"`
+	Value        int64 `json:"value"`
+	Market       int64 `json:"market"`
+	Reputation   int64 `json:"reputation"`
+	CompanyValue int64 `json:"company_value"`
+}
+
+func standingOf(w *engine.World, companyID int64) standingView {
+	all := score.Compute(w).Standings
+	for _, s := range all {
+		if s.CompanyID == companyID {
+			return standingView{Rank: s.Rank, Of: len(all), Score: s.Score, Value: s.ValuePoints,
+				Market: s.MarketPoints, Reputation: s.ReputationPoints, CompanyValue: s.Value}
+		}
+	}
+	return standingView{}
+}
+
 type production struct {
 	Wafers         int64            `json:"wafers"`
 	WaferCapacity  int64            `json:"wafer_capacity"`
@@ -96,6 +127,10 @@ type production struct {
 	Compute      int64 `json:"compute"`
 	ComputeToday int64 `json:"compute_today"`
 	ComputeBid   int64 `json:"compute_bid"`
+	// ComputeDemand is what the world buys a day, ComputeSupply what the
+	// halls of all companies make at full output.
+	ComputeDemand int64 `json:"compute_demand"`
+	ComputeSupply int64 `json:"compute_supply"`
 }
 
 // progress are running totals of the round, which the first steps check.
@@ -363,7 +398,7 @@ type buildingView struct {
 	AllowedGrades []string `json:"allowed_grades"`
 	// AllowedProducts are what an assembly line of its level can make.
 	AllowedProducts []string `json:"allowed_products"`
-	// OutputPerDay is wafers made by a fab, wafers tested by a test lab,
+	// Outputs are at the round's speed. OutputPerDay is wafers made by a fab, wafers tested by a test lab,
 	// modules made by an assembly line.
 	OutputPerDay int64 `json:"output_per_day"`
 	// ChipsPerDay is what a test lab turns its wafers into, at its grade.
@@ -403,6 +438,11 @@ type marketRow struct {
 	Ask       int64  `json:"ask"`
 	Last      *int64 `json:"last"`
 	Stock     int64  `json:"stock"`
+	// Demand is what the world buys a day, Wanted what it still takes now.
+	Demand int64 `json:"demand"`
+	Wanted int64 `json:"wanted"`
+	// Reserved is what contracts take from the stock at the coming midnight.
+	Reserved int64 `json:"reserved"`
 	// History is the quoted price at past midnights, oldest first.
 	History []int64 `json:"history"`
 }
@@ -480,7 +520,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Company: companyView{ID: c.ID, Name: c.Name, Archetype: c.Archetype, Capital: c.Capital,
 			Engineers: c.Engineers, Reputation: c.Reputation, Inventory: c.Inventory,
 			Loans: append([]engine.Loan{}, c.Loans...), Debt: c.Debt(), MaxLoan: engine.MaxLoan(w, c),
-			InterestBPS: c.InterestBPS(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
+			InterestBPS: c.InterestBPS() * w.SpeedFactor(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
 			Morale: c.Morale(), Security: c.Security, SecurityCost: securityCost(c)},
 		Orders:      []engine.Order{},
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
@@ -488,11 +528,13 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Gray:        grayViews(w, companyID),
 		Shares:      shareViews(w, companyID),
 		Consortiums: consortiumViews(w, companyID),
-		Offers:      []engine.Offer{},
+		Offers:      []offerView{},
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
-			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute)},
+			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute),
+			ComputeDemand: engine.Demand(w, engine.Compute), ComputeSupply: engine.ComputeSupply(w)},
 		Costs:    engine.DailyCosts(w, c),
+		Standing: standingOf(w, companyID),
 		Progress: progress{Sold: totals(c.Stats.Sold), Produced: totals(c.Stats.Produced), Invested: c.Stats.Invested},
 	}
 	if view.Company.Inventory == nil {
@@ -525,7 +567,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
 			row.UpgradeCost = &cost
 		}
-		row.OutputPerDay = b.OutputPerDay()
+		row.OutputPerDay = b.OutputPerDay() * speed
 		row.BuildSeconds = engine.LevelBuildSeconds(b.Kind, b.Level, speed)
 		if b.Constructing {
 			refund := engine.LevelCost(b.Kind, b.Level, c.Archetype) * engine.CancelRefundPercent / 100
@@ -550,7 +592,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 				view.Production.Wafers += row.OutputPerDay
 			}
 		case "data_hall":
-			row.Slots, row.ComputePerDay = b.Slots(), b.ComputePerDay()
+			row.Slots, row.ComputePerDay = b.Slots(), b.ComputePerDay()*speed
 			if running {
 				view.Production.Compute += row.ComputePerDay
 			}
@@ -591,6 +633,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	for _, kind := range engine.BuildingKinds {
 		spec := engine.Buildings[kind]
 		spec.Cost = engine.LevelCost(kind, 1, c.Archetype)
+		spec.OutputPerDay *= speed
 		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec,
 			BuildSeconds: engine.LevelBuildSeconds(kind, 1, speed), OffCore: engine.OffCore(kind, c.Archetype)})
 	}
@@ -602,6 +645,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 			Bid:       engine.WorldBid(w, item),
 			Ask:       engine.WorldAsk(w, item),
 			Stock:     c.Amount(item),
+			Demand:    engine.Demand(w, item),
+			Wanted:    engine.WorldAvailable(w, item, "buy"),
+			Reserved:  w.Reserved(c, item),
 			History:   append([]int64{}, w.Market.History[item]...),
 		}
 		if last, ok := w.Market.LastTrade[item]; ok {
@@ -616,7 +662,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	for _, o := range w.Offers {
 		if o.From == companyID || o.To == companyID {
-			view.Offers = append(view.Offers, o)
+			view.Offers = append(view.Offers, offerView{Offer: o, Blocked: w.OfferBlocked(&o)})
 		}
 	}
 	for _, k := range w.Contracts {
@@ -649,7 +695,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		MaxQueue:          engine.MaxQueuedConstructions,
 		RefundPercent:     engine.CancelRefundPercent,
 		Speed:             speed,
-		SalaryPerDay:      engine.SalaryPerDay,
+		SalaryPerDay:      engine.SalaryPerDay * w.SpeedFactor(),
 		MaxConstructions:  engine.MaxConcurrentConstructions,
 		MaxBuildingLevel:  engine.MaxBuildingLevel,
 		OrderLifetimeDays: engine.OrderLifetimeDays,
@@ -669,12 +715,12 @@ func buildView(w *engine.World, companyID int64) roundView {
 		PressReleaseCost:  engine.PressReleaseCost,
 		RumorCheckCost:    engine.RumorCheckCost,
 		GrayTestCost:      engine.GrayTestCost,
-		MaxSharesPerDay:   engine.MaxSharesPerDay,
+		MaxSharesPerDay:   engine.SharesPerDay(w),
 		ControlShares:     engine.ControlShares,
 		BuyBackPremium:    engine.BuyBackPremium,
 		MinSharePrice:     engine.MinSharePrice,
 		NoticeShares:      engine.NoticeShares,
-		NoticeDays:        engine.NoticeDays,
+		NoticeDays:        engine.NoticeLength(w),
 		ConsortiumCost:    engine.ConsortiumCost,
 		MaxMembers:        engine.MaxConsortiumMembers,
 		RumorPlantCost:    engine.Stakes(w, c, engine.RumorPlantCost),
@@ -682,14 +728,14 @@ func buildView(w *engine.World, companyID int64) roundView {
 		PoachBonus:        engine.PoachBonus(w, c),
 		SpyCost:           engine.Stakes(w, c, engine.SpyCost),
 		SpyMissions:       engine.SpyMissions,
-		SecurityUpkeep:    engine.SecurityUpkeepPerDay,
+		SecurityUpkeep:    engine.SecurityUpkeepPerDay * w.SpeedFactor(),
 		FilingCost:        engine.Stakes(w, c, engine.FilingCost),
 		MaxAnswer:         engine.MaxInterviewAnswer,
 		SuitKinds:         engine.SuitKindList,
 		MaxPoach:          engine.MaxPoach,
 		MaxRelease:        engine.MaxRelease,
 		Contracts: contractRules{
-			Slots: engine.ContractSlots, MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
+			Slots: c.ContractSlots(), MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,
 			MaxStartInDays: engine.MaxContractStartInDays, MaxPrepayBPS: engine.MaxPrepayBPS,
 			MaxPenaltyMultiple: engine.MaxPenaltyPriceMultiple, ReputationFulfilled: engine.ReputationFulfilled,

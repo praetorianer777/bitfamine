@@ -169,7 +169,7 @@ var Buildings = map[string]BuildingSpec{
 	"warehouse": {Cost: 1_500 * Credit, BuildMinutes: 10, Capacity: 10_000},
 	"grid":      {Cost: 2_000 * Credit, BuildMinutes: 15, Capacity: 2_000},
 	"fab": {Cost: 6_000 * Credit, BuildMinutes: 60, PowerKW: 1_000, Engineers: 2,
-		OutputPerDay: 100},
+		OutputPerDay: 85},
 	"test_lab": {Cost: 3_000 * Credit, BuildMinutes: 30, PowerKW: 500, Engineers: 1,
 		OutputPerDay: 60},
 	"assembly_line": {Cost: 3_500 * Credit, BuildMinutes: 40, PowerKW: 400, Engineers: 2,
@@ -211,7 +211,7 @@ func (b *Building) OutputPerDay() int64 {
 }
 
 const (
-	FabStartupFabDiscountPercent = 25
+	FabStartupFabDiscountPercent = 10
 	OffCoreSurchargePercent      = 50
 	// AssemblyScrapPercent of the chips an assembly line uses fail; module
 	// assemblers lose none.
@@ -228,10 +228,17 @@ func ChipMilliPerModule(product, archetype string) int64 {
 	return Recipes[product].Chips * 1000 * 100 / (100 - scrap)
 }
 
+// UpgradeCostPercent is what a further level costs against a new building,
+// which adds the same output. Upgrades save money, new buildings time.
+const UpgradeCostPercent = 90
+
 // LevelCost is the cost of bringing a building of `kind` up to `level`
 // (level 1 is a new building).
 func LevelCost(kind string, level int64, archetype string) int64 {
-	cost := Buildings[kind].Cost << (level - 1)
+	cost := Buildings[kind].Cost
+	if level > 1 {
+		cost = cost * UpgradeCostPercent / 100
+	}
 	if kind == "fab" && archetype == "fab_startup" {
 		cost = cost * (100 - FabStartupFabDiscountPercent) / 100
 	}
@@ -277,6 +284,10 @@ const (
 
 	TradeFeeBPS       = 200
 	BrokerTradeFeeBPS = 50
+	// BrokerShareBPS of what the other companies sell to the world goes to
+	// the round's brokers, split evenly, so that they grow with the market.
+	// Trades between players do not count: friends could trade in circles.
+	BrokerShareBPS = 500
 
 	WorldBucketCapDaysDivisor = 4
 	WorldSpreadBPS            = 500
@@ -303,7 +314,8 @@ const (
 )
 
 const (
-	ContractSlots           = 2
+	ContractSlots           = 3
+	BrokerContractSlots     = 6
 	NPCContractSlots        = 50
 	MaxOpenOffers           = 10
 	MaxOfferRounds          = 6
@@ -354,7 +366,7 @@ var WorldDailyVolume = map[string]int64{
 	Module("dimm"):      1_500,
 	Module("rdimm"):     800,
 	Module("hbm_stack"): 120,
-	Compute:             2_000,
+	Compute:             3_000,
 }
 
 func TradeFee(value int64, archetype string) int64 {

@@ -78,6 +78,11 @@ export type MarketRow = {
   ask: number;
   last: number | null;
   stock: number;
+  /** What the world buys a day, and what it still takes right now. */
+  demand: number;
+  wanted: number;
+  /** What contracts take from the stock at the coming midnight. */
+  reserved: number;
   /** Quoted price at past midnights, oldest first. */
   history: number[];
 };
@@ -145,6 +150,8 @@ export type Offer = {
   made_tick: number;
   expires_at: number;
   quest?: boolean;
+  /** Which party has no contract slot for it, as a refusal code. */
+  blocked?: string;
 };
 
 export type Contract = {
@@ -288,6 +295,16 @@ export type RoundView = {
     produced: Record<string, number>;
     invested: number;
   };
+  /** The company's score as if the round ended now. */
+  standing: {
+    rank: number;
+    of: number;
+    score: number;
+    value: number;
+    market: number;
+    reputation: number;
+    company_value: number;
+  };
   production: {
     wafers: number;
     wafer_capacity: number;
@@ -299,6 +316,9 @@ export type RoundView = {
     compute: number;
     compute_today: number;
     compute_bid: number;
+    /** What the world buys a day, and what all halls together make. */
+    compute_demand: number;
+    compute_supply: number;
   };
   costs: {
     salaries: number;

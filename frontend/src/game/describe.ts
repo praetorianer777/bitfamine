@@ -426,6 +426,8 @@ export function useDescribe(buildings: Building[] = []) {
           parent: String(p.parent ?? ""),
           amount: money(p.amount),
         });
+      case "broker_share":
+        return t("game.events.broker_share", { amount: money(p.amount) });
       case "dividend_received":
         return t("game.events.dividend_received", {
           subsidiary: String(p.subsidiary ?? ""),

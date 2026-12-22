@@ -252,13 +252,18 @@ export const en = {
     installWhat: "Which modules to install",
     install: "Install {n}",
     productForLine: "Product for the assembly line",
-    upgradeHint: "A level doubles the cost and adds the base output once more.",
+    upgradeHint:
+      "A level adds the base output once more for 90 % of the price of a new building, but takes longer.",
     engineersShort_one: "{count} engineer",
     engineersShort_other: "{count} engineers",
     slots: "{busy}/{max} sites",
     close: "Close",
     openCatalog: "Catalog",
     inStock: "{n} in stock",
+    worldDemand: "World buys {demand} a day, {wanted} right now",
+    reserved: "{n} held back for contracts at midnight",
+    computeMarket:
+      "The world buys {demand} compute a day; all halls together make {supply}. What nobody wants is lost.",
     youGet: "You get",
     youPay: "You pay",
     alreadySelling: "An offer for this is already open.",
@@ -358,11 +363,11 @@ export const en = {
     },
     archetypeInfo: {
       fab_startup:
-        "Starts with a fab and makes wafers. Fabs cost 25 % less, test labs the normal price; an assembly line costs 50 % more.",
+        "Starts with a fab and makes wafers. Fabs cost 10 % less, test labs the normal price; an assembly line costs 50 % more.",
       module_assembler:
         "Starts with an assembly line and turns bought chips into modules without scrap (others lose 15 % of the chips). Fabs cost 50 % more.",
       broker:
-        "Starts with a large warehouse and more cash, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 %; producers cost 50 % more.",
+        "Starts with a large warehouse and more cash, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 % and gets 5 % of everything rivals sell to the world; producers cost 50 % more.",
       data_center:
         "Starts with a data center hall, buys server RDIMMs and HBM stacks, installs them and sells compute to the AI market and by contract. Other producers cost 50 % more.",
     },
@@ -421,6 +426,7 @@ export const en = {
       not_constructing: "the building is not under construction",
       too_many_offers: "you already have too many open offers",
       negotiation_over: "the negotiation has reached its last round",
+      internal_error: "an internal error; nothing was charged",
       no_contract_slot: "you have no free contract slot",
       partner_has_no_contract_slot: "the partner has no free contract slot",
       no_slots: "the hall has too few free slots",
@@ -535,6 +541,7 @@ export const en = {
       independent: "Bought back {shares} shares ({cost}). You are independent again!",
       shares_bought_back: "{shares} of your shares were bought from you ({cost}).",
       dividend_paid: "Dividend to {parent}: {amount}.",
+      broker_share: "Broker share of the market: {amount}.",
       dividend_received: "Dividend from {subsidiary}: {amount}.",
       test_gray_done: "Test: the gray market {item} is {quality} ({cost}).",
       buy_gray_done: "Bought {units} × {item} on the gray market ({cost}).",
@@ -625,8 +632,19 @@ export const en = {
       cancel_contract_done: "Contract #{contract_id} cancelled: exit fee {exit_fee}.",
     },
   },
+  standing: {
+    title: "Your score so far",
+    rank: "Rank {rank} of {of}",
+    points: "{points} points",
+    value: "Company value",
+    market: "Market share",
+    reputation: "Reputation",
+    hint: "As if the round ended now. Your company is worth {value}; goods beyond what you could sell in a day count half.",
+  },
   contracts: {
     quest: "Tailored commission",
+    youAreFull: "Cannot be signed: all your contract slots are taken.",
+    partnerIsFull: "Cannot be signed: the partner has no free contract slot.",
     title: "Delivery contracts",
     intro:
       "A contract is not prose but fixed terms: units per day, duration, price, prepayment, penalty per missing unit, breach limit and exit fee. The engine delivers at every midnight and collects penalties by itself. Bots, AI corporations and Qwen players negotiate over exactly these terms.",
@@ -1232,6 +1250,7 @@ export const en = {
     invalid_backend_slots: "Slots must be between 1 and 8.",
     invalid_backend_timeout: "The timeout must be between 10 and 600 seconds.",
     already_member: "You are already in a consortium.",
+    internal_error: "Something went wrong with this action; nothing was charged.",
     not_a_member: "You are in no consortium.",
     not_invited: "You were not invited.",
     consortium_full: "The consortium is full.",

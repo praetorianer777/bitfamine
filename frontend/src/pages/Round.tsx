@@ -34,6 +34,7 @@ import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
 import { Rumors } from "../game/Rumors";
 import { Shares } from "../game/Shares";
+import { Standing } from "../game/Standing";
 import type { GameEvent, Params, RoundView } from "../game/types";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
@@ -999,6 +1000,7 @@ export function Round() {
             <>
               {summary && <Since since={summary} view={data} />}
               <Interview view={data} act={act} />
+              <Standing view={data} />
               <Advisor view={data} />
               <Hints view={data} act={act} goMarket={() => setTab("market")} />
               <News view={data} />

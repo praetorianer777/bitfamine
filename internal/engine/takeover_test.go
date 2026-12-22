@@ -98,3 +98,13 @@ func TestALargeHoldingIsAnnouncedAndHasToWait(t *testing.T) {
 		t.Errorf("after the notice: %v", reasons(events))
 	}
 }
+
+func TestTakeoverLimitsFollowTheSpeed(t *testing.T) {
+	w := newTestWorld(t)
+	for _, tc := range []struct{ speed, shares, days int64 }{{1, 10, 3}, {2, 20, 2}, {5, 25, 1}, {10, 25, 1}} {
+		w.Speed = tc.speed
+		if SharesPerDay(w) != tc.shares || NoticeLength(w) != tc.days {
+			t.Errorf("speed %d: %d shares, %d days", tc.speed, SharesPerDay(w), NoticeLength(w))
+		}
+	}
+}

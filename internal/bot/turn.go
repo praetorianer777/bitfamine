@@ -28,6 +28,9 @@ func (t *turn) do(kind string, p engine.Params) {
 	t.actions = append(t.actions, engine.Action{CompanyID: t.c.ID, Kind: kind, Params: p})
 }
 
+// salary is what an engineer earns a day at the round's speed.
+func (t *turn) salary() int64 { return engine.SalaryPerDay * t.w.SpeedFactor() }
+
 func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
 
 // reserve is the money a bot never spends: three days of running costs and a
@@ -36,11 +39,11 @@ func (t *turn) engineers() int64 { return t.c.Engineers + t.hired }
 // come back as sales within a day, so one day of costs is enough. With the
 // full reserve a company short of money would stop producing and bleed out.
 func (t *turn) inputReserve() int64 {
-	return engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay + t.owed()
+	return engine.DailyCosts(t.w, t.c).Total + t.hired*t.salary() + t.owed()
 }
 
 func (t *turn) reserve() int64 {
-	daily := engine.DailyCosts(t.w, t.c).Total + t.hired*engine.SalaryPerDay
+	daily := engine.DailyCosts(t.w, t.c).Total + t.hired*t.salary()
 	return daily*3 + 1_000*engine.Credit + t.owed()
 }
 
@@ -129,7 +132,7 @@ func (t *turn) hire(count int64) bool {
 		return false
 	}
 	cost := count * engine.HireCost
-	if t.capital-cost < t.reserve()+count*engine.SalaryPerDay*3 {
+	if t.capital-cost < t.reserve()+count*t.salary()*3 {
 		return false
 	}
 	t.do("hire", engine.Params{"count": count})

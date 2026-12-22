@@ -142,6 +142,9 @@ type Stats struct {
 	Sold     map[string]int64 `json:"sold,omitempty"`
 	// SoldValue is what sales brought in per item, before fees.
 	SoldValue map[string]int64 `json:"sold_value,omitempty"`
+	// BoughtValue is what purchases on the exchange and by contract cost per
+	// item.
+	BoughtValue map[string]int64 `json:"bought_value,omitempty"`
 	// Revenue is what sales brought in after fees.
 	Revenue  int64 `json:"revenue"`
 	Fees     int64 `json:"fees"`
@@ -243,6 +246,8 @@ type Market struct {
 	Orders       []Order          `json:"orders"`
 	// Segments is the world's demand and supply per item.
 	Segments map[string]Segment `json:"segments,omitempty"`
+	// BrokerPot is today's broker share so far, see BrokerShareBPS.
+	BrokerPot int64 `json:"broker_pot,omitempty"`
 	// History is the quoted price of each item at the last PriceHistoryDays
 	// midnights, oldest first.
 	History map[string][]int64 `json:"history,omitempty"`
@@ -348,6 +353,7 @@ func (w *World) Clone() *World {
 		c.Stats.Produced = cloneMap(c.Stats.Produced)
 		c.Stats.Sold = cloneMap(c.Stats.Sold)
 		c.Stats.SoldValue = cloneMap(c.Stats.SoldValue)
+		c.Stats.BoughtValue = cloneMap(c.Stats.BoughtValue)
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		c.Distrust = maps.Clone(c.Distrust)
 		c.GrayLots = slices.Clone(c.GrayLots)
@@ -370,6 +376,7 @@ func (w *World) Clone() *World {
 		LastTrade:    cloneMap(w.Market.LastTrade),
 		Orders:       slices.Clone(w.Market.Orders),
 		Segments:     maps.Clone(w.Market.Segments),
+		BrokerPot:    w.Market.BrokerPot,
 	}
 	clone.Evidence = slices.Clone(w.Evidence)
 	clone.Lawsuits = slices.Clone(w.Lawsuits)

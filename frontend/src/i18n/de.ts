@@ -258,13 +258,18 @@ export const de: Messages = {
     hallOutput: "{installed} von {slots} Plätzen belegt · {compute} Rechenleistung pro Tag",
     installWhat: "Welche Module einbauen",
     install: "{n} einbauen",
-    upgradeHint: "Jede Stufe verdoppelt den Preis und bringt die Grundleistung einmal mehr.",
+    upgradeHint:
+      "Eine Stufe bringt die Grundleistung noch einmal, für 90 % des Preises eines neuen Gebäudes, dauert aber länger.",
     engineersShort_one: "{count} Engineer",
     engineersShort_other: "{count} Engineers",
     slots: "{busy}/{max} Baustellen",
     close: "Schließen",
     openCatalog: "Katalog",
     inStock: "{n} im Lager",
+    worldDemand: "Welt kauft {demand} am Tag, {wanted} sofort",
+    reserved: "{n} für Verträge um Mitternacht zurückgelegt",
+    computeMarket:
+      "Die Welt kauft {demand} Rechenleistung am Tag, alle Hallen zusammen liefern {supply}. Was niemand abnimmt, verfällt.",
     youGet: "Du bekommst",
     youPay: "Du zahlst",
     alreadySelling: "Dafür ist schon ein Angebot offen.",
@@ -365,11 +370,11 @@ export const de: Messages = {
     },
     archetypeInfo: {
       fab_startup:
-        "Startet mit einer Fab und belichtet Wafer. Fabs kosten 25 % weniger, Testlabore normal; ein Fließband kostet 50 % mehr.",
+        "Startet mit einer Fab und belichtet Wafer. Fabs kosten 10 % weniger, Testlabore normal; ein Fließband kostet 50 % mehr.",
       module_assembler:
         "Startet mit einem Fließband und baut aus zugekauften Chips Module, ohne Ausschuss (andere verlieren 15 % der Chips). Fabs kosten 50 % mehr.",
       broker:
-        "Startet mit einem großen Lager und mehr Geld, handelt an der Börse und über Verträge. Zahlt 0,5 % Handelsgebühr statt 2 %; Produktionsgebäude kosten 50 % mehr.",
+        "Startet mit einem großen Lager und mehr Geld, handelt an der Börse und über Verträge. Zahlt 0,5 % Handelsgebühr statt 2 % und bekommt 5 % von allem, was Rivalen an die Welt verkaufen; Produktionsgebäude kosten 50 % mehr.",
       data_center:
         "Startet mit einer Rechenhalle, kauft Server-RDIMMs und HBM-Stacks, baut sie ein und verkauft Rechenleistung an den KI-Markt und per Vertrag. Andere Produktionsgebäude kosten 50 % mehr.",
     },
@@ -428,6 +433,7 @@ export const de: Messages = {
       not_constructing: "das Gebäude ist nicht im Bau",
       too_many_offers: "du hast schon zu viele offene Angebote",
       negotiation_over: "die Verhandlung hat ihre letzte Runde erreicht",
+      internal_error: "ein interner Fehler; es hat nichts gekostet",
       no_contract_slot: "du hast keinen freien Vertragsplatz",
       partner_has_no_contract_slot: "der Partner hat keinen freien Vertragsplatz",
       partner_cannot_prepay: "der Partner kann die Vorauszahlung nicht leisten",
@@ -544,6 +550,7 @@ export const de: Messages = {
       independent: "{shares} Anteile zurückgekauft ({cost}). Du bist wieder unabhängig!",
       shares_bought_back: "{shares} deiner Anteile wurden dir abgekauft ({cost}).",
       dividend_paid: "Dividende an {parent}: {amount}.",
+      broker_share: "Maklerprovision vom Markt: {amount}.",
       dividend_received: "Dividende von {subsidiary}: {amount}.",
       test_gray_done: "Test: {item} vom Graumarkt ist {quality} ({cost}).",
       buy_gray_done: "{units} × {item} vom Graumarkt gekauft ({cost}).",
@@ -638,8 +645,19 @@ export const de: Messages = {
       cancel_contract_done: "Vertrag #{contract_id} gekündigt: Ausstiegsgebühr {exit_fee}.",
     },
   },
+  standing: {
+    title: "Dein Punktestand",
+    rank: "Platz {rank} von {of}",
+    points: "{points} Punkte",
+    value: "Firmenwert",
+    market: "Marktanteil",
+    reputation: "Ruf",
+    hint: "Als würde die Runde jetzt enden. Deine Firma ist {value} wert; Ware über einem Tagesabsatz zählt halb.",
+  },
   contracts: {
     quest: "Maßgeschneiderter Auftrag",
+    youAreFull: "Nicht annehmbar: Deine Vertragsplätze sind alle belegt.",
+    partnerIsFull: "Nicht annehmbar: Der Partner hat keinen freien Vertragsplatz.",
     title: "Lieferverträge",
     intro:
       "Ein Vertrag ist kein Text, sondern feste Bedingungen: Menge pro Tag, Laufzeit, Preis, Vorauszahlung, Strafe je fehlender Einheit, Bruchgrenze und Ausstiegsgebühr. Die Engine liefert jede Mitternacht und zieht Strafen automatisch ein. Bots, KI-Konzerne und Qwen-Spieler verhandeln über genau diese Bedingungen.",
@@ -1256,6 +1274,7 @@ export const de: Messages = {
     invalid_backend_slots: "Slots müssen zwischen 1 und 8 liegen.",
     invalid_backend_timeout: "Der Timeout muss zwischen 10 und 600 Sekunden liegen.",
     already_member: "Du bist schon in einem Konsortium.",
+    internal_error: "Bei dieser Aktion ist etwas schiefgegangen; sie hat nichts gekostet.",
     not_a_member: "Du bist in keinem Konsortium.",
     not_invited: "Dazu wurdest du nicht eingeladen.",
     consortium_full: "Das Konsortium ist voll.",

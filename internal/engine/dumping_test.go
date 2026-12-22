@@ -9,6 +9,8 @@ func TestDumpingDrawsAFineOnTheSecondDay(t *testing.T) {
 		c := w.Company(1)
 		c.Add(item, 1_000)
 		line := DumpingLine(w, item)
+		// Only when the world has bought its fill does a rival get the goods.
+		w.Market.WorldBuckets[bucketKey("buy", item)] = -w.TicksPerDay * w.TicksPerDay * 1_000
 		w, _ = Step(w, []Action{
 			act(1, "place_order", Params{"item": item, "side": "sell", "price": line / 2, "amount": int64(500)}),
 			act(2, "place_order", Params{"item": item, "side": "buy", "price": line / 2, "amount": int64(500)}),

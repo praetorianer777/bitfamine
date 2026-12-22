@@ -177,7 +177,8 @@ func Due(w *engine.World, player *engine.Company) bool {
 	if (w.Tick/w.TicksPerDay+player.ID)%QuestEveryDays != 0 {
 		return false
 	}
-	if slices.ContainsFunc(w.Offers, func(o engine.Offer) bool { return o.Quest && o.To == player.ID }) {
+	if w.FreeContractSlots(player) == 0 ||
+		slices.ContainsFunc(w.Offers, func(o engine.Offer) bool { return o.Quest && o.To == player.ID }) {
 		return false
 	}
 	return !slices.ContainsFunc(w.Contracts, func(k engine.Contract) bool {

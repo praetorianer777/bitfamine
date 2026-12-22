@@ -34,6 +34,18 @@ const (
 	MinDividendFloor = 5_000 * Credit
 )
 
+// SharesPerDay is how many shares of one company a buyer may buy a day. Like
+// the notice it follows the round's speed, or a fast round would be over
+// before a takeover.
+func SharesPerDay(w *World) int64 { return min(NoticeShares, MaxSharesPerDay*w.SpeedFactor()) }
+
+// NoticeLength is how many days a buyer waits after the notice, at least one
+// so that the target has a day to react.
+func NoticeLength(w *World) int64 {
+	speed := w.SpeedFactor()
+	return max(1, (NoticeDays+speed-1)/speed)
+}
+
 // SharePrice is what one share of the company costs a buyer now. The money
 // goes to the company, so a share is worth the company's value over the
 // shares it still holds itself, not over all of them: at a lower price every
@@ -52,7 +64,7 @@ func BuyBackPrice(w *World, c *Company, n int64) int64 {
 // company, 0 when no notice runs.
 func NoticeEnds(w *World, c *Company, holder int64) int64 {
 	since, ok := c.Noticed[holder]
-	if end := since + NoticeDays*w.TicksPerDay; ok && w.Tick < end {
+	if end := since + NoticeLength(w)*w.TicksPerDay; ok && w.Tick < end {
 		return end
 	}
 	return 0
@@ -99,11 +111,11 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.SharesDay.Day == day {
 		bought = c.SharesDay.Bought[target.ID]
 	}
-	n, err := intParam(p, "shares", 1, MaxSharesPerDay)
+	n, err := intParam(p, "shares", 1, SharesPerDay(w))
 	if err != nil {
 		return nil, err
 	}
-	if bought+n > MaxSharesPerDay {
+	if bought+n > SharesPerDay(w) {
 		return nil, reject("share_limit")
 	}
 	if n > target.OwnShares() {
@@ -137,9 +149,9 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 			target.Noticed = map[int64]int64{}
 		}
 		target.Noticed[c.ID] = w.Tick
-		out["notice"], out["days"] = true, int64(NoticeDays)
+		out["notice"], out["days"] = true, NoticeLength(w)
 		out[publicKey] = Event{Tick: w.eventTick(), Kind: "takeover_notice", CompanyID: c.ID, Public: true,
-			Payload: map[string]any{"buyer": c.Name, "target": target.Name, "held": target.Shares[c.ID], "days": NoticeDays}}
+			Payload: map[string]any{"buyer": c.Name, "target": target.Name, "held": target.Shares[c.ID], "days": NoticeLength(w)}}
 	}
 	return out, nil
 }

@@ -68,7 +68,11 @@ var actionFields = map[string][]string{
 
 // textFields may be longer than the 40 bytes of other string parameters; the
 // engine checks their length in characters.
-var textFields = map[string]int{"message": 4 * engine.MaxStatement}
+var textFields = map[string]int{
+	"message": 4 * engine.MaxStatement,
+	"text":    4 * max(engine.MaxRelease, engine.MaxSuitStatement, engine.MaxInterviewAnswer),
+	"name":    4 * engine.MaxConsortiumName,
+}
 
 const maxAdvanceTicks = 2_000
 

@@ -191,12 +191,36 @@ func TestBadActionsAreRefused(t *testing.T) {
 	}
 }
 
+func TestLongTextsReachTheEngine(t *testing.T) {
+	c := newClient(t)
+	c.login("alice", false)
+	round := c.newRound()
+	c.join(round, "Acme Memory", "fab_startup")
+	if err := game.StartRound(context.Background(), c.conn, round, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		kind, field string
+		limit       int
+	}{
+		{"press_release", "text", engine.MaxRelease},
+		{"suit_statement", "text", engine.MaxSuitStatement},
+		{"answer_interview", "text", engine.MaxInterviewAnswer},
+		{"found_consortium", "name", engine.MaxConsortiumName},
+	} {
+		params := map[string]any{tc.field: strings.Repeat("ü", tc.limit)}
+		if status, body := c.act(round, tc.kind, params); body["error"] == "invalid_params" {
+			t.Errorf("%s: %d %v", tc.kind, status, body)
+		}
+	}
+}
+
 func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
 	c := newClient(t)
 	round := c.newRound()
 	c.login("bob", false)
 	c.join(round, "Bob Co", "broker")
-	_, body := c.act(round, "cancel_order", map[string]any{"order_id": 1})
+	_, body := c.act(round, "withdraw_offer", map[string]any{"offer_id": 1})
 	bobs := int64(body["id"].(float64))
 
 	c.login("alice", false)
@@ -205,7 +229,7 @@ func TestQueuedActionCanBeWithdrawnOnlyByItsOwner(t *testing.T) {
 	if status, _ := c.do("DELETE", path, map[string]any{}); status != 404 {
 		t.Fatalf("withdrawing bob's action answered %d", status)
 	}
-	_, body = c.act(round, "cancel_order", map[string]any{"order_id": 2})
+	_, body = c.act(round, "withdraw_offer", map[string]any{"offer_id": 2})
 	own := fmt.Sprintf("/api/rounds/%d/actions/%d", round, int64(body["id"].(float64)))
 	if status, _ := c.do("DELETE", own, map[string]any{}); status != 200 {
 		t.Fatalf("withdrawing own action answered %d", status)
@@ -351,7 +375,7 @@ func TestSinceLastVisit(t *testing.T) {
 		t.Fatalf("inventory %v", since["inventory"])
 	}
 	production := view["production"].(map[string]any)
-	if production["wafers"] != 200.0 || production["wafer_capacity"] != 200.0 {
+	if production["wafers"] != 170.0 || production["wafer_capacity"] != 170.0 {
 		t.Fatalf("production %v", production)
 	}
 	costs := view["costs"].(map[string]any)

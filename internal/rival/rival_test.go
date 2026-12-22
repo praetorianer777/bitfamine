@@ -83,7 +83,7 @@ func TestFactsAndRulesTellWhatMatters(t *testing.T) {
 	w, c := company(t)
 	turn := Plan(w, c, 3360, []string{"your build was rejected: not_enough_capital"})
 	req := turn.Request()
-	for _, want := range []string{"counts double in the market share", "fab: costs 4500.00 cr", "One wafer becomes 12 commodity or 7 server or 2 hbm chips",
+	for _, want := range []string{"counts double in the market share", "fab: costs 5400.00 cr", "One wafer becomes 12 commodity or 7 server or 2 hbm chips",
 		"up to 600 points for company value", "power at 0.20 cr per kW", "maintenance of 0.5 %", "0.05 cr per unit a day",
 		"15 % of the chips a line uses fail", "outside your business (fab, test_lab) cost 50 % more", "assembly_line: costs 5250.00 cr"} {
 		if !strings.Contains(req.Messages[0].Content, want) {
