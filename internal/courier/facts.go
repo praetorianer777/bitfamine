@@ -71,6 +71,9 @@ func (f Fact) Describe() string {
 	case "takeover":
 		return fmt.Sprintf("Takeover: %s now holds %d of 100 shares of %s, which plays on as its subsidiary.",
 			f.Company, f.Amount, f.Other)
+	case "takeover_notice":
+		return fmt.Sprintf("Takeover bid: %s announced that it holds %d of 100 shares of %s, which now has a few days to defend itself.",
+			f.Company, f.Amount, f.Other)
 	case "independence":
 		return fmt.Sprintf("%s bought back its shares and is independent of %s again.", f.Company, f.Other)
 	case "gray_scandal":
@@ -109,7 +112,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
+		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'takeover_notice', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -153,6 +156,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Cons     string `json:"consortium"`
 			Founder  string `json:"founder"`
 			Units    int64  `json:"units"`
+			Buyer    string `json:"buyer"`
+			Target   string `json:"target"`
 		}
 		if err := json.Unmarshal(data, &p); err != nil {
 			return nil, err
@@ -181,6 +186,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			facts = append(facts, Fact{Kind: "betrayal", Company: p.Name, Text: p.Cons, Value: p.Amount, weight: 95})
 		case "takeover":
 			facts = append(facts, Fact{Kind: "takeover", Company: p.Parent, Other: p.Sub, Amount: p.Held, weight: 95})
+		case "takeover_notice":
+			facts = append(facts, Fact{Kind: "takeover_notice", Company: p.Buyer, Other: p.Target, Amount: p.Held, weight: 85})
 		case "independence":
 			facts = append(facts, Fact{Kind: "independence", Company: p.Name, Other: p.Parent, weight: 80})
 		case "gray_scandal":

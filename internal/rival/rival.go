@@ -79,6 +79,7 @@ func run(ctx context.Context, env *jobs.Env, job jobs.Job) error {
 		}
 		return err
 	}
+	actions = append(bot.Defend(t.World, t.Company), actions...)
 	return game.QueueNPCActions(ctx, env.DB(), job.RoundID, t.Company.ID, job.ID, actions, time.Now())
 }
 

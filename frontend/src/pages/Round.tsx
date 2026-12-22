@@ -754,13 +754,15 @@ function News({ view }: { view: RoundView }) {
                   <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
                 </div>
               </li>
-            ) : e.kind === "takeover" || e.kind === "independence" ? (
+            ) : e.kind === "takeover" ||
+              e.kind === "takeover_notice" ||
+              e.kind === "independence" ? (
               <li key={e.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold text-hot">
                     {t(`shares.news.${e.kind}` as "shares.news.takeover", {
-                      parent: String(e.payload.parent ?? ""),
-                      subsidiary: String(e.payload.subsidiary ?? ""),
+                      parent: String(e.payload.parent ?? e.payload.buyer ?? ""),
+                      subsidiary: String(e.payload.subsidiary ?? e.payload.target ?? ""),
                       name: String(e.payload.name ?? ""),
                       held: String(e.payload.held ?? ""),
                     })}

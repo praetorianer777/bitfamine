@@ -525,6 +525,10 @@ export const en = {
       consortium_bailout: "The consortium treasury pulled you out of the red with {amount}.",
       buy_shares_done: "Bought {shares} shares of {target} ({cost}); you now hold {held}.",
       takeover_done: "Takeover! With {held} shares you now control {target}.",
+      takeover_notice_done:
+        "Bought {shares} shares of {target} ({cost}). At {held} shares your holding is public now; you may buy more in {days} days.",
+      takeover_notice_by:
+        "Takeover bid! {buyer} now holds {held} of your shares and may buy more in {days} days. Buy shares back or find allies.",
       shares_bought_by: "{buyer} bought {shares} of your shares ({cost}) and now holds {held}.",
       taken_over: "{buyer} took you over ({held} shares). You play on as a subsidiary.",
       buy_back_done: "Bought back {shares} shares ({cost}).",
@@ -1011,7 +1015,7 @@ export const en = {
   },
   shares: {
     title: "Shares and takeovers",
-    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the money goes to the target. Defense: buy shares back at a premium, or let allies buy.",
+    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back at a smaller premium, or let allies buy.",
     mine: "You hold {own} of your own shares · price {price}",
     subsidiaryOf: "subsidiary of {name}",
     holder: "{name} holds {shares}",
@@ -1019,8 +1023,11 @@ export const en = {
     buyBack: "Buy back · {cost}",
     rival: "price {price} · you hold {held} · free {own}",
     yourSubsidiary: "your subsidiary",
+    noticeAgainst: "takeover bid – may buy more from day {day}",
+    noticeOwn: "announced – more from day {day}",
     news: {
       takeover: "Takeover: {parent} now controls {subsidiary} ({held} shares)",
+      takeover_notice: "Takeover bid: {parent} holds {held} shares of {subsidiary}",
       independence: "{name} buys its way free of {parent}",
     },
   },
@@ -1100,6 +1107,10 @@ export const en = {
         body: "{amount} × {item} were relabeled cheap goods.",
       },
       takeover: { title: "{company} takes over {other}", body: "{amount} of 100 shares." },
+      takeover_notice: {
+        title: "{company} reaches for {other}",
+        body: "{amount} of 100 shares are bought already.",
+      },
       independence: { title: "{company} independent again", body: "Free of {other}." },
       consortium: { title: "New consortium: {text}", body: "Founded by {company}." },
       consortium_joined: { title: "{company} joins “{text}”", body: "" },
@@ -1149,6 +1160,8 @@ export const en = {
     consortium_full: "The consortium is full.",
     more_than_deposited: "You did not deposit that much.",
     nobody_to_betray: "Alone there is nobody to betray.",
+    takeover_notice:
+      "Your holding was announced; until the notice ends you may not buy more shares.",
     share_limit: "You already bought enough shares of this company today.",
     not_enough_shares: "There are not that many free shares.",
     no_outside_shares: "Nobody holds shares of yours.",

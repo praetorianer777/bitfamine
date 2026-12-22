@@ -82,3 +82,26 @@ func TestPeopleAreLeftAlone(t *testing.T) {
 		t.Error("the foundry bot did nothing on its first turn")
 	}
 }
+
+func TestABotBuysItselfFreeOfAnAnnouncedHolder(t *testing.T) {
+	w := engine.NewWorld("defense", 96)
+	for _, name := range []string{"trader", "foundry"} {
+		s, _ := Lookup(name)
+		c, err := engine.FoundCompany(w, name, s.Archetype, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Strategy = name
+	}
+	holder, c := w.Companies[0].ID, &w.Companies[1]
+	c.Capital = 200_000 * engine.Credit
+	c.Shares = map[int64]int64{holder: engine.NoticeShares - 1}
+	if got := Defend(w, c); len(got) != 0 {
+		t.Errorf("defended against a small holding: %+v", got)
+	}
+	c.Shares[holder] = engine.NoticeShares + 5
+	w, _ = engine.Step(w, Decide(w))
+	if held := w.Companies[1].Shares[holder]; held != engine.NoticeShares-1 {
+		t.Errorf("the holder still has %d shares", held)
+	}
+}

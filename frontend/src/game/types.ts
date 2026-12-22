@@ -226,6 +226,8 @@ export type RoundView = {
     holders: Record<string, number>;
     parent?: number;
     bought_today: number;
+    notices: Record<string, number>;
+    value?: number;
   }[];
   gray: {
     id: number;
@@ -334,6 +336,9 @@ export type RoundView = {
     max_shares_per_day: number;
     control_shares: number;
     buy_back_premium: number;
+    min_share_price: number;
+    notice_shares: number;
+    notice_days: number;
     consortium_cost: number;
     max_members: number;
     rumor_plant_cost: number;

@@ -385,19 +385,35 @@ export function useDescribe(buildings: Building[] = []) {
       case "consortium_bailout":
         return t("game.events.consortium_bailout", { amount: money(p.amount) });
       case "buy_shares_done":
-        return t(p.takeover ? "game.events.takeover_done" : "game.events.buy_shares_done", {
-          shares: num(p.shares),
-          target: String(p.target ?? ""),
-          held: num(p.held),
-          cost: money(p.cost),
-        });
+        return t(
+          p.takeover
+            ? "game.events.takeover_done"
+            : p.notice
+              ? "game.events.takeover_notice_done"
+              : "game.events.buy_shares_done",
+          {
+            days: num(p.days),
+            shares: num(p.shares),
+            target: String(p.target ?? ""),
+            held: num(p.held),
+            cost: money(p.cost),
+          },
+        );
       case "shares_bought_by":
-        return t(p.takeover ? "game.events.taken_over" : "game.events.shares_bought_by", {
-          buyer: String(p.buyer ?? ""),
-          shares: num(p.shares),
-          held: num(p.held),
-          cost: money(p.cost),
-        });
+        return t(
+          p.takeover
+            ? "game.events.taken_over"
+            : p.notice
+              ? "game.events.takeover_notice_by"
+              : "game.events.shares_bought_by",
+          {
+            days: num(p.days),
+            buyer: String(p.buyer ?? ""),
+            shares: num(p.shares),
+            held: num(p.held),
+            cost: money(p.cost),
+          },
+        );
       case "buy_back_done":
         return t(p.independent ? "game.events.independent" : "game.events.buy_back_done", {
           shares: num(p.shares),
