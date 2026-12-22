@@ -17,6 +17,14 @@ type Settings struct {
 	SchedulerEnabled  bool
 	SchedulerInterval time.Duration
 	LLM               LLM
+	Ntfy              Ntfy
+}
+
+// Ntfy is the server push notifications are published to. An empty URL turns
+// them off. Players subscribe at the same URL.
+type Ntfy struct {
+	URL   string
+	Token string
 }
 
 // LLM configures the llama.cpp server. An empty URL turns the LLM off.
@@ -40,6 +48,8 @@ func FromEnv() (Settings, error) {
 	s := Settings{
 		DBPath:  envString("BITFAMINE_DB_PATH", "data/bitfamine.sqlite3"),
 		BaseURL: strings.TrimRight(envString("BITFAMINE_BASE_URL", "http://localhost:8000"), "/"),
+		Ntfy: Ntfy{URL: strings.TrimRight(strings.TrimSpace(envString("BITFAMINE_NTFY_URL", "")), "/"),
+			Token: envString("BITFAMINE_NTFY_TOKEN", "")},
 	}
 	var err error
 	if s.SecureCookies, err = envBool("BITFAMINE_SECURE_COOKIES", true); err != nil {

@@ -23,6 +23,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/db"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/notify"
 	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/scheduler"
@@ -268,6 +269,14 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 		return err
 	}
 
+	notifier, err := notify.New(ctx, conn, settings)
+	if err != nil {
+		return err
+	}
+	if notifier.Enabled() {
+		log.Info("notifications on", "url", settings.Ntfy.URL)
+		go notifier.Work(ctx, 15*time.Second, log)
+	}
 	if settings.SchedulerEnabled {
 		go scheduler.Run(ctx, conn, settings.SchedulerInterval, log)
 	}
@@ -282,7 +291,7 @@ func cmdServe(ctx context.Context, settings config.Settings, args []string) erro
 	}
 	go queue.Work(ctx, 2*time.Second, log)
 
-	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue, LLMBackends: registry}
+	server := &web.Server{DB: conn, Settings: settings, Frontend: frontend.Files(), Log: log, Jobs: queue, LLMBackends: registry, Notify: notifier}
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(*port)),
 		Handler:           server.Handler(),

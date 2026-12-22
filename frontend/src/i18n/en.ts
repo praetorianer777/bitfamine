@@ -1013,6 +1013,21 @@ export const en = {
     scandalHeadline: "Gray market scandal at {name}",
     scandalText: "{units} × {item} of {name} were really relabeled {real}.",
   },
+  notify: {
+    title: "Notifications",
+    intro:
+      "Lawsuits, offers, interviews and takeover attempts have deadlines. Get them on your phone and miss nothing.",
+    unavailable:
+      "Off. Set BITFAMINE_NTFY_URL on the server and players can turn on push notifications.",
+    on: "Turn on",
+    off: "Turn off",
+    stepApp: "Install the free “ntfy” app on your phone.",
+    stepServer: "Choose “Subscribe to topic” there, with {server} as the server.",
+    stepTopic: "Enter this topic:",
+    secret: "Keep the topic to yourself: whoever knows it can read your messages.",
+    test: "Send a test message",
+    sent: "Sent. If nothing arrives, check the server and topic in the app.",
+  },
   shares: {
     title: "Shares and takeovers",
     hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back at a smaller premium, or let allies buy.",
@@ -1162,6 +1177,8 @@ export const en = {
     nobody_to_betray: "Alone there is nobody to betray.",
     takeover_notice:
       "Your holding was announced; until the notice ends you may not buy more shares.",
+    notifications_off: "Notifications are turned off.",
+    notification_failed: "The notification server did not accept the message.",
     share_limit: "You already bought enough shares of this company today.",
     not_enough_shares: "There are not that many free shares.",
     no_outside_shares: "Nobody holds shares of yours.",

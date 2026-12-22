@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
+import { Notifications } from "../components/Notifications";
 import { Alert, Badge, Button, Card, Field, Input, Loading, Select } from "../components/ui";
 import { useDescribe } from "../game/describe";
 import type { RoundStatus, RoundSummary } from "../game/types";
@@ -143,16 +144,19 @@ export function Home() {
             <RoundCard key={round.id} round={round} archetypes={list.data?.archetypes ?? []} />
           ))}
         </Card>
-        <Card title={t("rounds.archetypesTitle")}>
-          <dl className="space-y-3 text-sm">
-            {(list.data?.archetypes ?? []).map((a) => (
-              <div key={a}>
-                <dt className="font-semibold">{label(`game.archetypes.${a}`)}</dt>
-                <dd className="text-muted">{label(`game.archetypeInfo.${a}`)}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
+        <div className="space-y-6">
+          <Notifications />
+          <Card title={t("rounds.archetypesTitle")}>
+            <dl className="space-y-3 text-sm">
+              {(list.data?.archetypes ?? []).map((a) => (
+                <div key={a}>
+                  <dt className="font-semibold">{label(`game.archetypes.${a}`)}</dt>
+                  <dd className="text-muted">{label(`game.archetypeInfo.${a}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        </div>
       </div>
     </>
   );
