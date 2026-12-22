@@ -174,12 +174,13 @@ func plantRumor(w *World, c *Company, p Params) (map[string]any, error) {
 	if (kind == "hoarding") != (item != "") || item != "" && !slices.Contains(Items, item) {
 		return nil, reject("invalid_item")
 	}
-	if c.Capital < RumorPlantCost {
+	cost := Stakes(w, c, RumorPlantCost)
+	if c.Capital < cost {
 		return nil, reject("not_enough_capital")
 	}
-	c.Capital -= RumorPlantCost
+	c.Capital -= cost
 	var events []Event
 	r := addRumor(w, subject, kind, item, c.ID, &events)
-	return map[string]any{"rumor_id": r.ID, "kind": kind, "target_id": subject.ID, "cost": RumorPlantCost,
+	return map[string]any{"rumor_id": r.ID, "kind": kind, "target_id": subject.ID, "cost": cost,
 		publicKey: events[0]}, nil
 }
