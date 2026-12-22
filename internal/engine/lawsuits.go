@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -10,7 +11,8 @@ import (
 // the record. The engine computes a base verdict from the evidence; both
 // sides may file a statement until the hearing a day later, where the judge,
 // the LLM or the rule when it is off, may move the verdict one level at
-// most. Damages per level are fixed formulas.
+// most. Damages per level are formulas over the defendant's value and the
+// evidence.
 
 const (
 	FilingCost = 1_000 * Credit
@@ -50,6 +52,8 @@ type Lawsuit struct {
 	// Verdict is the level given, -1 while the case is open.
 	Verdict int64 `json:"verdict"`
 	Damages int64 `json:"damages"`
+	// Fee is what filing cost the plaintiff; a settlement refunds it.
+	Fee int64 `json:"fee,omitempty"`
 }
 
 // Open tells whether the case still waits for its verdict.
@@ -82,22 +86,25 @@ func BaseVerdict(evidence int) int64 {
 	return []int64{0, 2, 3, 4}[min(evidence, 3)]
 }
 
-// Damages is what the defendant pays the plaintiff at the level; a
-// dismissal has the plaintiff pay the defendant's costs instead.
-func Damages(level int64, evidence []Evidence) int64 {
+// Damages is what the defendant pays the plaintiff at the level, by the
+// defendant's value; a dismissal has the plaintiff pay the defendant's costs
+// instead, by its own.
+func Damages(w *World, l *Lawsuit, level int64, evidence []Evidence) int64 {
+	plaintiff, defendant := w.Company(l.Plaintiff), w.Company(l.Defendant)
 	var value int64
 	for _, e := range evidence {
 		value += e.Value
 	}
 	switch Verdicts[level] {
 	case "dismissed":
-		return -DismissalCosts
+		return -Stakes(w, plaintiff, DismissalCosts)
 	case "settled":
-		return FilingCost
+		// Suits filed before the fee was recorded cost the listed amount.
+		return cmp.Or(l.Fee, FilingCost)
 	case "minor_damages":
-		return MinorDamages + value
+		return Stakes(w, defendant, MinorDamages) + value
 	}
-	return MajorDamages + 2*value
+	return Stakes(w, defendant, MajorDamages) + 2*value
 }
 
 func sue(w *World, c *Company, p Params) (map[string]any, error) {
@@ -121,7 +128,8 @@ func sue(w *World, c *Company, p Params) (map[string]any, error) {
 			return nil, reject("suit_pending")
 		}
 	}
-	if err := pay(c, FilingCost); err != nil {
+	fee := Stakes(w, c, FilingCost)
+	if err := pay(c, fee); err != nil {
 		return nil, err
 	}
 	evidence := UsableEvidence(w, c.ID, defendant.ID, kind)
@@ -130,10 +138,10 @@ func sue(w *World, c *Company, p Params) (map[string]any, error) {
 		ids = append(ids, e.ID)
 	}
 	l := Lawsuit{ID: w.NewID(), Kind: kind, Plaintiff: c.ID, Defendant: defendant.ID, Evidence: ids,
-		Base: BaseVerdict(len(ids)), FiledTick: w.Tick, HearingTick: w.Tick + HearingDays*w.TicksPerDay, Verdict: -1}
+		Base: BaseVerdict(len(ids)), FiledTick: w.Tick, HearingTick: w.Tick + HearingDays*w.TicksPerDay, Verdict: -1, Fee: fee}
 	w.Lawsuits = append(w.Lawsuits, l)
 	return map[string]any{"lawsuit_id": l.ID, "kind": kind, "defendant_id": defendant.ID, "defendant": defendant.Name,
-		"plaintiff": c.Name, "evidence": len(ids), "hearing_tick": l.HearingTick, "cost": FilingCost,
+		"plaintiff": c.Name, "evidence": len(ids), "hearing_tick": l.HearingTick, "cost": fee,
 		notifyKey: defendant.ID, notifyKindKey: "sued"}, nil
 }
 
@@ -205,7 +213,7 @@ func giveVerdict(w *World, p Params, events *[]Event) error {
 	if plaintiff == nil || defendant == nil {
 		return reject("invalid_lawsuit_id")
 	}
-	damages := Damages(level, evidence)
+	damages := Damages(w, l, level, evidence)
 	defendant.Capital -= damages
 	plaintiff.Capital += damages
 	switch Verdicts[level] {

@@ -892,7 +892,7 @@ export const en = {
     target: "Target",
     mission: "Mission",
     send: "Send a spy · {cost}",
-    hint: "A caught spy becomes evidence against you – and the target learns who sent them.",
+    hint: "A caught spy becomes evidence against you – and the target learns who sent them. The larger your company, the more spies, lawsuits, rumors and signing bonuses cost.",
     missions: { stock: "stock", plans: "capital and plans", contracts: "contracts" },
   },
   dumping: {
@@ -912,7 +912,7 @@ export const en = {
     defendant: "Defendant",
     kind: "Kind of suit",
     sue: "Sue · {cost}",
-    hint: "There are {n} usable pieces of evidence against this company for that. Without evidence the suit will likely be dismissed and you pay the other side's costs. The hearing is a day after filing; until then both sides may submit a statement.",
+    hint: "There are {n} usable pieces of evidence against this company for that. Without evidence the suit will likely be dismissed and you pay the other side's costs. The hearing is a day after filing; until then both sides may submit a statement. Damages depend on the defendant's company value.",
     newsHeadline: "Verdict: {plaintiff} v. {defendant}",
     kinds: {
       patent: "patent infringement",

@@ -50,6 +50,9 @@ func PoachPercent(target *Company) int64 {
 	return min(max(chance, MinPoachPercent), MaxPoachPercent)
 }
 
+// PoachBonus is the signing bonus the company has to offer per engineer.
+func PoachBonus(w *World, c *Company) int64 { return Stakes(w, c, HireCost*PoachBonusMultiple) }
+
 func poach(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC {
 		return nil, reject("not_a_player")
@@ -72,7 +75,7 @@ func poach(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.Engineers+count > c.Capacity("office") {
 		return nil, reject("no_office_space")
 	}
-	bonus := count * HireCost * PoachBonusMultiple
+	bonus := count * PoachBonus(w, c)
 	if err := pay(c, bonus); err != nil {
 		return nil, err
 	}

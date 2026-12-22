@@ -75,7 +75,8 @@ func spy(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := pay(c, SpyCost); err != nil {
+	cost := Stakes(w, c, SpyCost)
+	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	h := fnv.New64a()
@@ -83,7 +84,7 @@ func spy(w *World, c *Company, p Params) (map[string]any, error) {
 	n := h.Sum64()
 	success := int64(n%100) < SpyBasePercent-SpyPerSecurity*target.Security
 	caught := int64(n/100%100) < CaughtBasePercent+CaughtPerSecurity*target.Security
-	out := map[string]any{"target_id": target.ID, "target": target.Name, "mission": mission, "cost": SpyCost,
+	out := map[string]any{"target_id": target.ID, "target": target.Name, "mission": mission, "cost": cost,
 		"success": success, "caught": caught}
 	if success {
 		out["report"] = report(w, target, mission)

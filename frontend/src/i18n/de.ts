@@ -908,7 +908,7 @@ export const de: Messages = {
     target: "Ziel",
     mission: "Auftrag",
     send: "Spion schicken · {cost}",
-    hint: "Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat.",
+    hint: "Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat. Je größer deine Firma, desto teurer sind Spione, Klagen, Gerüchte und Handgelder.",
     missions: { stock: "Lagerbestand", plans: "Kapital und Baupläne", contracts: "Verträge" },
   },
   dumping: {
@@ -928,7 +928,7 @@ export const de: Messages = {
     defendant: "Beklagte Firma",
     kind: "Art der Klage",
     sue: "Klagen · {cost}",
-    hint: "Gegen diese Firma liegen dafür {n} verwertbare Beweisstücke vor. Ohne Beweise wird die Klage wohl abgewiesen, und du zahlst die Kosten der Gegenseite. Die Verhandlung ist einen Tag nach der Einreichung; bis dahin können beide Seiten eine Stellungnahme abgeben.",
+    hint: "Gegen diese Firma liegen dafür {n} verwertbare Beweisstücke vor. Ohne Beweise wird die Klage wohl abgewiesen, und du zahlst die Kosten der Gegenseite. Die Verhandlung ist einen Tag nach der Einreichung; bis dahin können beide Seiten eine Stellungnahme abgeben. Schadenersatz richtet sich nach dem Firmenwert der Beklagten.",
     newsHeadline: "Urteil: {plaintiff} gegen {defendant}",
     kinds: {
       patent: "Patentverletzung",
