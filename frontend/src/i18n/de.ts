@@ -1037,6 +1037,68 @@ export const de: Messages = {
     scandalHeadline: "Graumarkt-Skandal bei {name}",
     scandalText: "{units} × {item} von {name} waren in Wahrheit umgelabelte {real}.",
   },
+  firstSteps: {
+    title: "Erste Schritte",
+    intro:
+      "Jede Partie läuft über Tage. Schau ein paar Mal am Tag vorbei, dazwischen arbeitet deine Firma weiter.",
+    hide: "Ausblenden",
+    done: "erledigt",
+    go: "Zu: {tab}",
+    steps: {
+      sellWafers: {
+        title: "Verkauf deine ersten Wafer",
+        text: "Deine Fab läuft schon. Biete die Wafer an der Börse zum Kurs des Weltmarkts an, dann sind sie meist zum nächsten Tick verkauft.",
+      },
+      testLab: {
+        title: "Bau ein Testlabor",
+        text: "Es macht aus Wafern fertige Chips, und die bringen mehr als rohe Wafer. Prüfe vorher, ob Strom und Personal reichen.",
+      },
+      sellChips: {
+        title: "Verkauf Chips",
+        text: "Wechsle die Chipsorte im Labor, wenn eine andere mehr bringt. Speicherpreise schwanken stark.",
+      },
+      buyChips: {
+        title: "Kauf Speicherchips",
+        text: "Dein Fließband steht ohne Chips still. Für ein DIMM brauchst du acht Commodity-Chips.",
+      },
+      sellModules: {
+        title: "Verkauf deine Module",
+        text: "Verkauf sie zum Kurs des Weltmarkts. Achte darauf, dass ein Modul mehr bringt, als seine Chips kosten.",
+      },
+      buyModules: {
+        title: "Kauf Server-Module",
+        text: "Deine Rechenhalle braucht RDIMMs oder HBM-Stacks. HBM kostet mehr, liefert aber sechsmal so viel Rechenleistung.",
+      },
+      install: {
+        title: "Bau die Module ein",
+        text: "Erst eingebaute Module liefern Rechenleistung. Jeden Tag gehen zwei Prozent davon kaputt.",
+      },
+      sellCompute: {
+        title: "Verkauf Rechenleistung",
+        text: "Um Mitternacht geht sie von selbst an den KI-Markt. Mit einem Vertrag hast du einen festen Abnehmer.",
+      },
+      buyGoods: {
+        title: "Kauf günstig ein",
+        text: "Du zahlst nur 0,5 % Gebühr statt 2 %. Such eine Ware, deren Kurs gerade niedrig ist. Zum Weltpreis bekommst du sie sofort, darunter nur mit Glück.",
+      },
+      sellGoods: {
+        title: "Verkauf mit Gewinn",
+        text: "Stell deine Ware teurer wieder ein. Orders bleiben drei Tage offen, du musst also nicht ständig dabei sein.",
+      },
+      contract: {
+        title: "Schließ einen Liefervertrag",
+        text: "Verträge sichern dir Preis und Menge, auch wenn du offline bist. Mit den Konzernen kannst du per Nachricht verhandeln.",
+      },
+      expand: {
+        title: "Bau aus",
+        text: "Wer sein Geld liegen lässt, fällt zurück. Ein zweites Gebäude lohnt sich früh.",
+      },
+      release: {
+        title: "Schreib eine Pressemitteilung",
+        text: "Der Courier bewertet sie. Glaubwürdiger Hype hebt die Nachfrage, dreiste Lügen kosten Ruf.",
+      },
+    },
+  },
   notify: {
     title: "Benachrichtigungen",
     intro:

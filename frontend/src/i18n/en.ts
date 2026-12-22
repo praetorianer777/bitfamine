@@ -1013,6 +1013,68 @@ export const en = {
     scandalHeadline: "Gray market scandal at {name}",
     scandalText: "{units} × {item} of {name} were really relabeled {real}.",
   },
+  firstSteps: {
+    title: "First steps",
+    intro:
+      "A game runs for days. Drop in a few times a day; your company keeps working in between.",
+    hide: "Hide",
+    done: "done",
+    go: "Go to: {tab}",
+    steps: {
+      sellWafers: {
+        title: "Sell your first wafers",
+        text: "Your fab is running already. Offer the wafers on the exchange at the world price and they are usually sold by the next tick.",
+      },
+      testLab: {
+        title: "Build a test lab",
+        text: "It turns wafers into finished chips, which earn more than raw wafers. Check first that power and staff suffice.",
+      },
+      sellChips: {
+        title: "Sell chips",
+        text: "Switch the lab to another grade when it pays more. Memory prices swing a lot.",
+      },
+      buyChips: {
+        title: "Buy memory chips",
+        text: "Your assembly line stands still without chips. A DIMM takes eight commodity chips.",
+      },
+      sellModules: {
+        title: "Sell your modules",
+        text: "Sell them at the world price. Make sure a module earns more than its chips cost.",
+      },
+      buyModules: {
+        title: "Buy server modules",
+        text: "Your data hall needs RDIMMs or HBM stacks. HBM costs more but yields six times the compute.",
+      },
+      install: {
+        title: "Install the modules",
+        text: "Only installed modules yield compute. Two percent of them fail every day.",
+      },
+      sellCompute: {
+        title: "Sell compute",
+        text: "At midnight it goes to the AI market by itself. A contract gives you a steady buyer.",
+      },
+      buyGoods: {
+        title: "Buy low",
+        text: "You pay a 0.5 % fee instead of 2 %. Find goods whose price is low right now. At the world price you get them at once, below it only with luck.",
+      },
+      sellGoods: {
+        title: "Sell at a profit",
+        text: "List your goods again at a higher price. Orders stay open for three days, so you need not watch all the time.",
+      },
+      contract: {
+        title: "Sign a supply contract",
+        text: "Contracts fix price and amount, even while you are offline. You can haggle with the corporations by message.",
+      },
+      expand: {
+        title: "Expand",
+        text: "Idle money falls behind. A second building pays off early.",
+      },
+      release: {
+        title: "Write a press release",
+        text: "The Courier rates it. Credible hype lifts demand, brazen lies cost reputation.",
+      },
+    },
+  },
   notify: {
     title: "Notifications",
     intro:

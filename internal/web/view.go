@@ -56,6 +56,7 @@ type roundView struct {
 	Companies   []companyRef        `json:"companies"`
 	Rules       rules               `json:"rules"`
 	Production  production          `json:"production"`
+	Progress    progress            `json:"progress"`
 	// Costs forecasts what the company pays at the coming midnight.
 	Costs engine.Costs `json:"costs"`
 	Since *sinceView   `json:"since"`
@@ -95,6 +96,20 @@ type production struct {
 	Compute      int64 `json:"compute"`
 	ComputeToday int64 `json:"compute_today"`
 	ComputeBid   int64 `json:"compute_bid"`
+}
+
+// progress are running totals of the round, which the first steps check.
+type progress struct {
+	Sold     map[string]int64 `json:"sold"`
+	Produced map[string]int64 `json:"produced"`
+	Invested int64            `json:"invested"`
+}
+
+func totals(m map[string]int64) map[string]int64 {
+	if m == nil {
+		return map[string]int64{}
+	}
+	return m
 }
 
 // sinceView sums up what changed since the player last looked.
@@ -477,7 +492,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Contracts:   []engine.Contract{},
 		Production: production{Chips: map[string]int64{}, Modules: map[string]int64{},
 			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute)},
-		Costs: engine.DailyCosts(w, c),
+		Costs:    engine.DailyCosts(w, c),
+		Progress: progress{Sold: totals(c.Stats.Sold), Produced: totals(c.Stats.Produced), Invested: c.Stats.Invested},
 	}
 	if view.Company.Inventory == nil {
 		view.Company.Inventory = map[string]int64{}
