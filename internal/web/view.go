@@ -223,6 +223,11 @@ type shareView struct {
 	Parent  int64           `json:"parent,omitempty"`
 	// BoughtToday is how many shares of this company the viewer bought today.
 	BoughtToday int64 `json:"bought_today"`
+	// Notices maps holders whose holding was announced to the tick from
+	// which they may buy more.
+	Notices map[int64]int64 `json:"notices"`
+	// Value is what buying back is priced by; set for the viewer only.
+	Value int64 `json:"value,omitempty"`
 }
 
 func shareViews(w *engine.World, companyID int64) []shareView {
@@ -235,9 +240,15 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 			continue
 		}
 		v := shareView{ID: c.ID, Name: c.Name, Price: engine.SharePrice(w, c), Own: c.OwnShares(),
-			Holders: map[int64]int64{}, Parent: c.ParentID}
+			Holders: map[int64]int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
+		if c.ID == companyID {
+			v.Value = max(0, engine.Value(w, c))
+		}
 		for id, n := range c.Shares {
 			v.Holders[id] = n
+			if end := engine.NoticeEnds(w, c, id); end > 0 {
+				v.Notices[id] = end
+			}
 		}
 		if me != nil && me.SharesDay.Day == day {
 			v.BoughtToday = me.SharesDay.Bought[c.ID]
@@ -428,6 +439,9 @@ type rules struct {
 	MaxSharesPerDay   int64             `json:"max_shares_per_day"`
 	ControlShares     int64             `json:"control_shares"`
 	BuyBackPremium    int64             `json:"buy_back_premium"`
+	MinSharePrice     int64             `json:"min_share_price"`
+	NoticeShares      int64             `json:"notice_shares"`
+	NoticeDays        int64             `json:"notice_days"`
 	ConsortiumCost    int64             `json:"consortium_cost"`
 	MaxMembers        int               `json:"max_members"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
@@ -642,6 +656,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		MaxSharesPerDay:   engine.MaxSharesPerDay,
 		ControlShares:     engine.ControlShares,
 		BuyBackPremium:    engine.BuyBackPremium,
+		MinSharePrice:     engine.MinSharePrice,
+		NoticeShares:      engine.NoticeShares,
+		NoticeDays:        engine.NoticeDays,
 		ConsortiumCost:    engine.ConsortiumCost,
 		MaxMembers:        engine.MaxConsortiumMembers,
 		RumorPlantCost:    engine.Stakes(w, c, engine.RumorPlantCost),

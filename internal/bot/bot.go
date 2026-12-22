@@ -55,6 +55,7 @@ func Decide(w *engine.World) []engine.Action {
 			continue
 		}
 		t := newTurn(w, c)
+		t.defend()
 		strategy.play(t)
 		actions = append(actions, t.actions...)
 		actions = append(actions, AnswerOffers(w, c)...)
@@ -124,7 +125,16 @@ func Play(w *engine.World, c *engine.Company, name string) []engine.Action {
 		return nil
 	}
 	t := newTurn(w, c)
+	t.defend()
 	s.play(t)
+	return t.actions
+}
+
+// Defend buys shares back from a holder that could take c over. LLM-played
+// companies use it too: their turns know no share trades.
+func Defend(w *engine.World, c *engine.Company) []engine.Action {
+	t := newTurn(w, c)
+	t.defend()
 	return t.actions
 }
 

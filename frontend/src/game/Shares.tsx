@@ -16,7 +16,12 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const [back, setBack] = useState(5);
   if (!mine) return null;
   const holders = Object.entries(mine.holders).sort((a, b) => b[1] - a[1]);
-  const backPrice = Math.round((mine.price * (100 + rules.buy_back_premium)) / 100);
+  const backShares = Math.min(back, holders[0]?.[1] ?? 1);
+  const backPrice =
+    (Math.max(rules.min_share_price, (mine.value ?? 0) / (mine.own + backShares)) *
+      (100 + rules.buy_back_premium)) /
+    100;
+  const dayOf = (tick: number) => number(Math.floor(tick / view.round.ticks_per_day) + 1);
   return (
     <Card
       title={t("shares.title")}
@@ -27,6 +32,8 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
         {t("shares.hint", {
           control: number(rules.control_shares),
           max: number(rules.max_shares_per_day),
+          notice: number(rules.notice_shares),
+          days: number(rules.notice_days),
         })}
       </p>
       <div className="mt-2 space-y-1 text-sm">
@@ -44,6 +51,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               {holders.map(([id, n]) => (
                 <li key={id}>
                   {t("shares.holder", { name: names.get(Number(id)) ?? "?", shares: number(n) })}
+                  {mine.notices[id] !== undefined && (
+                    <span className="ml-2 text-bad">
+                      {t("shares.noticeAgainst", { day: dayOf(mine.notices[id]) })}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -60,9 +72,9 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => act("buy_back", { shares: back })}
+                onClick={() => act("buy_back", { shares: backShares })}
               >
-                {t("shares.buyBack", { cost: credits(back * backPrice) })}
+                {t("shares.buyBack", { cost: credits(backShares * backPrice) })}
               </Button>
             </div>
           </>
@@ -72,6 +84,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
         <ul className="mt-3 divide-y divide-rule border-t border-rule text-sm">
           {rivals.map((r) => {
             const held = r.holders[me] ?? 0;
+            const notice = r.notices[me];
             const left = Math.min(rules.max_shares_per_day - r.bought_today, r.own);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -90,9 +103,14 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                     </span>
                   )}
                 </span>
+                {notice !== undefined && (
+                  <span className="text-xs text-muted">
+                    {t("shares.noticeOwn", { day: dayOf(notice) })}
+                  </span>
+                )}
                 <span className="flex gap-1">
                   {[1, 5, 10]
-                    .filter((n) => n <= left)
+                    .filter((n) => n <= left && notice === undefined)
                     .map((n) => (
                       <Button
                         key={n}

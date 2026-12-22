@@ -6,10 +6,12 @@ import (
 )
 
 // Hostile takeovers (docs/CONCEPT.md §4.5): every player company has
-// TotalShares shares. Others buy them at a price that rises the more of
-// the company is held outside; the money goes to the company itself. It
-// defends by buying shares back at a premium from the largest holder, or
-// by allies buying shares themselves. Whoever holds more than half takes
+// TotalShares shares. Others buy them from the company at a premium over
+// what they are worth, so the company never loses by a sale. A holding of
+// NoticeShares is announced publicly, and its holder has to wait NoticeDays
+// before it may buy more. The company defends by buying shares back from the
+// largest holder at a smaller premium than the attacker paid, or by allies
+// buying shares themselves. Whoever holds more than half takes
 // the company over: it plays on as a subsidiary that pays its parent a
 // dividend every midnight and may not act against it, until it buys enough
 // shares back.
@@ -17,18 +19,55 @@ import (
 const (
 	TotalShares = 100
 	// ControlShares is the holding that takes a company over.
-	ControlShares    = TotalShares/2 + 1
-	MaxSharesPerDay  = 10
-	MinSharePrice    = 10 * Credit
-	BuyBackPremium   = 20
+	ControlShares   = TotalShares/2 + 1
+	MaxSharesPerDay = 10
+	MinSharePrice   = 10 * Credit
+	// TakeoverPremium percent over their worth is what buyers pay.
+	TakeoverPremium = 25
+	// BuyBackPremium percent over their worth is what a company pays to get
+	// shares back; below TakeoverPremium, so defending is cheaper.
+	BuyBackPremium = 10
+	// NoticeShares is the holding that is announced and starts the wait.
+	NoticeShares     = 25
+	NoticeDays       = 3
 	DividendBPS      = 200
 	MinDividendFloor = 5_000 * Credit
 )
 
-// SharePrice is what one share of the company costs now: a hundredth of
-// its value, more the more of it others hold.
+// SharePrice is what one share of the company costs a buyer now. The money
+// goes to the company, so a share is worth the company's value over the
+// shares it still holds itself, not over all of them: at a lower price every
+// sale would hand the buyer a part of the company for nothing.
 func SharePrice(w *World, c *Company) int64 {
-	return max(MinSharePrice, Value(w, c)/TotalShares) * (TotalShares + c.HeldOutside()) / TotalShares
+	return max(MinSharePrice, Value(w, c)/max(1, c.OwnShares())) * (100 + TakeoverPremium) / 100
+}
+
+// BuyBackPrice is what the company pays per share to buy n of them back.
+// Paying for them lowers its value, which is why n counts.
+func BuyBackPrice(w *World, c *Company, n int64) int64 {
+	return max(MinSharePrice, Value(w, c)/(c.OwnShares()+n)) * (100 + BuyBackPremium) / 100
+}
+
+// NoticeEnds is the tick from which the holder may buy more shares of the
+// company, 0 when no notice runs.
+func NoticeEnds(w *World, c *Company, holder int64) int64 {
+	since, ok := c.Noticed[holder]
+	if end := since + NoticeDays*w.TicksPerDay; ok && w.Tick < end {
+		return end
+	}
+	return 0
+}
+
+// LargestHolder is the company that holds most of c's shares, the oldest
+// one among equals, or 0.
+func (c *Company) LargestHolder() int64 {
+	var holder int64
+	for _, id := range slices.Sorted(maps.Keys(c.Shares)) {
+		if holder == 0 || c.Shares[id] > c.Shares[holder] {
+			holder = id
+		}
+	}
+	return holder
 }
 
 // HeldOutside is how many of the company's shares other companies hold.
@@ -70,6 +109,9 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if n > target.OwnShares() {
 		return nil, reject("not_enough_shares")
 	}
+	if NoticeEnds(w, target, c.ID) > 0 {
+		return nil, reject("takeover_notice")
+	}
 	price := SharePrice(w, target)
 	if err := pay(c, n*price); err != nil {
 		return nil, err
@@ -90,6 +132,14 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 		out["takeover"] = true
 		out[publicKey] = Event{Tick: w.eventTick(), Kind: "takeover", CompanyID: c.ID, Public: true,
 			Payload: map[string]any{"parent": c.Name, "subsidiary": target.Name, "held": target.Shares[c.ID]}}
+	} else if _, noticed := target.Noticed[c.ID]; !noticed && target.Shares[c.ID] >= NoticeShares {
+		if target.Noticed == nil {
+			target.Noticed = map[int64]int64{}
+		}
+		target.Noticed[c.ID] = w.Tick
+		out["notice"], out["days"] = true, int64(NoticeDays)
+		out[publicKey] = Event{Tick: w.eventTick(), Kind: "takeover_notice", CompanyID: c.ID, Public: true,
+			Payload: map[string]any{"buyer": c.Name, "target": target.Name, "held": target.Shares[c.ID], "days": NoticeDays}}
 	}
 	return out, nil
 }
@@ -99,17 +149,12 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var holder int64
-	for _, id := range slices.Sorted(maps.Keys(c.Shares)) {
-		if holder == 0 || c.Shares[id] > c.Shares[holder] {
-			holder = id
-		}
-	}
+	holder := c.LargestHolder()
 	if holder == 0 {
 		return nil, reject("no_outside_shares")
 	}
 	n = min(n, c.Shares[holder])
-	price := SharePrice(w, c) * (100 + BuyBackPremium) / 100
+	price := BuyBackPrice(w, c, n)
 	if err := pay(c, n*price); err != nil {
 		return nil, err
 	}
@@ -120,6 +165,9 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	c.Shares[holder] -= n
 	if c.Shares[holder] == 0 {
 		delete(c.Shares, holder)
+	}
+	if c.Shares[holder] < NoticeShares {
+		delete(c.Noticed, holder)
 	}
 	out := map[string]any{"holder_id": holder, "shares": n, "price": price, "cost": n * price,
 		notifyKey: holder, notifyKindKey: "shares_bought_back"}

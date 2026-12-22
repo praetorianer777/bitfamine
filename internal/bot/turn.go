@@ -156,6 +156,25 @@ func (t *turn) grow(kind, grade string) bool {
 	return t.build(kind, grade)
 }
 
+// defend buys shares back from the largest holder once its holding was
+// announced, until it is below the notice again. It comes before the
+// strategy, so the money goes there before it goes into growth.
+func (t *turn) defend() {
+	holder := t.c.LargestHolder()
+	over := t.c.Shares[holder] - engine.NoticeShares + 1
+	if holder == 0 || over <= 0 {
+		return
+	}
+	for n := over; n > 0; n-- {
+		cost := n * engine.BuyBackPrice(t.w, t.c, n)
+		if t.capital-cost >= t.inputReserve() {
+			t.do("buy_back", engine.Params{"shares": n})
+			t.capital -= cost
+			return
+		}
+	}
+}
+
 // keepStorage adds a warehouse once the stock fills 70% of the space.
 func (t *turn) keepStorage() {
 	capacity := t.levels("warehouse") * engine.Buildings["warehouse"].Capacity

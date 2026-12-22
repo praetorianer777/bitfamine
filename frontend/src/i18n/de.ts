@@ -533,6 +533,10 @@ export const de: Messages = {
       consortium_bailout: "Die Konsortiumskasse hat dich mit {amount} aus dem Minus geholt.",
       buy_shares_done: "{shares} Anteile von {target} gekauft ({cost}); du hältst jetzt {held}.",
       takeover_done: "Übernahme! Mit {held} Anteilen kontrollierst du jetzt {target}.",
+      takeover_notice_done:
+        "{shares} Anteile von {target} gekauft ({cost}). Mit {held} Anteilen ist dein Einstieg jetzt öffentlich; weiter kaufen darfst du in {days} Tagen.",
+      takeover_notice_by:
+        "Übernahmeversuch! {buyer} hält jetzt {held} deiner Anteile und darf in {days} Tagen weiter kaufen. Kauf Anteile zurück oder hol dir Verbündete.",
       shares_bought_by:
         "{buyer} hat {shares} deiner Anteile gekauft ({cost}) und hält jetzt {held}.",
       taken_over: "{buyer} hat dich übernommen ({held} Anteile). Du spielst als Tochter weiter.",
@@ -1035,7 +1039,7 @@ export const de: Messages = {
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; das Geld geht an die Zielfirma. Abwehr: Anteile mit Aufschlag zurückkaufen oder Verbündete kaufen lassen.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit kleinerem Aufschlag zurückkaufen oder Verbündete kaufen lassen.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",
@@ -1043,8 +1047,11 @@ export const de: Messages = {
     buyBack: "Zurückkaufen · {cost}",
     rival: "Kurs {price} · du hältst {held} · frei {own}",
     yourSubsidiary: "deine Tochter",
+    noticeAgainst: "Übernahmeversuch – darf ab Tag {day} weiter kaufen",
+    noticeOwn: "Angekündigt – weiter ab Tag {day}",
     news: {
       takeover: "Übernahme: {parent} kontrolliert jetzt {subsidiary} ({held} Anteile)",
+      takeover_notice: "Übernahmeversuch: {parent} hält {held} Anteile an {subsidiary}",
       independence: "{name} kauft sich von {parent} frei",
     },
   },
@@ -1124,6 +1131,10 @@ export const de: Messages = {
         body: "{amount} × {item} waren umgelabelte Billigware.",
       },
       takeover: { title: "{company} übernimmt {other}", body: "{amount} von 100 Anteilen." },
+      takeover_notice: {
+        title: "{company} greift nach {other}",
+        body: "{amount} von 100 Anteilen sind schon gekauft.",
+      },
       independence: { title: "{company} wieder unabhängig", body: "Frei von {other}." },
       consortium: { title: "Neues Konsortium: {text}", body: "Gegründet von {company}." },
       consortium_joined: { title: "{company} tritt „{text}“ bei", body: "" },
@@ -1173,6 +1184,8 @@ export const de: Messages = {
     consortium_full: "Das Konsortium ist voll.",
     more_than_deposited: "So viel hast du nicht eingezahlt.",
     nobody_to_betray: "Allein kann man niemanden verraten.",
+    takeover_notice:
+      "Dein Einstieg wurde angekündigt; bis zum Ende der Frist darfst du keine weiteren Anteile kaufen.",
     share_limit: "Heute hast du schon genug Anteile dieser Firma gekauft.",
     not_enough_shares: "So viele freie Anteile gibt es nicht.",
     no_outside_shares: "Niemand hält Anteile von dir.",

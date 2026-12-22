@@ -20,6 +20,9 @@ func TestATakeoverAndTheWayBack(t *testing.T) {
 	}
 	for w.Company(2).Shares[1] < ControlShares {
 		w, _ = run(w, tpd, nil)
+		if NoticeEnds(w, w.Company(2), 1) > 0 {
+			continue
+		}
 		w, events = Step(w, []Action{buy(min(MaxSharesPerDay, ControlShares-w.Company(2).Shares[1]))})
 		if got := reasons(events); len(got) != 0 {
 			t.Fatalf("buy %v", got)
@@ -42,5 +45,56 @@ func TestATakeoverAndTheWayBack(t *testing.T) {
 	w, events = Step(w, []Action{act(2, "buy_back", Params{"shares": int64(2)})})
 	if got := reasons(events); len(got) != 0 || w.Company(2).ParentID != 0 || len(kindsOf(events, "independence")) != 1 {
 		t.Errorf("buy back %v, parent %d", got, w.Company(2).ParentID)
+	}
+}
+
+// outside is what the company is worth less the share others hold, as the
+// score counts it.
+func outside(w *World, id int64) int64 {
+	c := w.Company(id)
+	return Value(w, c) * c.OwnShares() / TotalShares
+}
+
+func TestTheTargetNeverLosesByASale(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 10_000_000 * Credit
+	for w.Company(2).Shares[1] < 40 {
+		before := outside(w, 2)
+		if _, err := buyShares(w, w.Company(1), Params{"target_id": int64(2), "shares": int64(10)}); err != nil {
+			t.Fatal(err)
+		}
+		if after := outside(w, 2); after < before {
+			t.Errorf("at %d shares the target went from %d to %d", w.Company(2).Shares[1], before, after)
+		}
+		w.Tick += NoticeDays * tpd
+	}
+	attack := SharePrice(w, w.Company(2))
+	if defense := BuyBackPrice(w, w.Company(2), 1); defense >= attack {
+		t.Errorf("buying back costs %d, attacking %d", defense, attack)
+	}
+}
+
+func TestALargeHoldingIsAnnouncedAndHasToWait(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 10_000_000 * Credit
+	w.Company(2).Capital = 100_000 * Credit
+	buy := func(n int64) Action { return act(1, "buy_shares", Params{"target_id": int64(2), "shares": n}) }
+	w.Company(2).Shares = map[int64]int64{1: NoticeShares - 1}
+	w, events := Step(w, []Action{buy(1)})
+	if len(kindsOf(events, "takeover_notice")) != 1 {
+		t.Fatalf("no notice: %+v", events)
+	}
+	w, _ = run(w, tpd, nil)
+	if _, events = Step(w, []Action{buy(1)}); len(reasons(events)) != 1 || reasons(events)[0] != "takeover_notice" {
+		t.Errorf("bought during the notice: %v", reasons(events))
+	}
+	w, _ = Step(w, []Action{act(2, "buy_back", Params{"shares": int64(1)})})
+	w, events = Step(w, []Action{buy(1)})
+	if len(reasons(events)) != 0 || len(kindsOf(events, "takeover_notice")) != 1 {
+		t.Errorf("crossing the line again: %v, notices %d", reasons(events), len(kindsOf(events, "takeover_notice")))
+	}
+	w, _ = run(w, NoticeDays*tpd, nil)
+	if w, events = Step(w, []Action{buy(1)}); len(reasons(events)) != 0 || len(kindsOf(events, "takeover_notice")) != 0 {
+		t.Errorf("after the notice: %v", reasons(events))
 	}
 }

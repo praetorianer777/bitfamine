@@ -98,6 +98,9 @@ type Company struct {
 	Day DayTrade `json:"day,omitempty"`
 	// Shares maps the companies holding shares of this one to how many.
 	Shares map[int64]int64 `json:"shares,omitempty"`
+	// Noticed maps the holders whose holding was announced to the tick of the
+	// announcement, see NoticeShares.
+	Noticed map[int64]int64 `json:"noticed,omitempty"`
 	// ParentID is the company that took this one over, 0 if independent.
 	ParentID  int64     `json:"parent_id,omitempty"`
 	SharesDay SharesDay `json:"shares_day,omitzero"`
@@ -349,6 +352,7 @@ func (w *World) Clone() *World {
 		c.Distrust = maps.Clone(c.Distrust)
 		c.GrayLots = slices.Clone(c.GrayLots)
 		c.Shares = maps.Clone(c.Shares)
+		c.Noticed = maps.Clone(c.Noticed)
 		c.SharesDay.Bought = maps.Clone(c.SharesDay.Bought)
 		c.Day.Sold = cloneMap(c.Day.Sold)
 		c.Day.Dumped = cloneMap(c.Day.Dumped)
