@@ -57,6 +57,7 @@ type roundView struct {
 	Companies   []companyRef        `json:"companies"`
 	Rules       rules               `json:"rules"`
 	Production  production          `json:"production"`
+	Research    researchView        `json:"research"`
 	Progress    progress            `json:"progress"`
 	// Standing is the company's score as if the round ended now.
 	Standing standingView `json:"standing"`
@@ -90,8 +91,6 @@ type contractRules struct {
 	MaxStatement        int   `json:"max_message"`
 }
 
-// production is the company's output per game day: what running buildings make
-// now and what all of them could make. Chips are counted per grade.
 type standingView struct {
 	Rank         int   `json:"rank"`
 	Of           int   `json:"of"`
@@ -113,6 +112,34 @@ func standingOf(w *engine.World, companyID int64) standingView {
 	return standingView{}
 }
 
+// researchView is how far each program is and the project under way.
+type researchView struct {
+	Tracks  []researchTrack         `json:"tracks"`
+	Project *engine.ResearchProject `json:"project"`
+}
+
+type researchTrack struct {
+	Track string `json:"track"`
+	Level int64  `json:"level"`
+	// Cost and Seconds are for the next level, 0 at the top.
+	Cost    int64 `json:"cost"`
+	Seconds int64 `json:"seconds"`
+}
+
+func researchOf(w *engine.World, c *engine.Company) researchView {
+	view := researchView{Project: c.Project}
+	for _, track := range engine.ResearchTracks {
+		row := researchTrack{Track: track, Level: c.Research[track]}
+		if next := row.Level + 1; next <= engine.MaxResearchLevel {
+			row.Cost, row.Seconds = engine.ResearchCost(next), engine.ResearchSeconds(next, w.SpeedFactor())
+		}
+		view.Tracks = append(view.Tracks, row)
+	}
+	return view
+}
+
+// production is the company's output per game day: what running buildings make
+// now and what all of them could make. Chips are counted per grade.
 type production struct {
 	Wafers         int64            `json:"wafers"`
 	WaferCapacity  int64            `json:"wafer_capacity"`
@@ -534,6 +561,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			ComputeToday: c.Compute, ComputeBid: engine.WorldBid(w, engine.Compute),
 			ComputeDemand: engine.Demand(w, engine.Compute), ComputeSupply: engine.ComputeSupply(w)},
 		Costs:    engine.DailyCosts(w, c),
+		Research: researchOf(w, c),
 		Standing: standingOf(w, companyID),
 		Progress: progress{Sold: totals(c.Stats.Sold), Produced: totals(c.Stats.Produced), Invested: c.Stats.Invested},
 	}
@@ -567,8 +595,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
 			row.UpgradeCost = &cost
 		}
-		row.OutputPerDay = b.OutputPerDay() * speed
-		row.BuildSeconds = engine.LevelBuildSeconds(b.Kind, b.Level, speed)
+		row.OutputPerDay = c.OutputPerDay(&b) * speed
+		row.BuildSeconds = c.BuildSeconds(b.Kind, b.Level, speed)
 		if b.Constructing {
 			refund := engine.LevelCost(b.Kind, b.Level, c.Archetype) * engine.CancelRefundPercent / 100
 			row.Refund = &refund
@@ -592,7 +620,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 				view.Production.Wafers += row.OutputPerDay
 			}
 		case "data_hall":
-			row.Slots, row.ComputePerDay = b.Slots(), b.ComputePerDay()*speed
+			row.Slots, row.ComputePerDay = b.Slots(), c.ComputePerDay(&b)*speed
 			if running {
 				view.Production.Compute += row.ComputePerDay
 			}
@@ -627,7 +655,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		}
 		view.BuildQueue = append(view.BuildQueue, queuedView{QueuedConstruction: q, Level: level,
 			Cost:         engine.LevelCost(q.Kind, level, c.Archetype),
-			BuildSeconds: engine.LevelBuildSeconds(q.Kind, level, speed)})
+			BuildSeconds: c.BuildSeconds(q.Kind, level, speed)})
 	}
 
 	for _, kind := range engine.BuildingKinds {
@@ -635,7 +663,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		spec.Cost = engine.LevelCost(kind, 1, c.Archetype)
 		spec.OutputPerDay *= speed
 		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec,
-			BuildSeconds: engine.LevelBuildSeconds(kind, 1, speed), OffCore: engine.OffCore(kind, c.Archetype)})
+			BuildSeconds: c.BuildSeconds(kind, 1, speed), OffCore: engine.OffCore(kind, c.Archetype)})
 	}
 
 	for _, item := range engine.Items {
@@ -696,7 +724,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		RefundPercent:     engine.CancelRefundPercent,
 		Speed:             speed,
 		SalaryPerDay:      engine.SalaryPerDay * w.SpeedFactor(),
-		MaxConstructions:  engine.MaxConcurrentConstructions,
+		MaxConstructions:  c.MaxSites(),
 		MaxBuildingLevel:  engine.MaxBuildingLevel,
 		OrderLifetimeDays: engine.OrderLifetimeDays,
 		TradeFeeBPS:       fee,
@@ -723,13 +751,13 @@ func buildView(w *engine.World, companyID int64) roundView {
 		NoticeDays:        engine.NoticeLength(w),
 		ConsortiumCost:    engine.ConsortiumCost,
 		MaxMembers:        engine.MaxConsortiumMembers,
-		RumorPlantCost:    engine.Stakes(w, c, engine.RumorPlantCost),
+		RumorPlantCost:    engine.HostileCost(w, c, engine.RumorPlantCost),
 		RumorKinds:        engine.RumorKinds,
 		PoachBonus:        engine.PoachBonus(w, c),
-		SpyCost:           engine.Stakes(w, c, engine.SpyCost),
+		SpyCost:           engine.HostileCost(w, c, engine.SpyCost),
 		SpyMissions:       engine.SpyMissions,
 		SecurityUpkeep:    engine.SecurityUpkeepPerDay * w.SpeedFactor(),
-		FilingCost:        engine.Stakes(w, c, engine.FilingCost),
+		FilingCost:        engine.HostileCost(w, c, engine.FilingCost),
 		MaxAnswer:         engine.MaxInterviewAnswer,
 		SuitKinds:         engine.SuitKindList,
 		MaxPoach:          engine.MaxPoach,

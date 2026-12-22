@@ -11,3 +11,10 @@ func Stakes(w *World, c *Company, amount int64) int64 {
 	// In credits, so that the product stays far from overflowing.
 	return amount * max(StakesValue, Value(w, c)) / Credit / (StakesValue / Credit)
 }
+
+// HostileCost is what a listed amount for spying, planting rumors, suing or
+// poaching comes to. Above StakesValue it grows half as fast as the company:
+// at the full rate a late move cost more than it could ever win.
+func HostileCost(w *World, c *Company, amount int64) int64 {
+	return (amount + Stakes(w, c, amount)) / 2
+}

@@ -2,6 +2,7 @@ package bot
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/praetorianer777/bitfamine/internal/engine"
@@ -103,5 +104,23 @@ func TestABotBuysItselfFreeOfAnAnnouncedHolder(t *testing.T) {
 	w, _ = engine.Step(w, Decide(w))
 	if held := w.Companies[1].Shares[holder]; held != engine.NoticeShares-1 {
 		t.Errorf("the holder still has %d shares", held)
+	}
+}
+
+func TestBotsResearchOnceTheyAreRich(t *testing.T) {
+	w := engine.NewWorld("research", 96)
+	c, err := engine.FoundCompany(w, "Fab", "fab_startup", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	researches := func() bool {
+		return slices.ContainsFunc(Play(w, c, "foundry"), func(a engine.Action) bool { return a.Kind == "research" })
+	}
+	if researches() {
+		t.Error("a new company researches before it builds")
+	}
+	c.Capital = 100_000 * engine.Credit
+	if !researches() {
+		t.Error("a rich company does not research")
 	}
 }

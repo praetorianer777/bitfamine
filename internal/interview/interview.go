@@ -68,7 +68,7 @@ func Load(w *engine.World, iv engine.Interview) Desk {
 		for i := len(w.Evidence) - 1; i >= 0; i-- {
 			if e := w.Evidence[i]; e.Offender == c.ID && e.Kind == iv.Topic {
 				what := map[string]string{"breach": "broke a contract with %s", "espionage": "was caught spying on %s",
-					"poaching": "poached engineers from %s", "dumping": "sold far below the market%s",
+					"poaching": "poached engineers from %s", "defamation": "spread a false rumor about %s", "dumping": "sold far below the market%s",
 					"antitrust_fine": "was fined by the antitrust office%s"}[e.Kind]
 				other := ""
 				if e.Victim != 0 {

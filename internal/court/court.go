@@ -51,11 +51,16 @@ func (c Case) Facts() string {
 	fmt.Fprintf(&b, "Case: %s v. %s, a %s suit.\nEvidence in the record:\n", c.Plaintiff, c.Defendant, c.Suit.Kind)
 	what := map[string]string{"espionage": "a spy of the defendant caught at the plaintiff",
 		"breach": "a supply contract the defendant broke", "dumping": "a day of dumping sales below the world price",
-		"poaching": "engineers the defendant poached from the plaintiff"}
+		"poaching":   "engineers the defendant poached from the plaintiff",
+		"defamation": "a false rumor about the plaintiff, traced to the defendant"}
 	for _, e := range c.Evidence {
 		fmt.Fprintf(&b, "- day %d: %s", e.Tick/c.day+1, what[e.Kind])
 		if e.Value > 0 {
-			fmt.Fprintf(&b, ", undercut %s cr", engine.FormatCredits(e.Value))
+			label := "undercut"
+			if e.Kind == "espionage" {
+				label = "stolen research worth"
+			}
+			fmt.Fprintf(&b, ", %s %s cr", label, engine.FormatCredits(e.Value))
 		}
 		b.WriteString("\n")
 	}

@@ -26,7 +26,7 @@ type QueuedConstruction struct {
 }
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
-	"cancel_construction", "cancel_queued", "raise_security",
+	"cancel_construction", "cancel_queued", "raise_security", "research",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
 // IsInstant reports whether a player's action of this kind takes effect when
@@ -61,6 +61,13 @@ func Apply(state *World, action Action, at int64) (*World, []Event, error) {
 func advance(w *World, at int64, events *[]Event) {
 	for {
 		c, b := nextCompletion(w, at)
+		// Research that ends at the same second goes first: it may add a site.
+		if r := nextResearch(w, at); r != nil && (b == nil || r.Project.ReadyAt <= b.ReadyAt) {
+			w.Time = max(w.Time, r.Project.ReadyAt)
+			finishResearch(w, r, events)
+			startQueued(w, r, events)
+			continue
+		}
 		if b == nil {
 			break
 		}
@@ -116,7 +123,7 @@ func (c *Company) QueuedUpgrades(buildingID int64) int64 {
 // of capital holds up the queue behind it; one whose building is still being
 // built is passed over; one that can no longer be built is dropped.
 func startQueued(w *World, c *Company, events *[]Event) {
-	for i := 0; i < len(c.Queue) && c.Constructions() < MaxConcurrentConstructions; {
+	for i := 0; i < len(c.Queue) && c.Constructions() < c.MaxSites(); {
 		q := c.Queue[i]
 		payload, err := begin(w, c, q)
 		var rejection *Rejection
@@ -177,7 +184,7 @@ func begin(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 	b.Progress = 0
 	b.Constructing = true
 	b.StartedAt = w.Time
-	b.ReadyAt = w.Time + LevelBuildSeconds(b.Kind, level, w.SpeedFactor())
+	b.ReadyAt = w.Time + c.BuildSeconds(b.Kind, level, w.SpeedFactor())
 	return map[string]any{"building_id": b.ID, "kind": b.Kind, "level": level, "ready_at": b.ReadyAt}, nil
 }
 
@@ -185,7 +192,7 @@ func begin(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 // before it, and queues it otherwise.
 func orderConstruction(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 	busy := q.BuildingID != 0 && c.Building(q.BuildingID).Constructing
-	if len(c.Queue) == 0 && !busy && c.Constructions() < MaxConcurrentConstructions {
+	if len(c.Queue) == 0 && !busy && c.Constructions() < c.MaxSites() {
 		return begin(w, c, q)
 	}
 	if len(c.Queue) >= MaxQueuedConstructions {

@@ -38,6 +38,7 @@ var actionFields = map[string][]string{
 	"poach":               {"target_id", "count"},
 	"spy":                 {"target_id", "mission"},
 	"raise_security":      {},
+	"research":            {"track"},
 	"sue":                 {"defendant_id", "kind"},
 	"suit_statement":      {"lawsuit_id", "text"},
 	"answer_interview":    {"interview_id", "text"},

@@ -239,7 +239,7 @@ func (t *Turn) options() []any {
 	w, c := t.World, t.Company
 	spendable := t.spendable()
 	var shapes []any
-	if t.constructing() < engine.MaxConcurrentConstructions {
+	if t.constructing() < c.MaxSites() {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
 			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
@@ -285,6 +285,17 @@ func (t *Turn) options() []any {
 		}
 		if len(upgradable) > 0 {
 			shapes = append(shapes, shape("upgrade", map[string]any{"building_id": enum(upgradable)}, "building_id"))
+		}
+	}
+	if c.Project == nil {
+		var tracks []string
+		for _, track := range engine.ResearchTracks {
+			if level := c.Research[track] + 1; level <= engine.MaxResearchLevel && engine.ResearchCost(level) <= spendable {
+				tracks = append(tracks, track)
+			}
+		}
+		if len(tracks) > 0 {
+			shapes = append(shapes, shape("research", map[string]any{"track": enum(tracks)}, "track"))
 		}
 	}
 	if n := min(t.freeOffice(), spendable/engine.HireCost); n > 0 {
@@ -383,6 +394,7 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			Kind       string  `json:"kind"`
 			Grade      string  `json:"grade"`
 			Product    string  `json:"product"`
+			Track      string  `json:"track"`
 			BuildingID int64   `json:"building_id"`
 			Count      int64   `json:"count"`
 			Item       string  `json:"item"`
@@ -434,6 +446,8 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			add("build", p)
 		case "upgrade":
 			add("upgrade", engine.Params{"building_id": a.BuildingID})
+		case "research":
+			add("research", engine.Params{"track": a.Track})
 		case "hire":
 			add("hire", engine.Params{"count": a.Count})
 		case "fire":
@@ -647,6 +661,9 @@ func rules(archetype string, speed int64) string {
 		engine.ComputePerModule[engine.Module("hbm_stack")], engine.WearBPSPerDay/100)
 	fmt.Fprintf(&b, "- Each level up adds the output of a new building for %d %% of its price, but takes %d.%d times as long as the level before. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.UpgradeCostPercent, engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
+	fmt.Fprintf(&b, "- Research runs one program at a time, up to level %d. The first level costs %s cr and each further one twice as much; half of what you pay counts as company value. Per level, process raises output by %d %%, efficiency lowers salaries, power and maintenance by %d %%, brand makes the world pay %s %% more for what you sell to it, and planning shortens constructions by %d %% and adds a construction site at levels 3 and 5.\n",
+		engine.MaxResearchLevel, cr(engine.ResearchCost(1)), engine.ProcessPercentPerLevel, engine.EfficiencyPercentPerLevel,
+		percent(engine.BrandBPSPerLevel), engine.PlanningPercentPerLevel)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay*speed))
 	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
@@ -803,6 +820,14 @@ func (t *Turn) situation() string {
 	tested := labs * engine.Buildings["test_lab"].OutputPerDay
 	var b strings.Builder
 	b.WriteString("Situation:\n")
+	for _, track := range engine.ResearchTracks {
+		if level := c.Research[track]; level > 0 {
+			fmt.Fprintf(&b, "- Your %s research is at level %d.\n", track, level)
+		}
+	}
+	if c.Project != nil {
+		fmt.Fprintf(&b, "- You are researching %s level %d.\n", c.Project.Track, c.Project.Level)
+	}
 	fmt.Fprintf(&b, "- You can spend %s cr now and keep three days of running costs.\n", cr(max(0, t.spendable())))
 	if after := c.Capital - engine.DailyCosts(w, c).Total; after < 0 {
 		fmt.Fprintf(&b, "- At midnight you will be %s cr overdrawn: sell what you hold and start nothing new.\n", cr(-after))
@@ -823,7 +848,7 @@ func (t *Turn) situation() string {
 			}
 			fmt.Fprintf(&b, "- Data center hall #%d holds %d of %d modules (%d server RDIMMs, %d HBM stacks) and yields %d compute a day.\n",
 				hall.ID, hall.InstalledModules(), hall.Slots(), hall.Installed[engine.Module("rdimm")],
-				hall.Installed[engine.Module("hbm_stack")], hall.ComputePerDay())
+				hall.Installed[engine.Module("hbm_stack")], c.ComputePerDay(&hall))
 		}
 		var each []string
 		for _, item := range engine.HallModules {
