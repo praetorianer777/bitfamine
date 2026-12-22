@@ -101,7 +101,7 @@ func power(s engine.BuildingSpec) int64     { return s.PowerKW }
 func engineers(s engine.BuildingSpec) int64 { return s.Engineers }
 
 func (t *turn) build(kind, grade string) bool {
-	if t.constructing() >= engine.MaxConcurrentConstructions {
+	if t.constructing() >= t.c.MaxSites() {
 		return false
 	}
 	cost := engine.LevelCost(kind, 1, t.c.Archetype)
@@ -277,4 +277,36 @@ func (t *turn) buy(item string, want int64) {
 // worthMaking tells whether the world still pays at least 70% of the base price.
 func (t *turn) worthMaking(item string) bool {
 	return engine.WorldBid(t.w, item)*10 >= engine.BasePrices[item]*7
+}
+
+// invest puts money the company can spare twice over into the research
+// program it has got least far with, and into a first level of security once
+// it has research worth stealing. A small company grows faster by building.
+func (t *turn) invest() {
+	if engine.Value(t.w, t.c) < engine.StakesValue {
+		return
+	}
+	spare := t.capital - t.reserve()
+	if t.c.Security == 0 && len(t.c.Research) > 0 {
+		if cost := engine.SecurityCost(1); spare > 2*cost {
+			t.do("raise_security", engine.Params{})
+			t.capital -= cost
+			spare -= cost
+		}
+	}
+	if t.c.Project != nil {
+		return
+	}
+	best := engine.ResearchTracks[0]
+	for _, track := range engine.ResearchTracks {
+		if t.c.Research[track] < t.c.Research[best] {
+			best = track
+		}
+	}
+	level := t.c.Research[best] + 1
+	if level > engine.MaxResearchLevel || spare < 2*engine.ResearchCost(level) {
+		return
+	}
+	t.do("research", engine.Params{"track": best})
+	t.capital -= engine.ResearchCost(level)
 }

@@ -48,6 +48,10 @@ func costs(w *World, c *Company, ticksLeft int64) Costs {
 		over := max(0, c.StoredUnits()-c.Capacity("warehouse"))
 		k.Storage = over * StorageCostPerUnitDay
 		k.Interest = c.Debt() * c.InterestBPS() / 10_000
+		saved := 100 - EfficiencyPercentPerLevel*c.Research["efficiency"]
+		k.Salaries = k.Salaries * saved / 100
+		k.Power = k.Power * saved / 100
+		k.Maintenance = k.Maintenance * saved / 100
 		speed := w.SpeedFactor()
 		k.Salaries *= speed
 		k.Power *= speed

@@ -77,16 +77,15 @@ func Capacity(c *engine.Company, item string) int64 {
 		if !b.Operational() {
 			continue
 		}
-		spec := engine.Buildings[b.Kind]
 		switch {
 		case item == engine.Wafer && b.Kind == "fab":
-			sum += b.OutputPerDay()
+			sum += c.OutputPerDay(&b)
 		case b.Kind == "test_lab" && engine.Chip(b.Setting) == item:
-			sum += spec.OutputPerDay * b.Level * engine.ChipsPerWafer[b.Setting]
+			sum += c.OutputPerDay(&b) * engine.ChipsPerWafer[b.Setting]
 		case b.Kind == "assembly_line" && engine.Module(cmp.Or(b.Setting, "dimm")) == item:
-			sum += spec.OutputPerDay * b.Level
+			sum += c.OutputPerDay(&b)
 		case b.Kind == "data_hall" && item == engine.Compute:
-			sum += b.ComputePerDay()
+			sum += c.ComputePerDay(&b)
 		}
 	}
 	return sum

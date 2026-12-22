@@ -426,6 +426,10 @@ export const de: Messages = {
       too_many_orders: "zu viele offene Orders",
       self_trade: "sie würde gegen deine eigene Order handeln",
       building_busy: "das Gebäude ist im Bau",
+      research_running: "es läuft schon ein anderes Forschungsprogramm",
+      research_complete: "dieses Programm hat die höchste Stufe",
+      nothing_to_steal: "diese Firma ist dir in keinem Programm voraus",
+      one_theft_a_day: "du kannst nur einen Spion am Tag auf Forschung ansetzen",
       max_level: "das Gebäude hat die höchste Stufe",
       level_too_low: "die Stufe des Testlabors reicht für diese Sorte nicht",
       unknown_action: "die Aktion ist unbekannt",
@@ -458,6 +462,7 @@ export const de: Messages = {
       sue: "Klage",
       suit_statement: "Stellungnahme",
       spy: "Spionage",
+      research: "Forschung",
       raise_security: "Sicherheit",
       poach: "Abwerben",
       check_rumor: "Gerücht prüfen",
@@ -498,6 +503,7 @@ export const de: Messages = {
       sue: "Klage einreichen: {kind}",
       suit_statement: "Stellungnahme einreichen",
       spy: "Spion schicken: {mission}",
+      research: "Forschung: {track}",
       raise_security: "Sicherheit erhöhen",
       poach: "{count} Ingenieure abwerben",
       check_rumor: "Gerücht prüfen",
@@ -575,6 +581,14 @@ export const de: Messages = {
       spy_was_caught: "Der Spion wurde erwischt – das ist jetzt ein Beweis gegen dich.",
       spy_caught:
         "Deine Sicherheit hat einen Spion von {spy} erwischt. Das ist ein Beweis für eine Klage.",
+      research_done: "Forschung begonnen: {track}, Stufe {level} ({cost}).",
+      research_completed: "Forschung fertig: {track} ist jetzt auf Stufe {level}.",
+      rumor_hurts:
+        "Ein gestreutes Gerücht über dich stimmt und kostet dich {damage} Ruf. Prüfe es in der Gerüchteküche, vielleicht findest du heraus, wer dahintersteckt.",
+      plant_rumor_hit: "Es stimmt und kostet dein Ziel {damage} Ruf.",
+      spy_research:
+        "Dein Spion hat Forschung von {target} mitgebracht: {track} ist jetzt auf Stufe {level}.",
+      brand_bonus: "Markenbonus: {bonus}.",
       raise_security_done: "Sicherheit auf Stufe {level} erhöht ({cost}).",
       poach_success: "{count} Ingenieure von {target} abgeworben (Handgeld {bonus}).",
       poach_failure:
@@ -643,6 +657,30 @@ export const de: Messages = {
       contract_cancelled:
         "Vertrag #{contract_id} wurde gekündigt: Ausstiegsgebühr {exit_fee} an dich.",
       cancel_contract_done: "Vertrag #{contract_id} gekündigt: Ausstiegsgebühr {exit_fee}.",
+    },
+  },
+  research: {
+    title: "Forschung",
+    hint: "Immer ein Programm zur Zeit. Jede Stufe kostet doppelt so viel wie die vorige und gilt bis zum Ende der Runde. Die Hälfte der Kosten zählt als Firmenwert. Rivalen können deinen Vorsprung per Spion stehlen; Sicherheit schützt dich.",
+    start: "Stufe {level} · {cost}",
+    complete: "Höchste Stufe erreicht.",
+    tracks: {
+      process: {
+        name: "Prozesstechnik",
+        effect: "Fabs, Labore, Linien und Hallen leisten je Stufe 8 % mehr.",
+      },
+      efficiency: {
+        name: "Effizienz",
+        effect: "Gehälter, Strom und Wartung kosten je Stufe 10 % weniger.",
+      },
+      brand: {
+        name: "Marke",
+        effect: "Die Welt zahlt dir je Stufe 2 % mehr für alles, was du ihr verkaufst.",
+      },
+      planning: {
+        name: "Bauplanung",
+        effect: "Bauen dauert je Stufe 10 % weniger; Stufe 3 und 5 bringen je eine Baustelle mehr.",
+      },
     },
   },
   standing: {
@@ -891,7 +929,7 @@ export const de: Messages = {
   rumors: {
     title: "Gerüchteküche",
     none: "Gerade geht kein Gerücht um.",
-    hint: "Jede Nacht macht ein Gerücht die Runde – wahr oder nicht. Prüfen kostet {check}, ein eigenes streuen {plant}; wer ein gestreutes Gerücht prüft, kommt dem Urheber manchmal auf die Spur.",
+    hint: "Jede Nacht macht ein Gerücht die Runde – wahr oder nicht. Prüfen kostet {check}, ein eigenes streuen {plant}; wer ein gestreutes Gerücht prüft, kommt dem Urheber manchmal auf die Spur. Stimmt ein gestreutes Gerücht, kostet es die Firma 3 Ruf; vorher spionieren lohnt sich also. Ein falsches ist ein Beweis für eine Verleumdungsklage, sobald es auf dich zurückgeht.",
     check: "Prüfen · {cost}",
     plant: "Streuen · {cost}",
     true: "stimmt",
@@ -930,8 +968,13 @@ export const de: Messages = {
     target: "Ziel",
     mission: "Auftrag",
     send: "Spion schicken · {cost}",
-    hint: "Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat. Je größer deine Firma, desto teurer sind Spione, Klagen, Gerüchte und Handgelder.",
-    missions: { stock: "Lagerbestand", plans: "Kapital und Baupläne", contracts: "Verträge" },
+    hint: "Gestohlene Forschung bringt dir eine Stufe in dem Programm, in dem das Ziel dir am weitesten voraus ist, höchstens einmal am Tag. Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat. Je größer deine Firma, desto teurer sind Spione, Klagen, Gerüchte und Handgelder.",
+    missions: {
+      stock: "Lagerbestand",
+      plans: "Kapital und Baupläne",
+      contracts: "Verträge",
+      research: "Forschung stehlen",
+    },
   },
   dumping: {
     headline: "Kartellamt greift durch",
@@ -957,6 +1000,7 @@ export const de: Messages = {
       breach: "Vertragsbruch",
       antitrust: "Kartellrecht",
       poaching: "Abwerbung",
+      defamation: "Verleumdung",
     },
     verdicts: {
       dismissed: "abgewiesen",
@@ -999,6 +1043,7 @@ export const de: Messages = {
       breach: "Vertragsbruch",
       espionage: "Industriespionage",
       poaching: "Abwerbung",
+      defamation: "Verleumdung",
       dumping: "Preisdumping",
       antitrust_fine: "Kartellstrafe",
       lawsuit: "Gerichtsverfahren",
@@ -1015,6 +1060,10 @@ export const de: Messages = {
       espionage: {
         a: "Ihr Spion wurde erwischt. Wer hat das angeordnet?",
         b: "Wie wollen Sie das Vertrauen der Branche zurückgewinnen?",
+      },
+      defamation: {
+        a: "Du hast ein falsches Gerücht über einen Rivalen verbreitet. Warum?",
+        b: "Was sagst du der Firma, der du geschadet hast?",
       },
       poaching: {
         a: "Sie haben der Konkurrenz Ingenieure abgeworben. Fair?",

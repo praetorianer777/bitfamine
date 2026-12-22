@@ -16,10 +16,10 @@ func TestStakesGrowWithTheCompany(t *testing.T) {
 	if got := Stakes(w, w.Company(1), SpyCost); got != 10*SpyCost {
 		t.Errorf("at ten times the value %d, want %d", got, 10*SpyCost)
 	}
-	before := w.Company(1).Capital
+	before, before10 := w.Company(1).Capital, w
 	w, _ = Step(w, []Action{act(1, "spy", Params{"target_id": int64(2), "mission": "stock"})})
-	if paid := before - w.Company(1).Capital; paid != 10*SpyCost {
-		t.Errorf("the spy cost %d, want %d", paid, 10*SpyCost)
+	if paid := before - w.Company(1).Capital; paid != HostileCost(before10, before10.Company(1), SpyCost) {
+		t.Errorf("the spy cost %d, want half of the growth", paid)
 	}
 }
 

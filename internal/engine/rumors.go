@@ -10,7 +10,9 @@ import (
 // a rumor drawn from the round seed about a player company, true or false.
 // A rumor's truth is hidden; a company can pay to check one and learns
 // whether it held, and sometimes who planted it. Players can plant rumors of
-// their own; whether those hold is what the target's state says.
+// their own; whether those hold is what the target's state says. A planted
+// rumor that holds costs its subject reputation, so finding out first pays;
+// one that does not is evidence for a suit once it is traced.
 
 const (
 	RumorCheckCost = 300 * Credit
@@ -19,6 +21,11 @@ const (
 	// RumorTracePercent is the chance that checking a planted rumor reveals
 	// who planted it.
 	RumorTracePercent = 25
+	// RumorSubjectTracePercent is that chance for the subject itself.
+	RumorSubjectTracePercent = 50
+	// RumorDamage is the reputation a planted rumor that holds costs, at most
+	// once while planted rumors about the company go round.
+	RumorDamage = 3
 	// HoardUnits is how much of an item counts as hoarding.
 	HoardUnits = 2_000
 )
@@ -43,6 +50,16 @@ type Rumor struct {
 
 // Active tells whether the rumor still goes round.
 func (r Rumor) Active(w *World) bool { return w.Tick < r.Tick+RumorDays*w.TicksPerDay }
+
+// traced tells whether anyone found out who planted the rumor.
+func (r Rumor) traced() bool {
+	for _, found := range r.Checks {
+		if found {
+			return true
+		}
+	}
+	return false
+}
 
 // rumorHolds says whether the claim is true of the company now.
 func rumorHolds(w *World, c *Company, kind, item string) bool {
@@ -137,8 +154,15 @@ func checkRumor(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("not_enough_capital")
 	}
 	c.Capital -= RumorCheckCost
+	chance := uint64(RumorTracePercent)
+	if r.Subject == c.ID {
+		chance = RumorSubjectTracePercent
+	}
 	traced := r.PlantedBy != 0 && r.PlantedBy != c.ID &&
-		rumorHash(w, fmt.Sprintf("trace/%d/%d", r.ID, c.ID))%100 < RumorTracePercent
+		rumorHash(w, fmt.Sprintf("trace/%d/%d", r.ID, c.ID))%100 < chance
+	if subject := w.Company(r.Subject); traced && !r.True && subject != nil && !subject.IsNPC && !r.traced() {
+		addEvidence(w, "defamation", r.PlantedBy, r.Subject, r.ID)
+	}
 	if r.Checks == nil {
 		r.Checks = map[int64]bool{}
 	}
@@ -174,13 +198,22 @@ func plantRumor(w *World, c *Company, p Params) (map[string]any, error) {
 	if (kind == "hoarding") != (item != "") || item != "" && !slices.Contains(Items, item) {
 		return nil, reject("invalid_item")
 	}
-	cost := Stakes(w, c, RumorPlantCost)
+	cost := HostileCost(w, c, RumorPlantCost)
 	if c.Capital < cost {
 		return nil, reject("not_enough_capital")
 	}
 	c.Capital -= cost
+	spared := slices.ContainsFunc(w.Market.Rumors, func(r Rumor) bool {
+		return r.Subject == subject.ID && r.PlantedBy != 0 && r.True && r.Active(w)
+	})
 	var events []Event
 	r := addRumor(w, subject, kind, item, c.ID, &events)
-	return map[string]any{"rumor_id": r.ID, "kind": kind, "target_id": subject.ID, "cost": cost,
-		publicKey: events[0]}, nil
+	out := map[string]any{"rumor_id": r.ID, "kind": kind, "target_id": subject.ID, "cost": cost,
+		publicKey: events[0]}
+	if r.True && !subject.IsNPC && !spared {
+		subject.Reputation = clampReputation(subject.Reputation - RumorDamage)
+		out["damage"] = int64(RumorDamage)
+		out[notifyKey], out[notifyKindKey] = subject.ID, "rumor_hurts"
+	}
+	return out, nil
 }

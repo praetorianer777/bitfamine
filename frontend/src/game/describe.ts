@@ -85,6 +85,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.spy", {
           mission: label(`spy.missions.${p.mission}`, String(p.mission)),
         });
+      case "research":
+        return t("game.actions.research", {
+          track: label(`research.tracks.${p.track}.name`, String(p.track)),
+        });
       case "raise_security":
         return t("game.actions.raise_security");
       case "sue":
@@ -235,7 +239,11 @@ export function useDescribe(buildings: Building[] = []) {
           price: money(p.price),
           fee: money(p.fee),
         };
-        return p.side === "buy" ? t("game.events.bought", vars) : t("game.events.sold", vars);
+        if (p.side === "buy") return t("game.events.bought", vars);
+        const sold = t("game.events.sold", vars);
+        return p.bonus
+          ? `${sold} ${t("game.events.brand_bonus", { bonus: money(p.bonus) })}`
+          : sold;
       }
       case "offer_contract_done":
         if (p.manipulation) {
@@ -299,6 +307,15 @@ export function useDescribe(buildings: Building[] = []) {
               target: String(p.target ?? ""),
               capital: money(r.capital),
               building: sites || "–",
+            }),
+          );
+        }
+        if (p.success && r.track) {
+          parts.push(
+            t("game.events.spy_research", {
+              target: String(p.target ?? ""),
+              track: label(`research.tracks.${r.track}.name`, String(r.track)),
+              level: num(r.level),
             }),
           );
         }
@@ -443,6 +460,19 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.answer_interview_done");
       case "spy_caught":
         return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
+      case "research_done":
+        return t("game.events.research_done", {
+          track: label(`research.tracks.${p.track}.name`, String(p.track)),
+          level: num(p.level),
+          cost: money(p.cost),
+        });
+      case "research_completed":
+        return t("game.events.research_completed", {
+          track: label(`research.tracks.${p.track}.name`, String(p.track)),
+          level: num(p.level),
+        });
+      case "rumor_hurts":
+        return t("game.events.rumor_hurts", { damage: num(p.damage) });
       case "raise_security_done":
         return t("game.events.raise_security_done", { level: num(p.level), cost: money(p.cost) });
       case "poach_done":
@@ -465,7 +495,9 @@ export function useDescribe(buildings: Building[] = []) {
             : "")
         );
       case "plant_rumor_done":
-        return t("game.events.plant_rumor_done", { cost: money(p.cost) });
+        return `${t("game.events.plant_rumor_done", { cost: money(p.cost) })}${
+          p.damage ? ` ${t("game.events.plant_rumor_hit", { damage: num(p.damage) })}` : ""
+        }`;
       case "rumor_traced":
         return t("game.events.rumor_traced");
       case "take_loan_done":

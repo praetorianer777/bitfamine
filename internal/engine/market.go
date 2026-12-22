@@ -309,6 +309,12 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		seller.Capital += value - fee
 		seller.Stats.Revenue += value - fee
 		seller.Stats.Fees += fee
+		var bonus int64
+		if buyer == nil {
+			bonus = seller.brandBonus(value)
+			seller.Capital += bonus
+			seller.Stats.Revenue += bonus
+		}
 		if buyer == nil && seller.Archetype != "broker" && !seller.IsNPC {
 			w.Market.BrokerPot += value * BrokerShareBPS / 10_000
 		}
@@ -318,7 +324,7 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		countSale(w, seller, item, amount, price)
 		emit(events, w, "order_filled", seller.ID, map[string]any{
 			"order_id": ask.ID, "item": item, "side": "sell", "amount": amount, "price": price,
-			"fee": fee, "counterparty": counterparty(buyer),
+			"fee": fee, "bonus": bonus, "counterparty": counterparty(buyer),
 		})
 	}
 	w.Market.LastTrade[item] = price

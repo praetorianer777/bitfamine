@@ -26,7 +26,7 @@ const (
 func SecurityCost(level int64) int64 { return 1_500 * Credit << (level - 1) }
 
 // SpyMissions lists what a spy can go after.
-var SpyMissions = []string{"stock", "plans", "contracts"}
+var SpyMissions = []string{"stock", "plans", "contracts", "research"}
 
 // Evidence is something a company did to another that a court can weigh.
 type Evidence struct {
@@ -37,8 +37,8 @@ type Evidence struct {
 	Tick     int64  `json:"tick"`
 	// Ref is the contract, mission or event the evidence is about.
 	Ref int64 `json:"ref,omitempty"`
-	// Value is money the evidence is about: the undercut of a dumping day or
-	// a fine.
+	// Value is money the evidence is about: the undercut of a dumping day, a
+	// fine, or half of what stolen research costs.
 	Value int64 `json:"value,omitempty"`
 }
 
@@ -75,9 +75,21 @@ func spy(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	cost := Stakes(w, c, SpyCost)
+	track := ""
+	if mission == "research" {
+		if !c.canSteal(w) {
+			return nil, reject("one_theft_a_day")
+		}
+		if track = StealableTrack(c, target); track == "" {
+			return nil, reject("nothing_to_steal")
+		}
+	}
+	cost := HostileCost(w, c, SpyCost)
 	if err := pay(c, cost); err != nil {
 		return nil, err
+	}
+	if track != "" {
+		c.TheftDay = w.Tick/w.TicksPerDay + 1
 	}
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%s/spy/%d/%d/%d", w.RoundSeed, w.Tick, c.ID, target.ID)
@@ -86,12 +98,20 @@ func spy(w *World, c *Company, p Params) (map[string]any, error) {
 	caught := int64(n/100%100) < CaughtBasePercent+CaughtPerSecurity*target.Security
 	out := map[string]any{"target_id": target.ID, "target": target.Name, "mission": mission, "cost": cost,
 		"success": success, "caught": caught}
-	if success {
+	switch {
+	case success && track != "":
+		count(&c.Research, track, 1)
+		out["report"] = map[string]any{"track": track, "level": c.Research[track]}
+	case success:
 		out["report"] = report(w, target, mission)
 	}
 	if caught {
 		ref := w.NewID()
 		addEvidence(w, "espionage", c.ID, target.ID, ref)
+		if success && track != "" {
+			w.Evidence[len(w.Evidence)-1].Value = ResearchCost(c.Research[track]) / 2
+			out["stolen"] = track
+		}
 		out[notifyKey], out[notifyKindKey] = target.ID, "spy_caught"
 		out["spy"] = c.Name
 	}

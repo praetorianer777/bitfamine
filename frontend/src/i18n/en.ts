@@ -419,6 +419,10 @@ export const en = {
       too_many_orders: "too many open orders",
       self_trade: "it would trade against your own order",
       building_busy: "the building is under construction",
+      research_running: "another research program is still running",
+      research_complete: "this program is at its top level",
+      nothing_to_steal: "this company is not ahead of you in any program",
+      one_theft_a_day: "you can send only one spy a day after research",
       max_level: "the building is at its maximum level",
       level_too_low: "the test lab level is too low for that grade",
       unknown_action: "the action is unknown",
@@ -451,6 +455,7 @@ export const en = {
       sue: "Lawsuit",
       suit_statement: "Statement",
       spy: "Espionage",
+      research: "Research",
       raise_security: "Security",
       poach: "Poach",
       check_rumor: "Check rumor",
@@ -491,6 +496,7 @@ export const en = {
       sue: "File a suit: {kind}",
       suit_statement: "Submit a statement",
       spy: "Send a spy: {mission}",
+      research: "Research: {track}",
       raise_security: "Raise security",
       poach: "Poach {count} engineers",
       check_rumor: "Check a rumor",
@@ -565,6 +571,13 @@ export const en = {
       spy_buys: "buys {units} {item}/day for {days} days at {price} from {partner}",
       spy_was_caught: "The spy was caught – that is evidence against you now.",
       spy_caught: "Your security caught a spy sent by {spy}. That is evidence for a lawsuit.",
+      research_done: "Research started: {track}, level {level} ({cost}).",
+      research_completed: "Research finished: {track} is now at level {level}.",
+      rumor_hurts:
+        "A planted rumor about you is true and costs you {damage} reputation. Check it in the rumor mill and you may find out who is behind it.",
+      plant_rumor_hit: "It is true and costs your target {damage} reputation.",
+      spy_research: "Your spy brought research from {target}: {track} is now at level {level}.",
+      brand_bonus: "Brand bonus: {bonus}.",
       raise_security_done: "Security raised to level {level} ({cost}).",
       poach_success: "Poached {count} engineers from {target} (bonus {bonus}).",
       poach_failure: "Poaching from {target} failed; the bonus of {bonus} is gone.",
@@ -630,6 +643,31 @@ export const en = {
       contract_broken: "Contract #{contract_id} broken: exit fee {exit_fee}, refund {refund}.",
       contract_cancelled: "Contract #{contract_id} was cancelled: exit fee {exit_fee} to you.",
       cancel_contract_done: "Contract #{contract_id} cancelled: exit fee {exit_fee}.",
+    },
+  },
+  research: {
+    title: "Research",
+    hint: "One program at a time. Each level costs twice as much as the last and holds for the rest of the round. Half of what you pay counts as company value. Rivals can steal your lead with a spy; security protects you.",
+    start: "Level {level} · {cost}",
+    complete: "Top level reached.",
+    tracks: {
+      process: {
+        name: "Process technology",
+        effect: "Fabs, labs, lines and halls make 8 % more per level.",
+      },
+      efficiency: {
+        name: "Efficiency",
+        effect: "Salaries, power and maintenance cost 10 % less per level.",
+      },
+      brand: {
+        name: "Brand",
+        effect: "The world pays 2 % more per level for what you sell to it.",
+      },
+      planning: {
+        name: "Planning",
+        effect:
+          "Construction takes 10 % less time per level; levels 3 and 5 each add a construction site.",
+      },
     },
   },
   standing: {
@@ -875,7 +913,7 @@ export const en = {
   rumors: {
     title: "Rumor mill",
     none: "No rumor is going round right now.",
-    hint: "Every night a rumor goes round – true or not. Checking one costs {check}, planting your own {plant}; whoever checks a planted rumor sometimes finds who planted it.",
+    hint: "Every night a rumor goes round – true or not. Checking one costs {check}, planting your own {plant}; whoever checks a planted rumor sometimes finds who planted it. A planted rumor that is true costs the company 3 reputation, so it pays to spy first. A false one is evidence for a defamation suit once it is traced to you.",
     check: "Check · {cost}",
     plant: "Plant · {cost}",
     true: "true",
@@ -914,8 +952,13 @@ export const en = {
     target: "Target",
     mission: "Mission",
     send: "Send a spy · {cost}",
-    hint: "A caught spy becomes evidence against you – and the target learns who sent them. The larger your company, the more spies, lawsuits, rumors and signing bonuses cost.",
-    missions: { stock: "stock", plans: "capital and plans", contracts: "contracts" },
+    hint: "Stealing research gives you a level in the program where the target is furthest ahead of you, at most once a day. A caught spy becomes evidence against you – and the target learns who sent them. The larger your company, the more spies, lawsuits, rumors and signing bonuses cost.",
+    missions: {
+      stock: "stock",
+      plans: "capital and plans",
+      contracts: "contracts",
+      research: "steal research",
+    },
   },
   dumping: {
     headline: "Regulator cracks down",
@@ -941,6 +984,7 @@ export const en = {
       breach: "breach of contract",
       antitrust: "antitrust",
       poaching: "poaching",
+      defamation: "defamation",
     },
     verdicts: {
       dismissed: "dismissed",
@@ -981,6 +1025,7 @@ export const en = {
       breach: "breach of contract",
       espionage: "espionage",
       poaching: "poaching",
+      defamation: "defamation",
       dumping: "price dumping",
       antitrust_fine: "antitrust fine",
       lawsuit: "lawsuit",
@@ -997,6 +1042,10 @@ export const en = {
       espionage: {
         a: "Your spy was caught. Who gave the order?",
         b: "How will you win back the industry's trust?",
+      },
+      defamation: {
+        a: "You spread a false rumor about a rival. Why?",
+        b: "What do you say to the company you harmed?",
       },
       poaching: {
         a: "You poached your rival's engineers. Fair play?",

@@ -270,8 +270,8 @@ var BasePrices = map[string]int64{
 	Chip("commodity"):   2 * Credit,
 	Chip("server"):      5 * Credit,
 	Chip("hbm"):         25 * Credit,
-	Module("dimm"):      24 * Credit,
-	Module("rdimm"):     62 * Credit,
+	Module("dimm"):      27 * Credit,
+	Module("rdimm"):     68 * Credit,
 	Module("hbm_stack"): 280 * Credit,
 	Compute:             9 * Credit,
 }

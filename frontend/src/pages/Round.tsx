@@ -32,6 +32,7 @@ import { Gray } from "../game/Gray";
 import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
 import { Flow, Hints, Since } from "../game/Overview";
+import { Research } from "../game/Research";
 import { Rumors } from "../game/Rumors";
 import { Shares } from "../game/Shares";
 import { Standing } from "../game/Standing";
@@ -1018,6 +1019,7 @@ export function Round() {
       )}
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
+      {tab === "plant" && <Research view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
       {tab === "market" && <Rumors view={data} act={act} />}
       {tab === "market" && <Gray view={data} act={act} />}

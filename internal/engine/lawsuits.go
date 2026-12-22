@@ -33,10 +33,11 @@ const (
 var Verdicts = []string{"dismissed", "settled", "minor_damages", "major_damages", "injunction"}
 
 // SuitKinds maps a kind of lawsuit to the evidence it rests on.
-var SuitKinds = map[string]string{"patent": "espionage", "breach": "breach", "antitrust": "dumping", "poaching": "poaching"}
+var SuitKinds = map[string]string{"patent": "espionage", "breach": "breach", "antitrust": "dumping", "poaching": "poaching",
+	"defamation": "defamation"}
 
 // SuitKindList lists the kinds of lawsuit in a fixed order.
-var SuitKindList = []string{"patent", "breach", "antitrust", "poaching"}
+var SuitKindList = []string{"patent", "breach", "antitrust", "poaching", "defamation"}
 
 // Lawsuit is a case between two companies.
 type Lawsuit struct {
@@ -128,7 +129,7 @@ func sue(w *World, c *Company, p Params) (map[string]any, error) {
 			return nil, reject("suit_pending")
 		}
 	}
-	fee := Stakes(w, c, FilingCost)
+	fee := HostileCost(w, c, FilingCost)
 	if err := pay(c, fee); err != nil {
 		return nil, err
 	}

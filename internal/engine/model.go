@@ -112,6 +112,13 @@ type Company struct {
 	// Distrust is how much an NPC corporation distrusts each company that
 	// tried to manipulate it.
 	Distrust map[int64]int64 `json:"distrust,omitempty"`
+	// Research maps programs to their level, see ResearchTracks.
+	Research map[string]int64 `json:"research,omitempty"`
+	// Project is the program level being worked on.
+	Project *ResearchProject `json:"project,omitempty"`
+	// TheftDay is the round day, counted from 1, on which the company last
+	// sent a spy after research.
+	TheftDay int64 `json:"theft_day,omitempty"`
 	// Security is the level of the company's security, 0 to MaxSecurity.
 	Security int64 `json:"security,omitempty"`
 	// MoraleShift is the staff's morale less StartMorale; see Morale.
@@ -151,6 +158,8 @@ type Stats struct {
 	Trades   int64 `json:"trades"`
 	Salaries int64 `json:"salaries"`
 	Invested int64 `json:"invested"`
+	// Researched is what research cost; levels that spies brought do not count.
+	Researched int64 `json:"researched,omitempty"`
 	// Parts is what assembling paid for PCBs and interposers.
 	Parts int64 `json:"parts,omitempty"`
 	// Power, Maintenance and Storage are the running costs paid.
@@ -356,6 +365,11 @@ func (w *World) Clone() *World {
 		c.Stats.BoughtValue = cloneMap(c.Stats.BoughtValue)
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		c.Distrust = maps.Clone(c.Distrust)
+		c.Research = maps.Clone(c.Research)
+		if c.Project != nil {
+			project := *c.Project
+			c.Project = &project
+		}
 		c.GrayLots = slices.Clone(c.GrayLots)
 		c.Shares = maps.Clone(c.Shares)
 		c.Noticed = maps.Clone(c.Noticed)

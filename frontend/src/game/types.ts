@@ -295,6 +295,11 @@ export type RoundView = {
     produced: Record<string, number>;
     invested: number;
   };
+  research: {
+    /** cost and seconds are for the next level, 0 at the top. */
+    tracks: { track: string; level: number; cost: number; seconds: number }[];
+    project: { track: string; level: number; started_at: number; ready_at: number } | null;
+  };
   /** The company's score as if the round ended now. */
   standing: {
     rank: number;

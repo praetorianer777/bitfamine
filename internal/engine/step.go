@@ -38,6 +38,7 @@ var actions = map[string]handler{
 	"check_rumor":         checkRumor,
 	"poach":               poach,
 	"spy":                 spy,
+	"research":            research,
 	"sue":                 sue,
 	"suit_statement":      suitStatement,
 	"raise_security":      raiseSecurity,
@@ -405,9 +406,9 @@ func produce(w *World, c *Company, events *[]Event) {
 // due this tick. Most ticks owe zero units; callers keep the previous idle reason
 // then, or it would flap between running and idle every few ticks. A building
 // that finished during the tick counts only the seconds since.
-func takeDailyQuota(w *World, b *Building) int64 {
+func takeDailyQuota(w *World, c *Company, b *Building) int64 {
 	seconds := max(0, min(w.TickSeconds(), w.Time-max(b.ReadyAt, b.DownUntil)))
-	b.Progress += b.OutputPerDay() * w.SpeedFactor() * seconds
+	b.Progress += c.OutputPerDay(b) * w.SpeedFactor() * seconds
 	due := b.Progress / DaySeconds
 	b.Progress %= DaySeconds
 	return due
@@ -422,7 +423,7 @@ func carriedReason(b *Building) string {
 }
 
 func runFab(w *World, c *Company, b *Building) string {
-	due := takeDailyQuota(w, b)
+	due := takeDailyQuota(w, c, b)
 	if due == 0 {
 		return carriedReason(b)
 	}
@@ -443,7 +444,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 		grade = "commodity"
 	}
 	perWafer := ChipsPerWafer[grade]
-	due := takeDailyQuota(w, b)
+	due := takeDailyQuota(w, c, b)
 	if due == 0 {
 		return carriedReason(b)
 	}
@@ -472,7 +473,7 @@ func runAssembly(w *World, c *Company, b *Building) string {
 		product = "dimm"
 	}
 	r := Recipes[product]
-	due := takeDailyQuota(w, b)
+	due := takeDailyQuota(w, c, b)
 	if due == 0 {
 		return carriedReason(b)
 	}

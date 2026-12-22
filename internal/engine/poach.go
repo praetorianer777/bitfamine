@@ -51,7 +51,7 @@ func PoachPercent(target *Company) int64 {
 }
 
 // PoachBonus is the signing bonus the company has to offer per engineer.
-func PoachBonus(w *World, c *Company) int64 { return Stakes(w, c, HireCost*PoachBonusMultiple) }
+func PoachBonus(w *World, c *Company) int64 { return HostileCost(w, c, HireCost*PoachBonusMultiple) }
 
 func poach(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC {

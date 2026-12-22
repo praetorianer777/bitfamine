@@ -44,7 +44,7 @@ func install(w *World, c *Company, p Params) (map[string]any, error) {
 
 // runHall adds the compute the hall yields in this tick to the company's.
 func runHall(w *World, c *Company, b *Building) string {
-	perDay := b.ComputePerDay()
+	perDay := c.ComputePerDay(b)
 	if perDay == 0 {
 		return "no_modules"
 	}
@@ -63,7 +63,7 @@ func ComputeSupply(w *World) int64 {
 	for i := range w.Companies {
 		for j := range w.Companies[i].Buildings {
 			if b := &w.Companies[i].Buildings[j]; b.Kind == "data_hall" && b.Operational() {
-				sum += b.ComputePerDay() * w.SpeedFactor()
+				sum += w.Companies[i].ComputePerDay(b) * w.SpeedFactor()
 			}
 		}
 	}
@@ -88,8 +88,9 @@ func settleCompute(w *World, events *[]Event) {
 			seen += c.Compute
 			if units > 0 {
 				value := units * WorldBid(w, Compute)
-				c.Capital += value
-				c.Stats.Revenue += value
+				paid := value + c.brandBonus(value)
+				c.Capital += paid
+				c.Stats.Revenue += paid
 				count(&c.Stats.Sold, Compute, units)
 				count(&c.Stats.SoldValue, Compute, value)
 				s := w.Market.Segments[Compute]
