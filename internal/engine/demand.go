@@ -99,7 +99,7 @@ func outsideMilli(w *World, item string) int64 {
 // and FairPriceMaxPercent of the base price.
 func FairPrice(w *World, item string) int64 {
 	demand := demandMilli(w, item)
-	supply := max(outsideMilli(w, item)+w.Market.Segments[item].Players*playerCompanies(w)/ReferenceCompanies,
+	supply := max(outsideMilli(w, item)+w.Market.Segments[item].Players,
 		demand*MinSupplyPercent/100, 1)
 	base := BasePrices[item]
 	exp := PriceExponent[item]

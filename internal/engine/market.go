@@ -213,6 +213,24 @@ func matchPlayers(w *World, item string, events *[]Event) {
 	asks := book(w, item, "sell")
 	for len(bids) > 0 && len(asks) > 0 && bids[0].Price >= asks[0].Price {
 		bid, ask := bids[0], asks[0]
+		// Nobody trades with a rival at a worse price than the world gives while
+		// it still trades: rivals would fish for orders with loose limits.
+		if n := min(bid.Amount, WorldAvailable(w, item, "sell")); n > 0 && ask.Price > WorldAsk(w, item) {
+			settle(w, item, n, WorldAsk(w, item), bid, nil, events)
+			worldTraded(w, item, "sell", n)
+			if bid.Amount == 0 {
+				bids = bids[1:]
+			}
+			continue
+		}
+		if n := min(ask.Amount, WorldAvailable(w, item, "buy")); n > 0 && bid.Price < WorldBid(w, item) {
+			settle(w, item, n, WorldBid(w, item), nil, ask, events)
+			worldTraded(w, item, "buy", n)
+			if ask.Amount == 0 {
+				asks = asks[1:]
+			}
+			continue
+		}
 		resting := ask
 		if earlier(bid, ask) {
 			resting = bid
@@ -279,6 +297,7 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		buyer.Capital += (bid.Price - price) * amount
 		buyer.Add(item, amount)
 		buyer.Stats.Trades++
+		count(&buyer.Stats.BoughtValue, item, value)
 		emit(events, w, "order_filled", buyer.ID, map[string]any{
 			"order_id": bid.ID, "item": item, "side": "buy", "amount": amount, "price": price,
 			"counterparty": counterparty(seller),
@@ -290,6 +309,9 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		seller.Capital += value - fee
 		seller.Stats.Revenue += value - fee
 		seller.Stats.Fees += fee
+		if buyer == nil && seller.Archetype != "broker" && !seller.IsNPC {
+			w.Market.BrokerPot += value * BrokerShareBPS / 10_000
+		}
 		seller.Stats.Trades++
 		count(&seller.Stats.Sold, item, amount)
 		count(&seller.Stats.SoldValue, item, value)
@@ -302,4 +324,25 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 	w.Market.LastTrade[item] = price
 	*events = append(*events, Event{Tick: w.Tick, Kind: "trade", Public: true,
 		Payload: map[string]any{"item": item, "amount": amount, "price": price}})
+}
+
+// payBrokers runs at midnight and splits the day's broker share.
+func payBrokers(w *World, events *[]Event) {
+	var brokers []*Company
+	for i := range w.Companies {
+		if c := &w.Companies[i]; c.Archetype == "broker" && !c.IsNPC {
+			brokers = append(brokers, c)
+		}
+	}
+	pot := w.Market.BrokerPot
+	w.Market.BrokerPot = 0
+	if len(brokers) == 0 || pot < int64(len(brokers)) {
+		return
+	}
+	share := pot / int64(len(brokers))
+	for _, c := range brokers {
+		c.Capital += share
+		c.Stats.Revenue += share
+		emit(events, w, "broker_share", c.ID, map[string]any{"amount": share})
+	}
 }

@@ -3,7 +3,9 @@ package engine
 import (
 	"cmp"
 	"errors"
+	"log/slog"
 	"maps"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -83,15 +85,50 @@ func IsActionKind(kind string) bool {
 // clock or randomness, so replaying the stored actions from a stored state
 // reproduces the game exactly. The queued actions apply at the end of the tick,
 // after the constructions due by then.
+//
+// An action that panics is refused with internal_error and the tick runs again
+// without it: it stays queued until a tick succeeds, so it would otherwise stop
+// the round for everyone.
 func Step(state *World, queued []Action) (*World, []Event) {
-	w := state.Clone()
+	broken := map[int]bool{}
+	for {
+		w, events, failed := tryStep(state, queued, broken)
+		if failed < 0 {
+			return w, events
+		}
+		broken[failed] = true
+	}
+}
+
+// tryStep returns the index of the action that panicked, or -1. Panics outside
+// of actions are not caught.
+func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, events []Event, failed int) {
+	applying := -1
+	defer func() {
+		if applying < 0 {
+			return
+		}
+		if p := recover(); p != nil {
+			slog.Error("action panicked", "action", queued[applying].Kind, "company", queued[applying].CompanyID,
+				"err", p, "stack", string(debug.Stack()))
+			failed = applying
+		}
+	}()
+	w = state.Clone()
 	w.Tick++
-	var events []Event
 
 	advance(w, w.Tick*w.TickSeconds(), &events)
-	for _, action := range queued {
+	for i, action := range queued {
+		if broken[i] {
+			emit(&events, w, "action_rejected", action.CompanyID, map[string]any{
+				"action": action.Kind, "reason": "internal_error",
+			})
+			continue
+		}
+		applying = i
 		applyAction(w, action, &events)
 	}
+	applying = -1
 	for i := range w.Companies {
 		produce(w, &w.Companies[i], &events)
 	}
@@ -103,6 +140,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 		fadeDistrust(w)
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
+		payBrokers(w, &events)
 		payDay(w, &events)
 		payDividends(w, &events)
 		bailOut(w, &events)
@@ -119,7 +157,7 @@ func Step(state *World, queued []Action) (*World, []Event) {
 	for i := range w.Companies {
 		startQueued(w, &w.Companies[i], &events)
 	}
-	return w, events
+	return w, events, -1
 }
 
 // eventTick is the tick an event belongs to: one that happens between two
@@ -409,7 +447,7 @@ func runTestLab(w *World, c *Company, b *Building) string {
 	if due == 0 {
 		return carriedReason(b)
 	}
-	wafers := min(due, c.Amount(Wafer))
+	wafers := min(due, max(0, c.Amount(Wafer)-w.Reserved(c, Wafer)))
 	reason := ""
 	if wafers < due {
 		reason = "no_wafers"
@@ -439,7 +477,8 @@ func runAssembly(w *World, c *Company, b *Building) string {
 		return carriedReason(b)
 	}
 	perModule := ChipMilliPerModule(product, c.Archetype)
-	made := min(due, (c.Amount(r.Chip)*1000+b.ChipCredit)/perModule)
+	chips := max(0, c.Amount(r.Chip)-w.Reserved(c, r.Chip))
+	made := min(due, (chips*1000+b.ChipCredit)/perModule)
 	reason := ""
 	if made < due {
 		reason = "no_chips"
@@ -450,9 +489,9 @@ func runAssembly(w *World, c *Company, b *Building) string {
 	}
 	if made > 0 {
 		need := made*perModule - b.ChipCredit
-		chips := max(0, (need+999)/1000)
-		b.ChipCredit = chips*1000 - need
-		c.Add(r.Chip, -chips)
+		used := max(0, (need+999)/1000)
+		b.ChipCredit = used*1000 - need
+		c.Add(r.Chip, -used)
 		c.Add(Module(product), made)
 		c.Capital -= made * r.PartCost
 		c.Stats.Parts += made * r.PartCost

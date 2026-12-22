@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func consortiumWorld(t *testing.T) (*World, int64) {
 	t.Helper()
@@ -61,5 +64,38 @@ func TestBetrayalTakesTheTreasury(t *testing.T) {
 	}
 	if _, events = Step(w, []Action{act(2, "invite_consortium", Params{"company_id": int64(1)})}); len(reasons(events)) != 1 {
 		t.Error("the betrayer was invited again")
+	}
+}
+
+func TestDepositsWorkAfterTheWorldWasStored(t *testing.T) {
+	w, _ := consortiumWorld(t)
+	data, err := json.Marshal(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := &World{}
+	if err := json.Unmarshal(data, stored); err != nil {
+		t.Fatal(err)
+	}
+	w, events := Step(stored, []Action{act(1, "deposit_consortium", Params{"amount": int64(100 * Credit)})})
+	if got := reasons(events); len(got) != 0 || w.ConsortiumOf(1).Deposits[1] != 100*Credit {
+		t.Errorf("deposit %v, treasury %d", got, w.ConsortiumOf(1).Treasury)
+	}
+}
+
+func TestAPanickingActionDoesNotStopTheTick(t *testing.T) {
+	actions["explode"] = func(_ *World, c *Company, _ Params) (map[string]any, error) {
+		c.Capital = 0
+		panic("boom")
+	}
+	defer delete(actions, "explode")
+	w := newTestWorld(t)
+	want, _ := Step(w, []Action{act(1, "hire", Params{"count": int64(1)})})
+	got, events := Step(w, []Action{act(1, "explode", nil), act(1, "hire", Params{"count": int64(1)})})
+	if r := reasons(events); len(r) != 1 || r[0] != "internal_error" {
+		t.Fatalf("reasons %v", r)
+	}
+	if got.Tick != want.Tick || got.Company(1).Capital != want.Company(1).Capital {
+		t.Errorf("capital %d, want %d", got.Company(1).Capital, want.Company(1).Capital)
 	}
 }

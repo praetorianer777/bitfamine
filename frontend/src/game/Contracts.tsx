@@ -338,10 +338,23 @@ function Offers({
             </div>
             {o.message && <p className="text-sm italic">„{o.message}“</p>}
             <TermsList terms={o.terms} view={view} />
+            {o.blocked && (
+              <p className="text-sm text-warn">
+                {t(
+                  (o.blocked === "no_contract_slot") === (o.to === me)
+                    ? "contracts.youAreFull"
+                    : "contracts.partnerIsFull",
+                )}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {o.to === me ? (
                 <>
-                  <Button size="sm" onClick={() => act("accept_offer", { offer_id: o.id })}>
+                  <Button
+                    size="sm"
+                    disabled={o.blocked !== undefined}
+                    onClick={() => act("accept_offer", { offer_id: o.id })}
+                  >
                     {t("contracts.accept")}
                   </Button>
                   {o.round < rounds && (

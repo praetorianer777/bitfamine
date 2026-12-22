@@ -79,3 +79,13 @@ func TestRelabeledGoodsCauseAScandal(t *testing.T) {
 		t.Errorf("reputation %d -> %d, commodity %d", before, w.Company(1).Reputation, w.Company(1).Amount(Chip("commodity")))
 	}
 }
+
+func TestAGrayOrderTakesWhatIsLeft(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Gray = []GrayListing{{ID: 900, Item: hbm, Units: 40, Price: 100, Quality: "genuine", ExpiresAt: 10}}
+	stock := w.Company(1).Amount(hbm)
+	w, _, err := Apply(w, act(1, "buy_gray", Params{"listing_id": 900, "units": 250}), w.Time)
+	if err != nil || w.Company(1).Amount(hbm) != stock+40 {
+		t.Fatalf("%v, stock %d", err, w.Company(1).Amount(hbm))
+	}
+}

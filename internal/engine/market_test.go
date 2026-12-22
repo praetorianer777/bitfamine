@@ -83,11 +83,11 @@ func TestPlayersTradeAtRestingPrice(t *testing.T) {
 func TestPlayerTradesDoNotMoveReferencePrice(t *testing.T) {
 	w := newMarketWorld(t)
 	quiet, _ := Step(w, nil)
-	w, _ = Step(w, []Action{order(1, "sell", 90_000, 10, hbm), order(2, "buy", 90_000, 10, hbm)})
+	w, _ = Step(w, []Action{order(1, "sell", 2_500, 10, hbm), order(2, "buy", 2_500, 10, hbm)})
 	if w.Company(2).Amount(hbm) != 10 {
 		t.Fatal("no trade")
 	}
-	if w.Market.Prices[hbm] != quiet.Market.Prices[hbm] || w.Market.Segments[hbm] != quiet.Market.Segments[hbm] || w.Market.LastTrade[hbm] != 90_000 {
+	if w.Market.Prices[hbm] != quiet.Market.Prices[hbm] || w.Market.Segments[hbm] != quiet.Market.Segments[hbm] || w.Market.LastTrade[hbm] != 2_500 {
 		t.Fatalf("price %d last %d", w.Market.Prices[hbm], w.Market.LastTrade[hbm])
 	}
 }
@@ -364,5 +364,45 @@ func TestPricesKeepADailyHistory(t *testing.T) {
 	}
 	if len(w.Market.History[Compute]) != PriceHistoryDays {
 		t.Error("compute has no history")
+	}
+}
+
+func TestNobodyPaysARivalMoreThanTheWorldAsks(t *testing.T) {
+	w := newMarketWorld(t)
+	w, _ = Step(w, []Action{act(1, "place_order", Params{"item": hbm, "side": "sell", "price": WorldAsk(w, hbm) + 500, "amount": 10})})
+	ask := WorldAsk(w, hbm)
+	before := w.Company(2).Capital
+	w, _ = Step(w, []Action{act(2, "place_order", Params{"item": hbm, "side": "buy", "price": ask + 900, "amount": 5})})
+	if got := before - w.Company(2).Capital; got > 5*(ask+20) || w.Company(2).Amount(hbm) != 5 {
+		t.Errorf("paid %d for 5, world ask %d", got, ask)
+	}
+}
+
+func TestBrokersShareWhatRivalsSellToTheWorld(t *testing.T) {
+	w := newMarketWorld(t)
+	w, _ = Step(w, []Action{order(1, "sell", 100, 10, hbm)})
+	pot := w.Market.BrokerPot
+	if want := 10 * WorldBid(newMarketWorld(t), hbm) * BrokerShareBPS / 10_000; pot < want*9/10 || pot > want*11/10 {
+		t.Fatalf("pot %d, want about %d", pot, want)
+	}
+	w, _ = Step(w, []Action{order(1, "sell", 2_500, 10, hbm), order(2, "buy", 2_500, 10, hbm)})
+	if w.Market.BrokerPot != pot {
+		t.Errorf("a trade between players moved the pot to %d", w.Market.BrokerPot)
+	}
+	w, events := run(w, tpd-2, nil)
+	paid := kindsOf(events, "broker_share")
+	if len(paid) != 1 || w.Company(paid[0].CompanyID).Archetype != "broker" || paid[0].Payload["amount"] != pot || w.Market.BrokerPot != 0 {
+		t.Errorf("paid %+v, pot left %d", paid, w.Market.BrokerPot)
+	}
+}
+
+func TestARivalCannotFishForLooseLimits(t *testing.T) {
+	w := newMarketWorld(t)
+	bid := WorldBid(w, hbm)
+	w, _ = Step(w, []Action{order(2, "buy", bid*8/10, 10, hbm)})
+	before := w.Company(1).Capital
+	w, _ = Step(w, []Action{order(1, "sell", bid/2, 10, hbm)})
+	if got := w.Company(1).Capital - before; got < 10*bid*9/10 || w.Company(2).Amount(hbm) != 0 {
+		t.Errorf("the seller got %d for 10 at a world bid of %d", got, bid)
 	}
 }

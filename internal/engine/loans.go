@@ -1,6 +1,9 @@
 package engine
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Loans (docs/ECONOMY.md §8): a company borrows up to half its value for a
 // few days, pays interest at every midnight and the principal at maturity.
@@ -48,13 +51,23 @@ func (c *Company) InterestBPS() int64 {
 	return LoanInterestBPSPerDay + LoanReputationBPS*max(0, (StartReputation-c.Reputation)/LoanReputationStep)
 }
 
+// GoodsValue is what units of the item count toward a company's value: the
+// world's bid for as much as the company could sell in a day if every player
+// company sold alike, and half of it beyond. At the full bid, hoarding goods
+// nobody buys would beat trading.
+func GoodsValue(w *World, item string, units int64) int64 {
+	sellable := min(units, Demand(w, item)/playerCompanies(w))
+	return (sellable + (units-sellable)/2) * WorldBid(w, item)
+}
+
 // Worth splits what the company has: capital with the money held in buy
-// orders, goods (stock, sell orders and installed modules at the world's bid)
-// and buildings at book value. Debt is not taken off.
+// orders, goods (stock and sell orders by GoodsValue, installed modules at
+// the world's bid) and buildings at book value. Debt is not taken off.
 func Worth(w *World, c *Company) (capital, goods, buildings int64) {
 	capital = c.Capital
-	for item, amount := range c.Inventory {
-		goods += amount * WorldBid(w, item)
+	stock := maps.Clone(c.Inventory)
+	if stock == nil {
+		stock = map[string]int64{}
 	}
 	for _, b := range c.Buildings {
 		for item, amount := range b.Installed {
@@ -71,8 +84,11 @@ func Worth(w *World, c *Company) (capital, goods, buildings int64) {
 		if o.Side == "buy" {
 			capital += o.Price * o.Amount
 		} else {
-			goods += o.Amount * WorldBid(w, o.Item)
+			stock[o.Item] += o.Amount
 		}
+	}
+	for item, units := range stock {
+		goods += GoodsValue(w, item, units)
 	}
 	return capital, goods, buildings * BookValuePercent / 100
 }

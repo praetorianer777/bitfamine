@@ -645,12 +645,12 @@ func rules(archetype string, speed int64) string {
 	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %d %% of the installed modules wear out every midnight. Compute cannot be stored: at midnight it goes to your compute contracts, the rest to the AI market at its bid as far as the market wants it, and what is left is lost.\n",
 		engine.Buildings["data_hall"].Capacity, engine.ComputePerModule[engine.Module("rdimm")],
 		engine.ComputePerModule[engine.Module("hbm_stack")], engine.WearBPSPerDay/100)
-	fmt.Fprintf(&b, "- Each level up costs twice the level before and takes %d.%d times as long. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
-		engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
+	fmt.Fprintf(&b, "- Each level up adds the output of a new building for %d %% of its price, but takes %d.%d times as long as the level before. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
+		engine.UpgradeCostPercent, engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
-		cr(engine.HireCost), cr(engine.SalaryPerDay))
+		cr(engine.HireCost), cr(engine.SalaryPerDay*speed))
 	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
-		cr(engine.PowerCostPerKWDay), percent(engine.MaintenanceBPSPerDay), cr(engine.StorageCostPerUnitDay))
+		cr(engine.PowerCostPerKWDay*speed), percent(engine.MaintenanceBPSPerDay*speed), cr(engine.StorageCostPerUnitDay*speed))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
 	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, and up to %d for reputation.\n",

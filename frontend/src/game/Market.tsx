@@ -87,6 +87,14 @@ function ItemCard({
           </span>
         )}
       </p>
+      <p className={cx("font-mono text-xs", row.wanted < row.stock ? "text-warn" : "text-muted")}>
+        {t("dashboard.worldDemand", { demand: number(row.demand), wanted: number(row.wanted) })}
+      </p>
+      {row.reserved > 0 && (
+        <p className="font-mono text-xs text-muted">
+          {t("dashboard.reserved", { n: number(row.reserved) })}
+        </p>
+      )}
       <Sparkline
         prices={row.history}
         label={t("dashboard.priceHistory", { days: number(row.history.length) })}
@@ -95,9 +103,14 @@ function ItemCard({
         <Button
           size="sm"
           variant="hot"
-          disabled={row.stock === 0}
+          disabled={row.stock <= row.reserved}
           onClick={() =>
-            act("place_order", { item: row.item, side: "sell", price: row.bid, amount: row.stock })
+            act("place_order", {
+              item: row.item,
+              side: "sell",
+              price: row.bid,
+              amount: row.stock - row.reserved,
+            })
           }
           title={selling ? t("dashboard.alreadySelling") : undefined}
         >

@@ -55,7 +55,7 @@ The world has three customer segments. Each has a demand in units per day for it
 | Consumer (PCs, phones) | Consumer DIMM | 1,500 | 24 cr | high (1.5) |
 | Server (cloud, enterprise) | Server RDIMM | 800 | 62 cr | medium (1.0) |
 | AI (training clusters) | HBM stack | 120 | 280 cr | low (0.5) |
-| AI compute | Compute unit-days | 2,000 | 9 cr | low (0.5) |
+| AI compute | Compute unit-days | 3,000 | 9 cr | low (0.5) |
 | Industrial (chips) | Chips, per grade | as WorldDailyVolume today | as BasePrices today | high (1.5) |
 
 The base demand of a segment scales with the number of companies in the round (×1 at 6 companies, linear), so small and large rounds behave alike.
@@ -89,12 +89,12 @@ Every building stays available to every company, as CONCEPT.md §4.1 promises ("
 
 | Archetype | Starts with | Core buildings (normal price) | Bonus | Business |
 |---|---|---|---|---|
-| Fab Startup | office, grid, warehouse, fab | fab, test lab | fab level-ups −25 % | Wafers and chips |
+| Fab Startup | office, grid, warehouse, fab | fab, test lab | fabs −10 % | Wafers and chips |
 | Module Assembler | office, grid, warehouse, assembly line | assembly line, test lab | no scrap in assembly (others lose 15 % of the chips) | Buys chips, sells modules |
-| Broker | office, warehouse level 2 | warehouse, trading desk | fees 0.5 % instead of 2 %, sees the order book depth and segment supply | Trades, stores, closes contracts |
+| Broker | office, warehouse level 2 | warehouse, trading desk | fees 0.5 % instead of 2 %, 5 % of what the other companies sell to the world (split among brokers), 6 contract slots instead of 3 | Trades, stores, closes contracts |
 | Data Center | office, warehouse, grid level 2, data center hall | data center hall, grid | two compute contracts at start (not built yet) | Buys modules, sells compute |
 
-Start capital is adjusted so that every start kit is worth the same in the score: 15,000 credits, cash plus the starting buildings at their book value (half their cost). A fab startup starts with about 14,560 credits in cash, a module assembler with 12,975, a broker with 14,675. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
+Start capital is adjusted so that every start kit is worth the same in the score: 15,000 credits, cash plus the starting buildings at their book value (half their cost). A fab startup starts with about 9,550 credits in cash, a module assembler with 10,500, a broker with 12,575. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
 
 ### 5.1 New buildings
 
@@ -122,6 +122,8 @@ Installed modules wear out: 2 % fail per day and need replacing. This makes the 
 | Maintenance | 0.5 % of a building's cost a day, idle or not | midnight |
 | Storage | free up to the warehouse capacity; above it 0.05 cr per unit a day | midnight |
 | Interest | see §8 | midnight |
+
+All of these run at the round's speed, like production and demand: at speed 5 a day costs five times as much.
 
 A running fab at level 1 thus costs about 230 credits a day without engineers (200 for power, 30 for maintenance), and a full data center hall about 640. Daily costs are listed in the day report and on the dashboard.
 
@@ -157,7 +159,7 @@ The total value is `units_per_day × days × price`.
   - A negotiation (one thread of offers and counters) ends after 6 offers.
   - A company has at most 10 open offers.
   - The sender can withdraw an offer until it is answered.
-- **Acceptance:** the engine checks the terms against the bounds and the situation at that moment. The buyer must be able to pay the prepayment, and both companies must have a free contract slot (2 at start, plus 2 per trading desk). Then it moves the prepayment from buyer to seller.
+- **Acceptance:** the engine checks the terms against the bounds and the situation at that moment. The buyer must be able to pay the prepayment, and both companies must have a free contract slot (3, brokers 6). A company without a free slot cannot send offers, and the offer list says when a party has none. Then it moves the prepayment from buyer to seller.
 
 ### 7.3 Execution
 
@@ -170,7 +172,9 @@ At every midnight, before salaries, the engine goes through each active contract
    - The seller pays the `exit_fee`.
    - The seller refunds the prepayment for the deliveries not yet made.
    - The seller loses 3 reputation points.
-5. After the last delivery the contract is **fulfilled**, and both parties gain 1 reputation point.
+5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, see CONCEPT.md §4.5) and the same two companies fulfilled no other contract in the last 3 days.
+
+What a company owes at the coming midnight is held back from its own test labs and assembly lines.
 
 Either party can **cancel** an active contract at any time. It pays the `exit_fee` to the other party and loses 2 reputation points. If the seller cancels, it also refunds the unearned prepayment.
 
@@ -214,7 +218,7 @@ Reputation scales the prices the AI corporations offer by ±10 %, from reputatio
 
 ## 10. Score
 
-Company value, the market share and reputation stay the three parts (#63). The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. Wafers count only toward company value.
+Company value, the market share and reputation stay the three parts (#63). Goods count at the world bid up to a day's demand per company, and half beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
 
 ## 11. Order of work
 

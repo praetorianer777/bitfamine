@@ -138,3 +138,20 @@ func TestSharesMoveValueToTheHolder(t *testing.T) {
 		t.Errorf("holder %+v, held %+v, stake %d", a, b, stake)
 	}
 }
+
+func TestSellingBackWhatWasBoughtIsNoMarketShare(t *testing.T) {
+	w := engine.NewWorld("s", 96)
+	for _, name := range []string{"Churn", "Maker"} {
+		if _, err := engine.FoundCompany(w, name, "broker", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Companies[0].Stats.SoldValue = map[string]int64{hbm: 9000}
+	w.Companies[0].Stats.BoughtValue = map[string]int64{hbm: 9500}
+	w.Companies[1].Stats.SoldValue = map[string]int64{engine.Chip("server"): 1000}
+	for _, s := range Compute(w).Standings {
+		if want := map[string]int64{"Churn": 0, "Maker": MarketPoints}[s.Name]; s.MarketPoints != want {
+			t.Errorf("%s: %d market points, want %d", s.Name, s.MarketPoints, want)
+		}
+	}
+}

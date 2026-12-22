@@ -182,7 +182,7 @@ function BuildingCard({
 
   const planned = view.build_queue.filter((q) => q.building_id === b.id).length;
   const nextLevel = b.level + 1 + planned;
-  const upgradeCost = b.upgrade_cost === null ? null : b.upgrade_cost * 2 ** planned;
+  const upgradeCost = b.upgrade_cost;
   const queues = wouldQueue(view, b);
 
   return (
@@ -313,6 +313,10 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
   if (option.engineers) facts.push(t("dashboard.engineersShort", { count: option.engineers }));
   const queues = wouldQueue(view);
+  const computeMarket = t("dashboard.computeMarket", {
+    demand: number(view.production.compute_demand),
+    supply: number(view.production.compute_supply),
+  });
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-rule bg-paper/70 p-4 transition hover:border-accent/50">
@@ -335,6 +339,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
           output: number(option.output_per_day),
           capacity: number(option.capacity),
         })}
+        {option.kind === "data_hall" && ` ${computeMarket}`}
       </p>
       <p className="font-mono text-xs text-muted">{facts.join(" · ")}</p>
       {option.kind === "test_lab" && (

@@ -168,14 +168,22 @@ func TestAcceptNeedsSlotsAndThePrepayment(t *testing.T) {
 	}
 
 	w = newMarketWorld(t)
+	w, _ = Step(w, []Action{offerAction(1, terms(2, "sell", nil))})
+	early := w.Offers[0].ID
 	for range ContractSlots {
 		w, _ = Step(w, []Action{offerAction(1, terms(3, "sell", nil))})
-		w, _ = Step(w, []Action{act(3, "accept_offer", Params{"offer_id": w.Offers[0].ID})})
+		w, _ = Step(w, []Action{act(3, "accept_offer", Params{"offer_id": w.Offers[1].ID})})
 	}
-	w, _ = Step(w, []Action{offerAction(1, terms(2, "sell", nil))})
-	_, events = Step(w, []Action{act(2, "accept_offer", Params{"offer_id": w.Offers[0].ID})})
+	if got := w.OfferBlocked(w.Offer(early)); got != "partner_has_no_contract_slot" {
+		t.Errorf("blocked %q", got)
+	}
+	_, events = Step(w, []Action{act(2, "accept_offer", Params{"offer_id": early})})
 	if got := reasons(events); !slices.Equal(got, []string{"partner_has_no_contract_slot"}) {
 		t.Fatalf("reasons %v", got)
+	}
+	_, events = Step(w, []Action{offerAction(1, terms(2, "sell", nil))})
+	if got := reasons(events); !slices.Equal(got, []string{"no_contract_slot"}) {
+		t.Fatalf("offering without a slot: %v", got)
 	}
 }
 
@@ -201,7 +209,7 @@ func TestDeliveriesPayAndFulfillTheContract(t *testing.T) {
 	if w.Company(1).Capital != sellerStart+paid-upkeep(w.Company(1)) || w.Company(2).Capital != buyerStart-paid-upkeep(w.Company(2)) {
 		t.Fatalf("capital %d %d", w.Company(1).Capital, w.Company(2).Capital)
 	}
-	if w.Company(1).Reputation != rep+ReputationFulfilled || w.Company(1).Stats.ContractsFulfilled != 1 {
+	if w.Company(1).Reputation != rep || w.Company(1).Stats.ContractsFulfilled != 1 {
 		t.Fatalf("reputation %d", w.Company(1).Reputation)
 	}
 }
@@ -288,5 +296,47 @@ func TestContractsSurviveCloning(t *testing.T) {
 	clone.Contracts[0].Delivered = 99
 	if w.Contract(k.ID).Delivered != 0 {
 		t.Fatal("clone shares contracts")
+	}
+}
+
+func TestReputationNeedsARealContractAndNotTheSamePartnerDaily(t *testing.T) {
+	fulfil := func(w *World, units int64) *World {
+		p := terms(2, "sell", Params{"units_per_day": units, "days": 1, "breach_after": 1, "exit_fee": 0})
+		w, _ = Step(w, []Action{offerAction(1, p)})
+		w, _ = Step(w, []Action{act(2, "accept_offer", Params{"offer_id": w.Offers[0].ID})})
+		w, _ = toMidnight(t, w)
+		return w
+	}
+	w := newMarketWorld(t)
+	start := w.Company(1).Reputation
+	w = fulfil(w, 1)
+	if got := w.Company(1).Reputation; got != start {
+		t.Errorf("a one-unit contract moved reputation to %d", got)
+	}
+	w = newMarketWorld(t)
+	for range 3 {
+		w = fulfil(w, 100)
+	}
+	if got := w.Company(1).Reputation; got != start+ReputationFulfilled {
+		t.Errorf("reputation %d after three contracts with one partner, want %d", got, start+ReputationFulfilled)
+	}
+}
+
+func TestProducersLeaveWhatAContractNeeds(t *testing.T) {
+	w := newMarketWorld(t)
+	c := w.Company(1)
+	c.Inventory = map[string]int64{Wafer: 100}
+	c.Engineers = 5
+	c.Buildings = append(c.Buildings, Building{ID: w.NewID(), Kind: "grid", Level: 1},
+		Building{ID: w.NewID(), Kind: "warehouse", Level: 1},
+		Building{ID: w.NewID(), Kind: "test_lab", Level: 3, Setting: "server"})
+	w, _ = Step(w, []Action{offerAction(1, terms(2, "sell", Params{"item": Wafer, "units_per_day": 60}))})
+	w, _ = Step(w, []Action{act(2, "accept_offer", Params{"offer_id": w.Offers[0].ID})})
+	if got := w.Reserved(w.Company(1), Wafer); got != 60 {
+		t.Fatalf("reserved %d", got)
+	}
+	w, events := run(w, tpd-3, nil)
+	if got := w.Company(1).Amount(Wafer); got != 60 {
+		t.Errorf("%d wafers left before midnight, want 60 (%v)", got, reasons(events))
 	}
 }

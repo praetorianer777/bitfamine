@@ -233,11 +233,11 @@ func TestSubmitActionValidation(t *testing.T) {
 		t.Errorf("instant refusal: %v", err)
 	}
 	for range game.MaxPendingActions {
-		if _, err := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0); err != nil {
+		if _, err := game.SubmitAction(ctx, conn, id, 1, "withdraw_offer", engine.Params{"offer_id": 1}, t0); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0); code(err) != "too_many_pending" {
+	if _, err := game.SubmitAction(ctx, conn, id, 1, "withdraw_offer", engine.Params{"offer_id": 1}, t0); code(err) != "too_many_pending" {
 		t.Errorf("queue limit: %v", err)
 	}
 	if _, err := game.SubmitAction(ctx, conn, id, 1, "hire", engine.Params{"count": 1}, t0); err != nil {
@@ -248,7 +248,7 @@ func TestSubmitActionValidation(t *testing.T) {
 func TestWithdrawAction(t *testing.T) {
 	conn, _ := open(t)
 	id := started(t, conn)
-	action, _ := game.SubmitAction(ctx, conn, id, 1, "cancel_order", engine.Params{"order_id": 1}, t0)
+	action, _ := game.SubmitAction(ctx, conn, id, 1, "withdraw_offer", engine.Params{"offer_id": 1}, t0)
 	if err := game.WithdrawAction(ctx, conn, id, 2, action); code(err) != "not_found" {
 		t.Fatalf("foreign withdraw: %v", err)
 	}

@@ -83,7 +83,7 @@ Game time is real time, as in browser strategy games like OGame. Two clocks run 
 - **Orders take effect at once and run to the second.** Building, upgrading, hiring and cancelling apply when the player clicks, not at the next tick. A construction has a real duration (a fab at level 1 takes about an hour) and finishes at its exact second. Its countdown runs live in the UI, and the next construction can start right then. See §4.6.1.
 - **The economy runs in ticks** (default: 1 tick = 15 minutes). Each tick, buildings produce, the market clears, and orders expire. A building that finishes in the middle of a tick produces for the part of the tick it was ready. Salaries and the day report come at midnight.
 - LLM work happens **between ticks**, asynchronously, and its results apply on a following tick (see section 6).
-- A round has a **speed** (1×, 2×, 5×, 10×, like an OGame universe). It divides construction times and multiplies production and demand alike, so a fast test round plays like a normal one, only shorter.
+- A round has a **speed** (1×, 2×, 5×, 10×, like an OGame universe). It divides construction times and multiplies production, demand and running costs alike, so a fast test round plays like a normal one, only shorter. The daily share limit and the takeover notice follow it too (at most 25 shares a day, at least one day of notice).
 
 #### 4.6.1 Construction
 
@@ -96,7 +96,7 @@ Game time is real time, as in browser strategy games like OGame. Two clocks run 
 | Assembly line | 30 min | ×1.8 |
 | Data center hall | 90 min | ×1.8 |
 
-A fab at level 5 thus takes about 10.5 hours. Costs keep doubling per level.
+A fab at level 5 thus takes about 10.5 hours. A level costs 90 % of a new building of its kind, so upgrades save money and new buildings time.
 
 - At most two constructions run at once. A **build queue** of up to five more starts the next one automatically when a slot frees, and pays for it then. If capital is short at that moment, the queue waits and tells the player why.
 - Cancelling a running construction refunds 75 % of its cost.
@@ -299,7 +299,7 @@ Earlier drafts chose Python with server-rendered HTMX pages. We switched before 
 ### 7.5 Balance starting values (to be tuned)
 
 - Start: a start kit per archetype worth 15,000 credits (cash plus buildings at book value), 5 engineers; see ECONOMY.md §5.
-- Fab level 1: 6,000 credits, 24 h build time, 100 wafers/day, 1 MW.
+- Fab level 1: 6,000 credits, 1 h build time, 85 wafers/day, 1 MW.
 - Base prices at round start: wafer 20, commodity DRAM chip 2, server DRAM 5, HBM 25 (credits per unit); demand rises ~1 % per day plus events.
 - LLM sentiment effects ≤ ±5 %, NPC market impact ≤ 10 % of daily volume per action, at most 1 major world event per day.
 

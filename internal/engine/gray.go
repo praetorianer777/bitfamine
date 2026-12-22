@@ -122,10 +122,11 @@ func buyGray(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	units, err := intParam(p, "units", 1, l.Units)
+	units, err := intParam(p, "units", 1, MaxOrderAmount)
 	if err != nil {
 		return nil, err
 	}
+	units = min(units, l.Units)
 	if units > c.FreeStorage() {
 		return nil, reject("storage_full")
 	}

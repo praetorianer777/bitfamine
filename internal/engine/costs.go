@@ -25,7 +25,8 @@ func (c *Company) PowerDraw() int64 {
 // DailyCosts forecasts what the company pays at the coming midnight: the
 // power used so far today plus the current draw until then, and the
 // buildings, staff and stock as they are now. NPC corporations pay salaries
-// only.
+// only. Costs run at the round's speed like production; without that a fast
+// round would be almost free to run.
 func DailyCosts(w *World, c *Company) Costs {
 	return costs(w, c, w.TicksPerDay-w.Tick%w.TicksPerDay)
 }
@@ -47,6 +48,12 @@ func costs(w *World, c *Company, ticksLeft int64) Costs {
 		over := max(0, c.StoredUnits()-c.Capacity("warehouse"))
 		k.Storage = over * StorageCostPerUnitDay
 		k.Interest = c.Debt() * c.InterestBPS() / 10_000
+		speed := w.SpeedFactor()
+		k.Salaries *= speed
+		k.Power *= speed
+		k.Maintenance *= speed
+		k.Storage *= speed
+		k.Interest *= speed
 	}
 	k.Total = k.Salaries + k.Power + k.Maintenance + k.Storage + k.Interest
 	return k

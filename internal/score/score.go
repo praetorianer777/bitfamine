@@ -120,24 +120,27 @@ func contractValue(w *engine.World, companyID int64) int64 {
 }
 
 // sales is the company's revenue from chips, modules and compute before fees,
-// HBM chips and stacks weighted.
+// HBM chips and stacks weighted. What it bought of an item counts against what
+// it sold of it, or buying goods and selling them right back would raise the
+// market share.
 func sales(c *engine.Company) int64 {
 	var sum int64
+	net := func(item string) int64 { return max(0, c.Stats.SoldValue[item]-c.Stats.BoughtValue[item]) }
 	for _, grade := range engine.Grades {
-		value := c.Stats.SoldValue[engine.Chip(grade)]
+		value := net(engine.Chip(grade))
 		if grade == "hbm" {
 			value *= HBMWeight
 		}
 		sum += value
 	}
 	for _, p := range engine.Products {
-		value := c.Stats.SoldValue[engine.Module(p)]
+		value := net(engine.Module(p))
 		if p == "hbm_stack" {
 			value *= HBMWeight
 		}
 		sum += value
 	}
-	return sum + c.Stats.SoldValue[engine.Compute]
+	return sum + net(engine.Compute)
 }
 
 // Compute ranks the companies of people and bots. NPC corporations are part

@@ -165,6 +165,7 @@ func TestUpgradesQueueBehindTheirBuilding(t *testing.T) {
 
 func TestCancellingRefundsARunningConstruction(t *testing.T) {
 	w := newTestWorld(t)
+	w.Company(1).Capital = 2 * bareCapital
 	w, _ = apply(t, w, 0, act(1, "build", Params{"kind": "fab"}))
 	w, _ = apply(t, w, 0, act(1, "build", Params{"kind": "fab"}))
 	w, _ = apply(t, w, 0, act(1, "build", Params{"kind": "grid"}))

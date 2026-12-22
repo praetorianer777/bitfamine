@@ -119,16 +119,20 @@ func (w *World) ActiveContracts(companyID int64) int64 {
 	return n
 }
 
-func contractSlots(c *Company) int64 {
-	if c.IsNPC {
+// ContractSlots is how many contracts the company may have running at once.
+func (c *Company) ContractSlots() int64 {
+	switch {
+	case c.IsNPC:
 		return NPCContractSlots
+	case c.Archetype == "broker":
+		return BrokerContractSlots
 	}
 	return ContractSlots
 }
 
 // FreeContractSlots says how many more contracts the company may sign.
 func (w *World) FreeContractSlots(c *Company) int64 {
-	return max(0, contractSlots(c)-w.ActiveContracts(c.ID))
+	return max(0, c.ContractSlots()-w.ActiveContracts(c.ID))
 }
 
 // termsParams reads the terms of an offer by c. side says whether c sells or
@@ -194,6 +198,9 @@ func offerContract(w *World, c *Company, p Params) (map[string]any, error) {
 	message, err := messageParam(p)
 	if err != nil {
 		return nil, err
+	}
+	if w.FreeContractSlots(c) == 0 {
+		return nil, reject("no_contract_slot")
 	}
 	open := 0
 	for _, o := range w.Offers {
@@ -270,16 +277,11 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	}
 	t := o.Terms
 	seller, buyer := w.Company(t.Seller), w.Company(t.Buyer)
-	for _, party := range []*Company{seller, buyer} {
-		if w.FreeContractSlots(party) == 0 {
-			if party.ID == c.ID {
-				return nil, reject("no_contract_slot")
-			}
-			return nil, reject("partner_has_no_contract_slot")
-		}
+	if reason := w.OfferBlocked(&o); reason != "" {
+		return nil, reject(reason)
 	}
 	prepay := t.Prepayment()
-	if buyer.Capital < prepay {
+	if prepay > 0 && buyer.Capital < prepay {
 		if buyer.ID == c.ID {
 			return nil, reject("not_enough_capital")
 		}
@@ -361,6 +363,56 @@ func expireOffers(w *World, events *[]Event) {
 	}
 }
 
+// ReputationContractValue is the least a contract must be worth, at stakes,
+// for its fulfilment to earn reputation, and ReputationPairDays how long a
+// pair of companies waits until another one does. Otherwise partners would
+// farm reputation with contracts over a single wafer.
+const (
+	ReputationContractValue = 2_000 * Credit
+	ReputationPairDays      = 3
+)
+
+// earnsReputation tells whether fulfilling k raises the party's reputation.
+func earnsReputation(w *World, k *Contract, party *Company) bool {
+	if k.Terms.Value() < Stakes(w, party, ReputationContractValue) {
+		return false
+	}
+	for i := range w.Contracts {
+		o := &w.Contracts[i]
+		if o.ID != k.ID && o.Status == ContractFulfilled && o.Terms.Party(k.Terms.Seller) &&
+			o.Terms.Party(k.Terms.Buyer) && w.Tick-o.EndTick < ReputationPairDays*w.TicksPerDay {
+			return false
+		}
+	}
+	return true
+}
+
+// Reserved is how much of the item the company owes at the coming midnight.
+// Its producers leave that much in stock.
+func (w *World) Reserved(c *Company, item string) int64 {
+	midnight := (w.Tick/w.TicksPerDay + 1) * w.TicksPerDay
+	var units int64
+	for i := range w.Contracts {
+		k := &w.Contracts[i]
+		if k.Status == ContractActive && k.Terms.Seller == c.ID && k.Terms.Item == item && k.FirstTick <= midnight {
+			units += k.Terms.UnitsPerDay
+		}
+	}
+	return units
+}
+
+// OfferBlocked says which party has no contract slot left for the offer, as
+// the code accepting it would be refused with, or "".
+func (w *World) OfferBlocked(o *Offer) string {
+	switch {
+	case w.FreeContractSlots(w.Company(o.To)) == 0:
+		return "no_contract_slot"
+	case w.FreeContractSlots(w.Company(o.From)) == 0:
+		return "partner_has_no_contract_slot"
+	}
+	return ""
+}
+
 // deliverContracts carries out every due delivery; it runs at midnight before
 // salaries, so a delivery's money counts for the payroll.
 func deliverContracts(w *World, events *[]Event) {
@@ -409,6 +461,7 @@ func deliverContracts(w *World, events *[]Event) {
 		}
 		count(&seller.Stats.Sold, t.Item, units)
 		count(&seller.Stats.SoldValue, t.Item, value)
+		count(&buyer.Stats.BoughtValue, t.Item, value)
 		payload := map[string]any{"contract_id": k.ID, "item": t.Item, "units": units, "due": t.UnitsPerDay,
 			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days}
 		emit(events, w, "contract_delivery", seller.ID, payload)
@@ -428,7 +481,9 @@ func deliverContracts(w *World, events *[]Event) {
 		case k.Deliveries >= t.Days:
 			refund := refundPrepayment(w, k)
 			for _, party := range []*Company{seller, buyer} {
-				party.Reputation = clampReputation(party.Reputation + ReputationFulfilled)
+				if earnsReputation(w, k, party) {
+					party.Reputation = clampReputation(party.Reputation + ReputationFulfilled)
+				}
 				party.Stats.ContractsFulfilled++
 			}
 			k.Status, k.EndTick = ContractFulfilled, w.Tick

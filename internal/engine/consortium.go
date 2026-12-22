@@ -30,6 +30,15 @@ type Consortium struct {
 	Deposits map[int64]int64 `json:"deposits,omitempty"`
 }
 
+// credit books amount to the member's deposits, whose map is nil after an
+// empty one was stored.
+func (k *Consortium) credit(id, amount int64) {
+	if k.Deposits == nil {
+		k.Deposits = map[int64]int64{}
+	}
+	k.Deposits[id] += amount
+}
+
 // ConsortiumOf is the consortium the company is a member of, if any.
 func (w *World) ConsortiumOf(companyID int64) *Consortium {
 	for i := range w.Consortiums {
@@ -127,7 +136,7 @@ func depositConsortium(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	k.Treasury += amount
-	k.Deposits[c.ID] += amount
+	k.credit(c.ID, amount)
 	return map[string]any{"consortium_id": k.ID, "amount": amount, "treasury": k.Treasury}, nil
 }
 
@@ -144,7 +153,7 @@ func withdrawConsortium(w *World, c *Company, p Params) (map[string]any, error) 
 		return nil, reject("more_than_deposited")
 	}
 	k.Treasury -= amount
-	k.Deposits[c.ID] -= amount
+	k.credit(c.ID, -amount)
 	c.Capital += amount
 	return map[string]any{"consortium_id": k.ID, "amount": amount, "treasury": k.Treasury}, nil
 }
@@ -244,7 +253,7 @@ func bailOut(w *World, events *[]Event) {
 			}
 			n := min(-c.Capital, k.Treasury)
 			k.Treasury -= n
-			k.Deposits[id] -= n
+			k.credit(id, -n)
 			c.Capital += n
 			emit(events, w, "consortium_bailout", c.ID, map[string]any{"consortium": k.Name, "amount": n})
 		}
