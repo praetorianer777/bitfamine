@@ -93,6 +93,8 @@ UI texts live in `frontend/src/i18n/en.ts` and `de.ts`; the German catalog has t
 | `BITFAMINE_SESSION_DAYS` | `30` | How long a login lasts |
 | `BITFAMINE_SCHEDULER` | `true` | Run game ticks in the server process |
 | `BITFAMINE_SCHEDULER_INTERVAL` | `10` | Seconds between checks for due ticks |
+| `BITFAMINE_NTFY_URL` | empty (off) | [ntfy](https://ntfy.sh) server for push notifications, your own or `https://ntfy.sh`. Each player turns them on at the home page and gets a random topic to subscribe to in the ntfy app. Messages name companies and events; on a public server its operator can read them |
+| `BITFAMINE_NTFY_TOKEN` | empty | Access token for publishing, if the server wants one |
 | `BITFAMINE_LLM_URL` | empty (off) | Base URL of the llama.cpp server, e.g. `http://llm.local:8080` |
 | `BITFAMINE_LLM_KEY` | empty | API key, sent as a bearer token |
 | `BITFAMINE_LLM_MODEL` | empty | Model name sent with each request (llama.cpp ignores it) |

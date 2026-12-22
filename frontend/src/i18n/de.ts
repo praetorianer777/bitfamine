@@ -1037,6 +1037,21 @@ export const de: Messages = {
     scandalHeadline: "Graumarkt-Skandal bei {name}",
     scandalText: "{units} × {item} von {name} waren in Wahrheit umgelabelte {real}.",
   },
+  notify: {
+    title: "Benachrichtigungen",
+    intro:
+      "Klagen, Angebote, Interviews und Übernahmeversuche haben Fristen. Lass sie dir aufs Handy schicken, dann verpasst du nichts.",
+    unavailable:
+      "Aus. Setze BITFAMINE_NTFY_URL auf dem Server, dann können Spieler Push-Nachrichten einschalten.",
+    on: "Einschalten",
+    off: "Ausschalten",
+    stepApp: "Installiere die kostenlose App „ntfy“ auf deinem Handy.",
+    stepServer: "Wähle dort „Thema abonnieren“ und als Server {server}.",
+    stepTopic: "Trag dieses Thema ein:",
+    secret: "Behalte das Thema für dich: Wer es kennt, kann deine Nachrichten mitlesen.",
+    test: "Testnachricht schicken",
+    sent: "Verschickt. Kommt nichts an, prüfe Server und Thema in der App.",
+  },
   shares: {
     title: "Anteile und Übernahmen",
     hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit kleinerem Aufschlag zurückkaufen oder Verbündete kaufen lassen.",
@@ -1186,6 +1201,8 @@ export const de: Messages = {
     nobody_to_betray: "Allein kann man niemanden verraten.",
     takeover_notice:
       "Dein Einstieg wurde angekündigt; bis zum Ende der Frist darfst du keine weiteren Anteile kaufen.",
+    notifications_off: "Benachrichtigungen sind ausgeschaltet.",
+    notification_failed: "Der Benachrichtigungsserver hat die Nachricht nicht angenommen.",
     share_limit: "Heute hast du schon genug Anteile dieser Firma gekauft.",
     not_enough_shares: "So viele freie Anteile gibt es nicht.",
     no_outside_shares: "Niemand hält Anteile von dir.",

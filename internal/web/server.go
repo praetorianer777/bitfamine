@@ -19,6 +19,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/config"
 	"github.com/praetorianer777/bitfamine/internal/jobs"
 	"github.com/praetorianer777/bitfamine/internal/llmbackend"
+	"github.com/praetorianer777/bitfamine/internal/notify"
 )
 
 const (
@@ -40,6 +41,9 @@ type Server struct {
 	// changes them; nil when no queue runs.
 	LLMBackends *llmbackend.Registry
 
+	// Notify sends push notifications; nil or without a server it is off.
+	Notify *notify.Notifier
+
 	logins loginLimiter
 }
 
@@ -56,6 +60,10 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/me", s.me)
 	mux.HandleFunc("PUT /api/me/locale", s.authed(s.setLocale))
+	mux.HandleFunc("GET /api/me/notifications", s.authed(s.notifications))
+	mux.HandleFunc("PUT /api/me/notifications", s.authed(s.subscribe))
+	mux.HandleFunc("DELETE /api/me/notifications", s.authed(s.unsubscribe))
+	mux.HandleFunc("POST /api/me/notifications/test", s.authed(s.testNotification))
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("GET /api/invites/{token}", s.inviteStatus)

@@ -16,6 +16,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/courier"
 	"github.com/praetorianer777/bitfamine/internal/engine"
 	"github.com/praetorianer777/bitfamine/internal/game"
+	"github.com/praetorianer777/bitfamine/internal/notify"
 	"github.com/praetorianer777/bitfamine/internal/npc"
 	"github.com/praetorianer777/bitfamine/internal/rival"
 	"github.com/praetorianer777/bitfamine/internal/score"
@@ -240,6 +241,10 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 	view.Events = events
 	note, err := advisor.Latest(ctx, s.DB, round.ID, companyID)
 	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := notify.Viewed(ctx, s.DB, round.ID, account.ID, s.now()); err != nil {
 		s.fail(w, r, err)
 		return
 	}
