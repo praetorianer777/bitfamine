@@ -3,8 +3,9 @@ package engine
 // Data centers (docs/ECONOMY.md §5.2): halls hold installed modules, which
 // yield compute every tick while the hall has power and engineers. Compute is
 // not stored: at every midnight it goes to the contracts that buy it, the rest
-// to the AI segment at the world's bid up to its demand, and what the segment
-// does not take is lost. Then a share of the installed modules wears out.
+// to the AI segment at the world's bid up to its demand, shared among the
+// companies in proportion to what they offer, and what the segment does not
+// take is lost. Then a share of the installed modules wears out.
 
 // install moves modules from stock into a hall.
 func install(w *World, c *Company, p Params) (map[string]any, error) {
@@ -60,11 +61,18 @@ func runHall(w *World, c *Company, b *Building) string {
 // wears out installed modules. It runs after the contract deliveries.
 func settleCompute(w *World, events *[]Event) {
 	demand := Demand(w, Compute)
+	var offered, seen int64
+	for i := range w.Companies {
+		offered += max(0, w.Companies[i].Compute)
+	}
+	taken := min(offered, demand)
 	for i := range w.Companies {
 		c := &w.Companies[i]
 		if c.Compute > 0 {
-			units := min(c.Compute, demand)
-			demand -= units
+			// The difference of the running totals, so that rounding loses no
+			// unit of the demand.
+			units := taken*(seen+c.Compute)/offered - taken*seen/offered
+			seen += c.Compute
 			if units > 0 {
 				value := units * WorldBid(w, Compute)
 				c.Capital += value

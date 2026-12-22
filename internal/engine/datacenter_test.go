@@ -81,3 +81,28 @@ func TestComputeGoesToContractsFirst(t *testing.T) {
 		t.Errorf("compute was stored or not sold: %v", w.Company(1).Stats.Sold)
 	}
 }
+
+func TestShortComputeDemandIsSharedInProportion(t *testing.T) {
+	w := newTestWorld(t)
+	demand := Demand(w, Compute)
+	w.Company(1).Compute, w.Company(2).Compute = demand, 3*demand
+	var events []Event
+	settleCompute(w, &events)
+	first, second := w.Company(1).Stats.Sold[Compute], w.Company(2).Stats.Sold[Compute]
+	if first != demand/4 || first+second != demand {
+		t.Errorf("sold %d and %d of a demand of %d", first, second, demand)
+	}
+	if w.Company(1).Compute != 0 || w.Company(2).Compute != 0 {
+		t.Error("unsold compute was kept")
+	}
+}
+
+func TestComputeBelowTheDemandSellsInFull(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Compute, w.Company(2).Compute = 7, 11
+	var events []Event
+	settleCompute(w, &events)
+	if a, b := w.Company(1).Stats.Sold[Compute], w.Company(2).Stats.Sold[Compute]; a != 7 || b != 11 {
+		t.Errorf("sold %d and %d, want 7 and 11", a, b)
+	}
+}
