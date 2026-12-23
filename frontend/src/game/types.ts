@@ -233,6 +233,7 @@ export type RoundView = {
     holders: Record<string, number>;
     parent?: number;
     bought_today: number;
+    paid?: number;
     notices: Record<string, number>;
     value?: number;
   }[];
@@ -288,6 +289,8 @@ export type RoundView = {
     start_tick: number;
     end_tick: number;
   }[];
+  /** What a campaign costs per item, and the one running for it. */
+  campaigns: { item: string; cost: number; company?: number; end_tick?: number }[];
   companies: CompanyRef[];
   /** Running totals of the round, by item. */
   progress: {
@@ -370,6 +373,9 @@ export type RoundView = {
     min_share_price: number;
     notice_shares: number;
     notice_days: number;
+    share_premium: number;
+    campaign_percent: number;
+    campaign_days: number;
     consortium_cost: number;
     max_members: number;
     rumor_plant_cost: number;

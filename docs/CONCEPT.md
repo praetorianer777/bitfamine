@@ -99,7 +99,7 @@ Game time is real time, as in browser strategy games like OGame. Two clocks run 
 
 A fab at level 5 thus takes about 10.5 hours. A level costs 90 % of a new building of its kind, so upgrades save money and new buildings time.
 
-- At most two constructions run at once. A **build queue** of up to five more starts the next one automatically when a slot frees, and pays for it then. If capital is short at that moment, the queue waits and tells the player why.
+- At most two constructions run at once. A **build queue** of up to ten more starts the next one automatically when a slot frees, and pays for it then. If capital is short at that moment, the queue waits and tells the player why.
 - Cancelling a running construction refunds 75 % of its cost.
 - For determinism, an instant order is stored with its time and applied to the latest state in order. A replay applies the same orders at the same times between the same ticks.
 

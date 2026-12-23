@@ -714,3 +714,35 @@ func TestDataCentersStartWithAHall(t *testing.T) {
 		t.Errorf("install was not queued: %d %v", status, body)
 	}
 }
+
+func TestACampaignMakesTheNews(t *testing.T) {
+	c := newClient(t)
+	c.login("root", true)
+	round := c.newRound()
+	c.join(round, "Root Silicon", "fab_startup")
+	if status, body := c.do("POST", fmt.Sprintf("/api/admin/rounds/%d/start", round), map[string]any{}); status != 200 {
+		t.Fatalf("start: %d %v", status, body)
+	}
+	if status, body := c.act(round, "campaign", map[string]any{"item": "module:hbm_stack"}); status != 201 {
+		t.Fatalf("campaign: %d %v", status, body)
+	}
+	view := c.view(round)
+	news := view["news"].([]any)
+	if len(news) != 1 || news[0].(map[string]any)["kind"] != "campaign_started" {
+		t.Fatalf("news %v", news)
+	}
+	for _, e := range view["events"].([]any) {
+		if e.(map[string]any)["kind"] == "campaign_started" {
+			t.Error("the company's log repeats the news")
+		}
+	}
+	running := 0
+	for _, k := range view["campaigns"].([]any) {
+		if k.(map[string]any)["company"] != nil {
+			running++
+		}
+	}
+	if running != 1 {
+		t.Errorf("campaigns %v", view["campaigns"])
+	}
+}

@@ -298,6 +298,19 @@ func (t *Turn) options() []any {
 			shapes = append(shapes, shape("research", map[string]any{"track": enum(tracks)}, "track"))
 		}
 	}
+	var campaigns []string
+	for _, item := range engine.SegmentItems {
+		if c.Stats.SoldValue[item] > 0 && engine.RunningCampaign(w, item) == nil && engine.CampaignCost(w, item) <= spendable {
+			campaigns = append(campaigns, deal.ItemKey(item))
+		}
+	}
+	if len(campaigns) > 0 {
+		shapes = append(shapes, shape("campaign", map[string]any{"item": enum(campaigns)}, "item"))
+	}
+	for _, r := range t.stakes() {
+		shapes = append(shapes, shape("buy_shares", map[string]any{
+			"company_id": map[string]any{"const": r.target.ID}, "count": intRange(1, r.shares)}, "company_id", "count"))
+	}
 	if n := min(t.freeOffice(), spendable/engine.HireCost); n > 0 {
 		shapes = append(shapes, shape("hire", map[string]any{"count": intRange(1, n)}, "count"))
 	}
@@ -362,6 +375,37 @@ func (t *Turn) options() []any {
 	return shapes
 }
 
+type stake struct {
+	target *engine.Company
+	shares int64
+}
+
+// stakes are the companies t may buy shares of now, with how many. It stays
+// below the notice: a takeover is a fight the model has no plan for.
+func (t *Turn) stakes() []stake {
+	w, c := t.World, t.Company
+	if c.ParentID != 0 {
+		return nil
+	}
+	var out []stake
+	for i := range w.Companies {
+		target := &w.Companies[i]
+		if target.ID == c.ID || target.IsNPC {
+			continue
+		}
+		var today int64
+		if c.SharesDay.Day == w.Tick/w.TicksPerDay {
+			today = c.SharesDay.Bought[target.ID]
+		}
+		n := min(engine.NoticeShares-1-target.Shares[c.ID], engine.SharesPerDay(w)-today, target.OwnShares(),
+			t.spendable()/engine.SharePrice(w, target))
+		if n > 0 {
+			out = append(out, stake{target, n})
+		}
+	}
+	return out
+}
+
 // Schema allows a short plan and up to MaxActions of this turn's options.
 func (t *Turn) Schema() json.RawMessage {
 	actions := map[string]any{"type": "array", "maxItems": MaxActions}
@@ -401,6 +445,7 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			Amount     int64   `json:"amount"`
 			Price      float64 `json:"price"`
 			OrderID    int64   `json:"order_id"`
+			CompanyID  int64   `json:"company_id"`
 		} `json:"actions"`
 	}
 	if err := llm.Decode(content, llm.Lenient(t.Schema()), &reply); err != nil {
@@ -448,6 +493,10 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			add("upgrade", engine.Params{"building_id": a.BuildingID})
 		case "research":
 			add("research", engine.Params{"track": a.Track})
+		case "campaign":
+			add("campaign", engine.Params{"item": deal.ItemByKey(a.Item)})
+		case "buy_shares":
+			add("buy_shares", engine.Params{"target_id": a.CompanyID, "shares": a.Count})
 		case "hire":
 			add("hire", engine.Params{"count": a.Count})
 		case "fire":
@@ -656,14 +705,18 @@ func rules(archetype string, speed int64) string {
 	} else if _, player := engine.StartKits[archetype]; player {
 		fmt.Fprintf(&b, "- Every producer costs you %d %% more; the costs above include it.\n", engine.OffCoreSurchargePercent)
 	}
-	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %d %% of the installed modules wear out every midnight. Compute cannot be stored: at midnight it goes to your compute contracts, the rest to the AI market at its bid as far as the market wants it, and what is left is lost.\n",
+	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %s %% of the installed modules wear out every midnight. Compute cannot be stored: at midnight it goes to your compute contracts, the rest to the AI market at its bid as far as the market wants it, and what is left is lost.\n",
 		engine.Buildings["data_hall"].Capacity, engine.ComputePerModule[engine.Module("rdimm")],
-		engine.ComputePerModule[engine.Module("hbm_stack")], engine.WearBPSPerDay*speed/100)
+		engine.ComputePerModule[engine.Module("hbm_stack")], percent(engine.WearBPSPerDay*speed))
 	fmt.Fprintf(&b, "- Each level up adds the output of a new building for %d %% of its price, but takes %d.%d times as long as the level before. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.UpgradeCostPercent, engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Research runs one program at a time, up to level %d. The first level costs %s cr and each further one twice as much; half of what you pay counts as company value. Per level, process raises output by %d %%, efficiency lowers salaries, power and maintenance by %d %%, brand makes the world pay %s %% more for what you sell to it, and planning shortens constructions by %d %% and adds a construction site at levels 3 and 5.\n",
 		engine.MaxResearchLevel, cr(engine.ResearchCost(1)), engine.ProcessPercentPerLevel, engine.EfficiencyPercentPerLevel,
 		percent(engine.BrandBPSPerLevel), engine.PlanningPercentPerLevel)
+	fmt.Fprintf(&b, "- A campaign raises the world's demand for one item by %d %% for %d days. Every seller gains, so it pays only for an item you sell much of.\n",
+		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed))
+	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay %d %% more than it is worth, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
+		engine.TakeoverPremium)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay*speed))
 	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
@@ -827,6 +880,17 @@ func (t *Turn) situation() string {
 	}
 	if c.Project != nil {
 		fmt.Fprintf(&b, "- You are researching %s level %d.\n", c.Project.Track, c.Project.Level)
+	}
+	for _, item := range engine.SegmentItems {
+		if k := engine.RunningCampaign(w, item); k != nil {
+			fmt.Fprintf(&b, "- A campaign raises the world's demand for %s until day %d.\n", deal.ItemName(item), k.EndTick/w.TicksPerDay+1)
+		} else if c.Stats.SoldValue[item] > 0 && engine.CampaignCost(w, item) <= t.spendable() {
+			fmt.Fprintf(&b, "- A campaign for %s costs %s cr.\n", deal.ItemName(item), cr(engine.CampaignCost(w, item)))
+		}
+	}
+	for _, r := range t.stakes() {
+		fmt.Fprintf(&b, "- Shares of %s (company %d) cost %s cr each; you hold %d.\n", r.target.Name, r.target.ID,
+			cr(engine.SharePrice(w, r.target)), r.target.Shares[c.ID])
 	}
 	fmt.Fprintf(&b, "- You can spend %s cr now and keep three days of running costs.\n", cr(max(0, t.spendable())))
 	if after := c.Capital - engine.DailyCosts(w, c).Total; after < 0 {

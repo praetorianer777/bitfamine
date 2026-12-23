@@ -310,3 +310,31 @@ func (t *turn) invest() {
 	t.do("research", engine.Params{"track": best})
 	t.capital -= engine.ResearchCost(level)
 }
+
+// CampaignShareBPS of all companies' sales of an item is what a bot must have
+// before it pays for a campaign that helps every seller.
+const CampaignShareBPS = 4_000
+
+// advertise runs a campaign for the item the company sold most of, once it
+// can spare its cost three times over and sells enough of it.
+func (t *turn) advertise() {
+	best := ""
+	for _, item := range engine.SegmentItems {
+		if t.c.Stats.SoldValue[item] > t.c.Stats.SoldValue[best] {
+			best = item
+		}
+	}
+	if best == "" || engine.RunningCampaign(t.w, best) != nil {
+		return
+	}
+	var all int64
+	for _, c := range t.w.Companies {
+		all += c.Stats.SoldValue[best]
+	}
+	cost := engine.CampaignCost(t.w, best)
+	if t.c.Stats.SoldValue[best]*10_000 < all*CampaignShareBPS || t.capital-t.reserve() < 3*cost {
+		return
+	}
+	t.do("campaign", engine.Params{"item": best})
+	t.capital -= cost
+}

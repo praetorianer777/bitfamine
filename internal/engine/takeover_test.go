@@ -108,3 +108,23 @@ func TestTakeoverLimitsFollowTheSpeed(t *testing.T) {
 		}
 	}
 }
+
+func TestTheCostOfAStakeFollowsItsSize(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 10_000_000 * Credit
+	w.Company(2).Capital = 100_000 * Credit
+	event, err := buyShares(w, w.Company(1), Params{"target_id": int64(2), "shares": int64(10)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paid := event["cost"].(int64)
+	if got := w.Company(1).StakeCost[2]; got != paid {
+		t.Fatalf("cost %d, want %d", got, paid)
+	}
+	if _, err := buyBack(w, w.Company(2), Params{"shares": int64(4)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.Company(1).StakeCost[2]; got != paid-paid*4/10 {
+		t.Errorf("cost %d after 4 of 10 went back, want %d", got, paid-paid*4/10)
+	}
+}

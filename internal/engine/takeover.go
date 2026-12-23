@@ -133,6 +133,10 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 		target.Shares = map[int64]int64{}
 	}
 	target.Shares[c.ID] += n
+	if c.StakeCost == nil {
+		c.StakeCost = map[int64]int64{}
+	}
+	c.StakeCost[target.ID] += n * price
 	if c.SharesDay.Day != day || c.SharesDay.Bought == nil {
 		c.SharesDay = SharesDay{Day: day, Bought: map[int64]int64{}}
 	}
@@ -173,6 +177,9 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	seller := w.Company(holder)
 	if seller != nil {
 		seller.Capital += n * price
+		if paid, ok := seller.StakeCost[c.ID]; ok {
+			seller.StakeCost[c.ID] = paid - paid*n/c.Shares[holder]
+		}
 	}
 	c.Shares[holder] -= n
 	if c.Shares[holder] == 0 {

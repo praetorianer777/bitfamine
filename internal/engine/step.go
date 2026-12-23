@@ -42,6 +42,7 @@ var actions = map[string]handler{
 	"sue":                 sue,
 	"suit_statement":      suitStatement,
 	"raise_security":      raiseSecurity,
+	"campaign":            campaign,
 	"plant_rumor":         plantRumor,
 
 	"offer_contract":  offerContract,

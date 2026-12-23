@@ -43,6 +43,8 @@ func (f Fact) Describe() string {
 	switch f.Kind {
 	case "world_event":
 		return fmt.Sprintf("World event %s: %s %+d %% for %d days (%s).", f.Event, deal.ItemName(f.Item), f.Percent, f.Days, f.Text)
+	case "campaign":
+		return fmt.Sprintf("%s runs a campaign for %s: demand %+d %% for %d days.", f.Company, deal.ItemName(f.Item), f.Percent, f.Days)
 	case "price_move":
 		return fmt.Sprintf("The price of %s moved %+d %% to %s cr.", deal.ItemName(f.Item), f.Percent, cr(f.Price))
 	case "volume":
@@ -112,7 +114,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'takeover_notice', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
+		AND kind IN ('world_event', 'campaign_started', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'takeover', 'takeover_notice', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -166,6 +168,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 		case "world_event":
 			facts = append(facts, Fact{Kind: kind, Event: p.Kind, Item: p.Item, Percent: p.Percent, Days: p.Days,
 				Text: p.Headline, weight: 90})
+		case "campaign_started":
+			facts = append(facts, Fact{Kind: "campaign", Company: name(company), Item: p.Item, Percent: p.Percent, Days: p.Days, weight: 60})
 		case "statement":
 			facts = append(facts, Fact{Kind: kind, Company: name(company), Text: p.Text, weight: 30})
 		case "liquidated":

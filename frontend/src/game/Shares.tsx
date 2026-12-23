@@ -85,6 +85,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
           {rivals.map((r) => {
             const held = r.holders[me] ?? 0;
             const notice = r.notices[me];
+            // The price is the value over the shares the company still owns, plus
+            // the premium; the money raises the value again.
+            const value = (r.price * 100 * r.own) / (100 + rules.share_premium);
+            const stake = (value * held) / 100;
+            const counts = ((value + r.price) * (held + 1)) / 100 - stake;
             const left = Math.min(rules.max_shares_per_day - r.bought_today, r.own);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -96,6 +101,17 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                       held: number(held),
                       own: number(r.own),
                     })}
+                    {r.own > 0 &&
+                      ` · ${t("shares.counts", { percent: number(Math.round((100 * counts) / r.price)) })}`}
+                    {held > 0 && (
+                      <span
+                        className={
+                          r.paid === undefined || stake >= r.paid ? "text-good" : "text-muted"
+                        }
+                      >
+                        {` · ${t("shares.stake", { value: credits(Math.round(stake)), paid: credits(r.paid ?? 0) })}`}
+                      </span>
+                    )}
                   </span>
                   {r.parent === me && (
                     <span className="ml-2">

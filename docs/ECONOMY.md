@@ -114,7 +114,7 @@ A data center hall holds modules that are installed in it. Installed modules lea
 - one installed server RDIMM yields 2 compute units a day (1 left a full hall of RDIMMs below its power bill)
 - one installed HBM stack yields 12 compute units a day
 
-Installed modules wear out: 2 % fail per day, times the round's speed, and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
+Installed modules wear out: 1.5 % fail per day, times the round's speed, and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
 
 ## 6. Running costs
 
@@ -231,6 +231,15 @@ Four programs give money a use late in the round (internal/engine/research.go). 
 | Planning | constructions take 10 % less time; levels 3 and 5 add a construction site |
 
 A spy sent after research copies one level of the program in which the target is furthest ahead, at most once a day. The victim keeps its level, and a stolen one does not count as company value. A spy caught with research is evidence worth half of what the level costs.
+
+### 9.2 Campaigns and stakes
+
+In a played round the leaders held a third of their value in cash late on: the world's demand was full and nothing worth buying was left. Two things take that money:
+
+- **Campaign** (internal/engine/campaign.go): `campaign {item}` raises the world's demand for one item, compute included, by 20 % for 3 days (divided by the round's speed, at least one day). It costs 80 % of the extra sales it can bring at the bid. One campaign per item runs at a time, and it is public. Every seller gains, so it pays only for a company with roughly two fifths of the sales or more, and rivals can ride along.
+- **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Up to about 25 shares a purchase counts for some 80 to 90 % of its price at once and gains when the company grows; the way to 51 costs more and buys control. The company page shows both figures and what the holdings have cost.
+
+Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
 ## 10. Score
 

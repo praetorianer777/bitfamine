@@ -38,6 +38,7 @@ var actionFields = map[string][]string{
 	"poach":               {"target_id", "count"},
 	"spy":                 {"target_id", "mission"},
 	"raise_security":      {},
+	"campaign":            {"item"},
 	"research":            {"track"},
 	"sue":                 {"defendant_id", "kind"},
 	"suit_statement":      {"lawsuit_id", "text"},
@@ -77,7 +78,7 @@ var textFields = map[string]int{
 
 // announcedKinds are the public announcements of actions that also leave an
 // event of their own in the company's log.
-var announcedKinds = []string{"takeover", "takeover_notice", "independence", "consortium_founded",
+var announcedKinds = []string{"campaign_started", "takeover", "takeover_notice", "independence", "consortium_founded",
 	"consortium_joined", "consortium_left", "consortium_betrayed", "manipulation_noticed"}
 
 const maxAdvanceTicks = 2_000
@@ -205,7 +206,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
-	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined", "gray_scandal", "takeover", "takeover_notice", "independence", "consortium_founded", "consortium_joined",
+	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined", "gray_scandal", "campaign_started", "takeover", "takeover_notice", "independence", "consortium_founded", "consortium_joined",
 		"consortium_left", "consortium_betrayed"} {
 		more, err := game.PublicEvents(ctx, s.DB, round.ID, kind, 6)
 		if err != nil {

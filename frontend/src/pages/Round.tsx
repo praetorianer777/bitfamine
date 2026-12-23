@@ -21,6 +21,7 @@ import { api } from "../api";
 import { Alert, Badge, Bar, Button, Card, cx, Input, Loading, Select } from "../components/ui";
 import { Advisor } from "../game/Advisor";
 import { Buildings, Constructions } from "../game/Buildings";
+import { Campaigns } from "../game/Campaigns";
 import { Consortium } from "../game/Consortium";
 import { Contracts } from "../game/Contracts";
 import { Courier } from "../game/Courier";
@@ -757,6 +758,18 @@ function News({ view }: { view: RoundView }) {
                   <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
                 </div>
               </li>
+            ) : e.kind === "campaign_started" ? (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold">
+                  {t("campaign.news", {
+                    name: String(e.payload.name ?? ""),
+                    item: d.item(String(e.payload.item ?? "")),
+                    percent: String(e.payload.percent ?? ""),
+                    days: String(e.payload.days ?? ""),
+                  })}
+                </span>
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+              </li>
             ) : e.kind === "takeover" ||
               e.kind === "takeover_notice" ||
               e.kind === "independence" ? (
@@ -1021,6 +1034,7 @@ export function Round() {
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "plant" && <Research view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
+      {tab === "market" && <Campaigns view={data} act={act} />}
       {tab === "market" && <Rumors view={data} act={act} />}
       {tab === "market" && <Gray view={data} act={act} />}
       {tab === "contracts" && <Contracts view={data} act={act} />}

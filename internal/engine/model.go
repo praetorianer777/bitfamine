@@ -104,6 +104,9 @@ type Company struct {
 	// ParentID is the company that took this one over, 0 if independent.
 	ParentID  int64     `json:"parent_id,omitempty"`
 	SharesDay SharesDay `json:"shares_day,omitzero"`
+	// StakeCost maps the companies this one holds shares of to what it paid
+	// for the shares it still holds.
+	StakeCost map[int64]int64 `json:"stake_cost,omitempty"`
 	// Betrayer marks a company that betrayed a consortium; none takes it in
 	// again.
 	Betrayer bool `json:"betrayer,omitempty"`
@@ -267,6 +270,8 @@ type Market struct {
 	History map[string][]int64 `json:"history,omitempty"`
 	// Events are the world events of the round, oldest first.
 	Events []WorldEvent `json:"events,omitempty"`
+	// Campaigns are the companies' campaigns, see Campaign.
+	Campaigns []Campaign `json:"campaigns,omitempty"`
 	// Sentiment are the rated press releases still moving demand.
 	Sentiment []Sentiment `json:"sentiment,omitempty"`
 	// Rumors are the rumors going round.
@@ -378,6 +383,7 @@ func (w *World) Clone() *World {
 		c.GrayLots = slices.Clone(c.GrayLots)
 		c.Shares = maps.Clone(c.Shares)
 		c.Noticed = maps.Clone(c.Noticed)
+		c.StakeCost = maps.Clone(c.StakeCost)
 		c.SharesDay.Bought = maps.Clone(c.SharesDay.Bought)
 		c.Day.Sold = cloneMap(c.Day.Sold)
 		c.Day.Dumped = cloneMap(c.Day.Dumped)
@@ -419,6 +425,7 @@ func (w *World) Clone() *World {
 		clone.Interviews[i].Ratings = maps.Clone(iv.Ratings)
 	}
 	clone.Market.Events = slices.Clone(w.Market.Events)
+	clone.Market.Campaigns = slices.Clone(w.Market.Campaigns)
 	clone.Market.Sentiment = slices.Clone(w.Market.Sentiment)
 	clone.Market.Rumors = slices.Clone(w.Market.Rumors)
 	for i, r := range clone.Market.Rumors {

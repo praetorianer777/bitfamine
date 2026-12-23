@@ -334,3 +334,37 @@ func TestParseKeepsOrderPricesInTheirRange(t *testing.T) {
 		t.Fatalf("actions %+v, want price %d", actions, low)
 	}
 }
+
+func TestARichPlayerMayCampaignAndBuyStakes(t *testing.T) {
+	w, c := company(t)
+	other, err := engine.FoundCompany(w, "Other", "broker", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = w.Company(c.ID)
+	if schema := string(Plan(w, c, 3360, nil).Schema()); strings.Contains(schema, `"campaign"`) {
+		t.Error("offers a campaign for goods it never sold")
+	}
+	c.Capital = 1_000_000 * engine.Credit
+	c.Stats.SoldValue = map[string]int64{engine.Wafer: 1}
+	turn := Plan(w, c, 3360, nil)
+	actions, err := turn.Parse(fmt.Sprintf(`{"plan":"Use the cash.","actions":[
+		{"action":"campaign","item":"wafer"},
+		{"action":"buy_shares","company_id":%d,"count":10}]}`, other.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, events := engine.Step(w, actions)
+	for _, e := range events {
+		if e.Kind == "action_rejected" {
+			t.Errorf("rejected %v", e.Payload)
+		}
+	}
+	if engine.RunningCampaign(next, engine.Wafer) == nil || next.Company(other.ID).Shares[c.ID] != 10 {
+		t.Errorf("campaigns %v, shares %v", next.Market.Campaigns, next.Company(other.ID).Shares)
+	}
+	next.Company(other.ID).Shares[c.ID] = engine.NoticeShares - 1
+	if schema := string(Plan(next, next.Company(c.ID), 3360, nil).Schema()); strings.Contains(schema, `"buy_shares"`) {
+		t.Error("offers a holding that would be announced as a takeover")
+	}
+}
