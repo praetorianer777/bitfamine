@@ -87,9 +87,11 @@ type contractRules struct {
 	MaxPrepayBPS        int64 `json:"max_prepay_bps"`
 	MaxPenaltyMultiple  int64 `json:"max_penalty_multiple"`
 	ReputationFulfilled int64 `json:"reputation_fulfilled"`
-	ReputationBreach    int64 `json:"reputation_breach"`
-	ReputationCancel    int64 `json:"reputation_cancel"`
-	MaxStatement        int   `json:"max_message"`
+	// ReputationValue is the least a contract must be worth to earn reputation.
+	ReputationValue  int64 `json:"reputation_value"`
+	ReputationBreach int64 `json:"reputation_breach"`
+	ReputationCancel int64 `json:"reputation_cancel"`
+	MaxStatement     int   `json:"max_message"`
 }
 
 type standingView struct {
@@ -819,7 +821,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,
 			MaxStartInDays: engine.MaxContractStartInDays, MaxPrepayBPS: engine.MaxPrepayBPS,
 			MaxPenaltyMultiple: engine.MaxPenaltyPriceMultiple, ReputationFulfilled: engine.ReputationFulfilled,
-			ReputationBreach: engine.ReputationBreach, ReputationCancel: engine.ReputationCancel,
+			ReputationValue: engine.ReputationThreshold(w, c), ReputationBreach: engine.ReputationBreach, ReputationCancel: engine.ReputationCancel,
 			MaxStatement: engine.MaxStatement,
 		},
 	}

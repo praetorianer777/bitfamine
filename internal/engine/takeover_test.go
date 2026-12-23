@@ -195,3 +195,21 @@ func TestStakesCountInTheSharePrice(t *testing.T) {
 		t.Errorf("money moved into a stake cut the share value from %d to %d", before, after)
 	}
 }
+
+func TestASharePriceLimitStopsAPriceThatMoved(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 1_000_000 * Credit
+	cost := ShareCost(w, w.Company(2), 5)
+	w.Company(2).Capital += 100_000 * Credit
+	buy := Params{"target_id": int64(2), "shares": int64(5), "max_cost": cost}
+	if _, err := buyShares(w, w.Company(1), buy); err == nil || w.Company(2).Shares[1] != 0 {
+		t.Errorf("bought above the limit: %v", err)
+	}
+	buy["max_cost"] = ShareCost(w, w.Company(2), 5)
+	if _, err := buyShares(w, w.Company(1), buy); err != nil {
+		t.Errorf("refused at the limit: %v", err)
+	}
+	if _, err := buyBack(w, w.Company(2), Params{"shares": int64(5), "max_cost": int64(1)}); err == nil {
+		t.Error("bought back above the limit")
+	}
+}

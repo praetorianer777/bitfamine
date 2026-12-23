@@ -396,6 +396,7 @@ export type RoundView = {
     wear_bps: number;
     contracts: {
       slots: number;
+      reputation_value: number;
       max_open_offers: number;
       max_offer_rounds: number;
       max_units_per_day: number;

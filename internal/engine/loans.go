@@ -53,11 +53,13 @@ func (c *Company) InterestBPS() int64 {
 
 // GoodsValue is what units of the item count toward a company's value: the
 // world's bid for as much as the company could sell in a day if every player
-// company sold alike, and half of it beyond. At the full bid, hoarding goods
-// nobody buys would beat trading.
+// company sold alike, half of it for two more days' sales and a tenth beyond.
+// At half for any amount, filling warehouses was the best use of late money.
 func GoodsValue(w *World, item string, units int64) int64 {
-	sellable := min(units, Demand(w, item)/playerCompanies(w))
-	return (sellable + (units-sellable)/2) * WorldBid(w, item)
+	day := Demand(w, item) / playerCompanies(w)
+	sellable := min(units, day)
+	slow := min(units-sellable, 2*day)
+	return (sellable + slow/2 + (units-sellable-slow)/10) * WorldBid(w, item)
 }
 
 // Worth splits what the company has: capital with the money held in buy

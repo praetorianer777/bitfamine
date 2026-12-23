@@ -112,7 +112,7 @@ func TestTheBankSellsSupportBuildingsLast(t *testing.T) {
 	}
 }
 
-func TestHoardedGoodsCountHalf(t *testing.T) {
+func TestHoardedGoodsCountLess(t *testing.T) {
 	w := newMarketWorld(t)
 	day := Demand(w, hbm) / playerCompanies(w)
 	bid := WorldBid(w, hbm)
@@ -121,5 +121,8 @@ func TestHoardedGoodsCountHalf(t *testing.T) {
 	}
 	if got := GoodsValue(w, hbm, 3*day); got != 2*day*bid {
 		t.Errorf("three days' goods count %d, want %d", got, 2*day*bid)
+	}
+	if got := GoodsValue(w, hbm, 13*day); got != 3*day*bid {
+		t.Errorf("thirteen days' goods count %d, want %d", got, 3*day*bid)
 	}
 }

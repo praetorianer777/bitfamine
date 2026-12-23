@@ -282,6 +282,12 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "contract_broken":
       case "contract_fulfilled":
+        return t(
+          p.reputation === 0
+            ? "game.events.contract_fulfilled_no_reputation"
+            : "game.events.contract_fulfilled",
+          { contract_id: num(p.contract_id), delivered: num(p.delivered) },
+        );
       case "contract_cancelled":
       case "cancel_contract_done":
         return t(`game.events.${e.kind}`, {

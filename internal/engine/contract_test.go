@@ -353,3 +353,35 @@ func TestAnOfferTheBuyerCannotPrepayIsBlocked(t *testing.T) {
 		t.Errorf("blocked %q", got)
 	}
 }
+
+func TestAnOfferWithoutPrepaymentIsNeverBlockedForMoney(t *testing.T) {
+	w := newTestWorld(t)
+	o := Offer{From: 1, To: 2, Terms: Terms{Buyer: 1, Seller: 2, Item: Wafer, UnitsPerDay: 10, Days: 1, Price: 100}}
+	w.Company(1).Capital = -1
+	if got := w.OfferBlocked(&o); got != "" {
+		t.Errorf("blocked %q", got)
+	}
+}
+
+func TestTheReputationThresholdIsCapped(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 5_000_000 * Credit
+	if got := ReputationThreshold(w, w.Company(1)); got != MaxReputationValue {
+		t.Errorf("threshold %d, want %d", got, MaxReputationValue)
+	}
+}
+
+func TestModulesGoIntoAHallThatIsBeingUpgraded(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Buildings = append(c.Buildings, Building{ID: 900, Kind: "data_hall", Level: 1, Constructing: true})
+	c.Add("module:hbm_stack", 5)
+	p := Params{"building_id": int64(900), "item": "module:hbm_stack", "amount": int64(5)}
+	if _, err := install(w, c, p); err != nil {
+		t.Errorf("refused during an upgrade: %v", err)
+	}
+	c.Building(900).Level = 0
+	if _, err := install(w, c, p); err == nil {
+		t.Error("installed into a hall that is not built yet")
+	}
+}

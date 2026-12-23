@@ -121,6 +121,23 @@ func (c *Company) HeldOutside() int64 {
 // OwnShares is how many of its shares the company holds itself.
 func (c *Company) OwnShares() int64 { return TotalShares - c.HeldOutside() }
 
+// withinLimit refuses a trade in shares that costs more than the optional
+// max_cost. Others who buy in the same tick can multiply the price the buyer
+// was shown.
+func withinLimit(p Params, cost int64) error {
+	if _, given := p["max_cost"]; !given {
+		return nil
+	}
+	limit, err := intParam(p, "max_cost", 1, 1<<50)
+	if err != nil {
+		return err
+	}
+	if cost > limit {
+		return reject("share_price_moved")
+	}
+	return nil
+}
+
 func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC || c.ParentID != 0 {
 		return nil, reject("not_allowed")
@@ -152,6 +169,9 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("takeover_notice")
 	}
 	cost := ShareCost(w, target, n)
+	if err := withinLimit(p, cost); err != nil {
+		return nil, err
+	}
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
@@ -198,6 +218,9 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	}
 	n = min(n, c.Shares[holder])
 	cost := BuyBackCost(w, c, n)
+	if err := withinLimit(p, cost); err != nil {
+		return nil, err
+	}
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
