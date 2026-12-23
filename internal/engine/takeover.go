@@ -46,18 +46,45 @@ func NoticeLength(w *World) int64 {
 	return max(1, (NoticeDays+speed-1)/speed)
 }
 
-// SharePrice is what one share of the company costs a buyer now. The money
-// goes to the company, so a share is worth the company's value over the
-// shares it still holds itself, not over all of them: at a lower price every
-// sale would hand the buyer a part of the company for nothing.
-func SharePrice(w *World, c *Company) int64 {
-	return max(MinSharePrice, Value(w, c)/max(1, c.OwnShares())) * (100 + TakeoverPremium) / 100
+// ShareValue is what the company's shares are priced and counted by: its
+// value and its stakes in others at theirs. Without the stakes, money parked in
+// them would make the company cheap to buy. The others' own stakes do not
+// count, or two companies holding each other would have no end.
+func ShareValue(w *World, c *Company) int64 {
+	value := max(0, Value(w, c))
+	for i := range w.Companies {
+		if other := &w.Companies[i]; other.Shares[c.ID] > 0 {
+			value += max(0, Value(w, other)) * other.Shares[c.ID] / TotalShares
+		}
+	}
+	return value
 }
 
-// BuyBackPrice is what the company pays per share to buy n of them back.
-// Paying for them lowers its value, which is why n counts.
-func BuyBackPrice(w *World, c *Company, n int64) int64 {
-	return max(MinSharePrice, Value(w, c)/(c.OwnShares()+n)) * (100 + BuyBackPremium) / 100
+// ShareCost is what a buyer pays the company for n of its shares now. The
+// money goes to the company and raises its value, so every share costs more
+// than the one before: at one price for all, a large block would be worth more
+// to the buyer than it cost. A share alone is worth the company's value over
+// the shares it still holds afterwards; at that price the company neither
+// gains nor loses by the sale.
+func ShareCost(w *World, c *Company, n int64) int64 {
+	value, own, cost := ShareValue(w, c), c.OwnShares(), int64(0)
+	for range n {
+		price := max(MinSharePrice, value/max(1, own-1)) * (100 + TakeoverPremium) / 100
+		cost, value, own = cost+price, value+price, own-1
+	}
+	return cost
+}
+
+// BuyBackCost is what the company pays for n of its shares, the reverse of
+// ShareCost at the smaller premium. Priced share by share, a block costs the
+// same as its slices.
+func BuyBackCost(w *World, c *Company, n int64) int64 {
+	value, own, cost := ShareValue(w, c), c.OwnShares(), int64(0)
+	for range n {
+		price := max(MinSharePrice, value/(own+1)) * (100 + BuyBackPremium) / 100
+		cost, value, own = cost+price, max(0, value-price), own+1
+	}
+	return cost
 }
 
 // NoticeEnds is the tick from which the holder may buy more shares of the
@@ -124,11 +151,11 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if NoticeEnds(w, target, c.ID) > 0 {
 		return nil, reject("takeover_notice")
 	}
-	price := SharePrice(w, target)
-	if err := pay(c, n*price); err != nil {
+	cost := ShareCost(w, target, n)
+	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
-	target.Capital += n * price
+	target.Capital += cost
 	if target.Shares == nil {
 		target.Shares = map[int64]int64{}
 	}
@@ -136,13 +163,13 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.StakeCost == nil {
 		c.StakeCost = map[int64]int64{}
 	}
-	c.StakeCost[target.ID] += n * price
+	c.StakeCost[target.ID] += cost
 	if c.SharesDay.Day != day || c.SharesDay.Bought == nil {
 		c.SharesDay = SharesDay{Day: day, Bought: map[int64]int64{}}
 	}
 	c.SharesDay.Bought[target.ID] = bought + n
-	out := map[string]any{"target_id": target.ID, "target": target.Name, "buyer": c.Name, "shares": n, "price": price,
-		"cost": n * price, "held": target.Shares[c.ID], notifyKey: target.ID, notifyKindKey: "shares_bought_by"}
+	out := map[string]any{"target_id": target.ID, "target": target.Name, "buyer": c.Name, "shares": n, "price": cost / n,
+		"cost": cost, "held": target.Shares[c.ID], notifyKey: target.ID, notifyKindKey: "shares_bought_by"}
 	if target.ParentID == 0 && target.Shares[c.ID] >= ControlShares {
 		target.ParentID = c.ID
 		out["takeover"] = true
@@ -170,13 +197,13 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("no_outside_shares")
 	}
 	n = min(n, c.Shares[holder])
-	price := BuyBackPrice(w, c, n)
-	if err := pay(c, n*price); err != nil {
+	cost := BuyBackCost(w, c, n)
+	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	seller := w.Company(holder)
 	if seller != nil {
-		seller.Capital += n * price
+		seller.Capital += cost
 		if paid, ok := seller.StakeCost[c.ID]; ok {
 			seller.StakeCost[c.ID] = paid - paid*n/c.Shares[holder]
 		}
@@ -188,7 +215,7 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.Shares[holder] < NoticeShares {
 		delete(c.Noticed, holder)
 	}
-	out := map[string]any{"holder_id": holder, "shares": n, "price": price, "cost": n * price,
+	out := map[string]any{"holder_id": holder, "shares": n, "price": cost / n, "cost": cost,
 		notifyKey: holder, notifyKindKey: "shares_bought_back"}
 	if c.ParentID == holder && c.Shares[holder] < ControlShares {
 		c.ParentID = 0

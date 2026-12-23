@@ -75,7 +75,8 @@ func CyclePermille(w *World, item string) int64 {
 	return 1000 - 2000*(x-half)/(period-half)
 }
 
-// Demand is the world's demand for the item right now, in units per day.
+// Demand is the world's demand for the item right now, in units per day. What
+// campaigns add comes on top and belongs to the companies that pay for them.
 func Demand(w *World, item string) int64 {
 	return demandMilli(w, item) / 1000
 }
@@ -85,7 +86,6 @@ func demandMilli(w *World, item string) int64 {
 	scaled := s.Demand * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
 	scaled = scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
 	scaled = scaled * (100 + EventPercent(w, EventDemand, item)) / 100
-	scaled = scaled * (100 + campaignPercent(w, item)) / 100
 	return scaled * (10_000 + SentimentBPS(w, item)) / 10_000
 }
 
@@ -103,7 +103,7 @@ func outsideMilli(w *World, item string) int64 {
 // demand against supply to the power of 1/elasticity, within FairPriceMinPercent
 // and FairPriceMaxPercent of the base price.
 func FairPrice(w *World, item string) int64 {
-	demand := demandMilli(w, item)
+	demand := demandMilli(w, item) * (100 + CampaignPercent*runningCampaigns(w, item)) / 100
 	supply := max(outsideMilli(w, item)+w.Market.Segments[item].Players,
 		demand*MinSupplyPercent/100, 1)
 	base := BasePrices[item]

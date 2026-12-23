@@ -307,7 +307,7 @@ const (
 	MinSupplyPercent          = 10
 	FairPriceMinPercent       = 25
 	FairPriceMaxPercent       = 400
-	PriceApproachBPSPerHour   = 500
+	PriceApproachBPSPerHour   = 200
 	CycleAmplitudePercent     = 20
 	CycleMinDays              = 12
 	CycleMaxDays              = 20
@@ -355,11 +355,11 @@ var PriceExponent = map[string][2]int64{
 	Wafer:               {1, 1},
 	Chip("commodity"):   {2, 3},
 	Chip("server"):      {1, 1},
-	Chip("hbm"):         {2, 1},
+	Chip("hbm"):         {3, 2},
 	Module("dimm"):      {2, 3},
 	Module("rdimm"):     {1, 1},
-	Module("hbm_stack"): {2, 1},
-	Compute:             {2, 1},
+	Module("hbm_stack"): {3, 2},
+	Compute:             {3, 2},
 }
 
 // WorldDailyVolume is each segment's demand per day at round start, for

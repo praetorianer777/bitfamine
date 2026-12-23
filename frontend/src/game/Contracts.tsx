@@ -341,9 +341,11 @@ function Offers({
             {o.blocked && (
               <p className="text-sm text-warn">
                 {t(
-                  (o.blocked === "no_contract_slot") === (o.to === me)
-                    ? "contracts.youAreFull"
-                    : "contracts.partnerIsFull",
+                  o.blocked === "partner_cannot_prepay"
+                    ? "contracts.cannotPrepay"
+                    : (o.blocked === "no_contract_slot") === (o.to === me)
+                      ? "contracts.youAreFull"
+                      : "contracts.partnerIsFull",
                 )}
               </p>
             )}

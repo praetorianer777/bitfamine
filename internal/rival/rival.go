@@ -300,7 +300,7 @@ func (t *Turn) options() []any {
 	}
 	var campaigns []string
 	for _, item := range engine.SegmentItems {
-		if c.Stats.SoldValue[item] > 0 && engine.RunningCampaign(w, item) == nil && engine.CampaignCost(w, item) <= spendable {
+		if c.Stats.SoldValue[item] > 0 && engine.RunningCampaign(w, item, c.ID) == nil && engine.CampaignCost(w, item) <= spendable {
 			campaigns = append(campaigns, deal.ItemKey(item))
 		}
 	}
@@ -397,8 +397,10 @@ func (t *Turn) stakes() []stake {
 		if c.SharesDay.Day == w.Tick/w.TicksPerDay {
 			today = c.SharesDay.Bought[target.ID]
 		}
-		n := min(engine.NoticeShares-1-target.Shares[c.ID], engine.SharesPerDay(w)-today, target.OwnShares(),
-			t.spendable()/engine.SharePrice(w, target))
+		n := min(engine.NoticeShares-1-target.Shares[c.ID], engine.SharesPerDay(w)-today, target.OwnShares())
+		for n > 0 && engine.ShareCost(w, target, n) > t.spendable() {
+			n--
+		}
 		if n > 0 {
 			out = append(out, stake{target, n})
 		}
@@ -713,7 +715,7 @@ func rules(archetype string, speed int64) string {
 	fmt.Fprintf(&b, "- Research runs one program at a time, up to level %d. The first level costs %s cr and each further one twice as much; half of what you pay counts as company value. Per level, process raises output by %d %%, efficiency lowers salaries, power and maintenance by %d %%, brand makes the world pay %s %% more for what you sell to it, and planning shortens constructions by %d %% and adds a construction site at levels 3 and 5.\n",
 		engine.MaxResearchLevel, cr(engine.ResearchCost(1)), engine.ProcessPercentPerLevel, engine.EfficiencyPercentPerLevel,
 		percent(engine.BrandBPSPerLevel), engine.PlanningPercentPerLevel)
-	fmt.Fprintf(&b, "- A campaign raises the world's demand for one item by %d %% for %d days. Every seller gains, so it pays only for an item you sell much of.\n",
+	fmt.Fprintf(&b, "- A campaign wins you customers who buy one item from you only, a day %d %% of the world's demand for it, for %d days. It pays when you have more of the item than the world takes from you, and is wasted otherwise.\n",
 		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed))
 	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay %d %% more than it is worth, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
 		engine.TakeoverPremium)
@@ -882,15 +884,15 @@ func (t *Turn) situation() string {
 		fmt.Fprintf(&b, "- You are researching %s level %d.\n", c.Project.Track, c.Project.Level)
 	}
 	for _, item := range engine.SegmentItems {
-		if k := engine.RunningCampaign(w, item); k != nil {
-			fmt.Fprintf(&b, "- A campaign raises the world's demand for %s until day %d.\n", deal.ItemName(item), k.EndTick/w.TicksPerDay+1)
+		if k := engine.RunningCampaign(w, item, c.ID); k != nil {
+			fmt.Fprintf(&b, "- Your campaign for %s runs until day %d.\n", deal.ItemName(item), k.EndTick/w.TicksPerDay+1)
 		} else if c.Stats.SoldValue[item] > 0 && engine.CampaignCost(w, item) <= t.spendable() {
 			fmt.Fprintf(&b, "- A campaign for %s costs %s cr.\n", deal.ItemName(item), cr(engine.CampaignCost(w, item)))
 		}
 	}
 	for _, r := range t.stakes() {
-		fmt.Fprintf(&b, "- Shares of %s (company %d) cost %s cr each; you hold %d.\n", r.target.Name, r.target.ID,
-			cr(engine.SharePrice(w, r.target)), r.target.Shares[c.ID])
+		fmt.Fprintf(&b, "- Shares of %s (company %d) cost %s cr for the first and a little more for each further one; you hold %d.\n", r.target.Name, r.target.ID,
+			cr(engine.ShareCost(w, r.target, 1)), r.target.Shares[c.ID])
 	}
 	fmt.Fprintf(&b, "- You can spend %s cr now and keep three days of running costs.\n", cr(max(0, t.spendable())))
 	if after := c.Capital - engine.DailyCosts(w, c).Total; after < 0 {

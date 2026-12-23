@@ -295,17 +295,27 @@ func consortiumViews(w *engine.World, companyID int64) []consortiumView {
 type campaignView struct {
 	Item string `json:"item"`
 	Cost int64  `json:"cost"`
-	// Company runs a campaign for the item until EndTick, 0 for none.
-	Company int64 `json:"company,omitempty"`
+	// Units is what the customers of a campaign buy a day.
+	Units int64 `json:"units"`
+	// EndTick is when the viewer's own campaign ends, 0 for none.
 	EndTick int64 `json:"end_tick,omitempty"`
+	// Rivals run campaigns for the item too.
+	Rivals []int64 `json:"rivals"`
 }
 
-func campaignViews(w *engine.World) []campaignView {
+func campaignViews(w *engine.World, companyID int64) []campaignView {
 	out := []campaignView{}
 	for _, item := range engine.SegmentItems {
-		v := campaignView{Item: item, Cost: engine.CampaignCost(w, item)}
-		if k := engine.RunningCampaign(w, item); k != nil {
-			v.Company, v.EndTick = k.CompanyID, k.EndTick
+		v := campaignView{Item: item, Cost: engine.CampaignCost(w, item),
+			Units: engine.CampaignPerDay(w, item), Rivals: []int64{}}
+		for _, k := range w.Market.Campaigns {
+			switch {
+			case k.Item != item || !k.Active(w.Tick):
+			case k.CompanyID == companyID:
+				v.EndTick = k.EndTick
+			default:
+				v.Rivals = append(v.Rivals, k.CompanyID)
+			}
 		}
 		out = append(out, v)
 	}
@@ -326,8 +336,13 @@ type shareView struct {
 	// Notices maps holders whose holding was announced to the tick from
 	// which they may buy more.
 	Notices map[int64]int64 `json:"notices"`
-	// Value is what buying back is priced by; set for the viewer only.
-	Value int64 `json:"value,omitempty"`
+	// Costs are what the first 1, 2, 3… shares cost the viewer: to buy from a
+	// rival up to the daily limit, or to buy back its own.
+	Costs []int64 `json:"costs"`
+	// Counts are what those shares of a rival would count in the score at once.
+	Counts []int64 `json:"counts,omitempty"`
+	// Stake is what the viewer's holding counts now.
+	Stake int64 `json:"stake,omitempty"`
 }
 
 func shareViews(w *engine.World, companyID int64) []shareView {
@@ -339,10 +354,20 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 		if c.IsNPC {
 			continue
 		}
-		v := shareView{ID: c.ID, Name: c.Name, Price: engine.SharePrice(w, c), Own: c.OwnShares(),
-			Holders: map[int64]int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
+		v := shareView{ID: c.ID, Name: c.Name, Price: engine.ShareCost(w, c, 1), Own: c.OwnShares(),
+			Holders: map[int64]int64{}, Costs: []int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
 		if c.ID == companyID {
-			v.Value = max(0, engine.Value(w, c))
+			for n := int64(1); n <= c.Shares[c.LargestHolder()]; n++ {
+				v.Costs = append(v.Costs, engine.BuyBackCost(w, c, n))
+			}
+		} else if me != nil {
+			value, held := engine.ShareValue(w, c), c.Shares[me.ID]
+			v.Stake = value * held / engine.TotalShares
+			for n := int64(1); n <= min(engine.SharesPerDay(w), c.OwnShares()); n++ {
+				cost := engine.ShareCost(w, c, n)
+				v.Costs = append(v.Costs, cost)
+				v.Counts = append(v.Counts, (value+cost)*(held+n)/engine.TotalShares-v.Stake)
+			}
 		}
 		for id, n := range c.Shares {
 			v.Holders[id] = n
@@ -546,11 +571,8 @@ type rules struct {
 	GrayTestCost      int64             `json:"gray_test_cost"`
 	MaxSharesPerDay   int64             `json:"max_shares_per_day"`
 	ControlShares     int64             `json:"control_shares"`
-	BuyBackPremium    int64             `json:"buy_back_premium"`
-	MinSharePrice     int64             `json:"min_share_price"`
 	NoticeShares      int64             `json:"notice_shares"`
 	NoticeDays        int64             `json:"notice_days"`
-	SharePremium      int64             `json:"share_premium"`
 	CampaignPercent   int64             `json:"campaign_percent"`
 	CampaignDays      int64             `json:"campaign_days"`
 	ConsortiumCost    int64             `json:"consortium_cost"`
@@ -579,7 +601,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			InterestBPS: c.InterestBPS() * w.SpeedFactor(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
 			Morale: c.Morale(), Security: c.Security, SecurityCost: securityCost(c)},
 		Orders:      []engine.Order{},
-		Campaigns:   campaignViews(w),
+		Campaigns:   campaignViews(w, companyID),
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
@@ -775,11 +797,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		GrayTestCost:      engine.GrayTestCost,
 		MaxSharesPerDay:   engine.SharesPerDay(w),
 		ControlShares:     engine.ControlShares,
-		BuyBackPremium:    engine.BuyBackPremium,
-		MinSharePrice:     engine.MinSharePrice,
 		NoticeShares:      engine.NoticeShares,
 		NoticeDays:        engine.NoticeLength(w),
-		SharePremium:      engine.TakeoverPremium,
 		CampaignPercent:   engine.CampaignPercent,
 		CampaignDays:      engine.CampaignLength(w),
 		ConsortiumCost:    engine.ConsortiumCost,

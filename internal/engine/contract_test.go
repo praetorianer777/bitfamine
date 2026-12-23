@@ -340,3 +340,16 @@ func TestProducersLeaveWhatAContractNeeds(t *testing.T) {
 		t.Errorf("%d wafers left before midnight, want 60 (%v)", got, reasons(events))
 	}
 }
+
+func TestAnOfferTheBuyerCannotPrepayIsBlocked(t *testing.T) {
+	w := newTestWorld(t)
+	o := Offer{From: 1, To: 2, Terms: Terms{Buyer: 1, Seller: 2, Item: Wafer, UnitsPerDay: 10, Days: 1, Price: 100, PrepayBPS: 5_000}}
+	w.Company(1).Capital = 500
+	if got := w.OfferBlocked(&o); got != "" {
+		t.Errorf("blocked although the buyer can pay: %s", got)
+	}
+	w.Company(1).Capital = 499
+	if got := w.OfferBlocked(&o); got != "partner_cannot_prepay" {
+		t.Errorf("blocked %q", got)
+	}
+}

@@ -181,6 +181,8 @@ func TestWorldBuysAtItsBidAndPriceFalls(t *testing.T) {
 			break
 		}
 	}
+	quiet, _ = run(quiet, tpd/4, nil)
+	w, _ = run(w, tpd/4, nil)
 	if w.Market.Segments[hbm].Players <= 0 || w.Market.Prices[hbm] >= quiet.Market.Prices[hbm] {
 		t.Fatalf("selling did not lower the price: %d vs %d", w.Market.Prices[hbm], quiet.Market.Prices[hbm])
 	}

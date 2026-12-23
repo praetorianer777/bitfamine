@@ -478,7 +478,7 @@ export function useDescribe(buildings: Building[] = []) {
       case "campaign_done":
         return t("game.events.campaign_done", {
           item: item(p.item),
-          percent: num(p.percent),
+          units: num(p.units),
           days: num(p.days),
           cost: money(p.cost),
         });

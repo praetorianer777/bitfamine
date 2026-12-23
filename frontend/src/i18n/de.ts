@@ -593,7 +593,7 @@ export const de: Messages = {
         "Dein Spion hat Forschung von {target} mitgebracht: {track} ist jetzt auf Stufe {level}.",
       brand_bonus: "Markenbonus: {bonus}.",
       campaign_done:
-        "Kampagne gestartet: Nachfrage nach {item} +{percent} % für {days} Tage ({cost}).",
+        "Kampagne für {item} gestartet: Kunden für {units} am Tag, {days} Tage lang ({cost}).",
       raise_security_done: "Sicherheit auf Stufe {level} erhöht ({cost}).",
       poach_success: "{count} Ingenieure von {target} abgeworben (Handgeld {bonus}).",
       poach_failure:
@@ -699,6 +699,7 @@ export const de: Messages = {
   },
   contracts: {
     quest: "Maßgeschneiderter Auftrag",
+    cannotPrepay: "Der Käufer kann die Vorauszahlung gerade nicht leisten.",
     youAreFull: "Nicht annehmbar: Deine Vertragsplätze sind alle belegt.",
     partnerIsFull: "Nicht annehmbar: Der Partner hat keinen freien Vertragsplatz.",
     title: "Lieferverträge",
@@ -1188,21 +1189,23 @@ export const de: Messages = {
   },
   campaign: {
     title: "Kampagnen",
-    hint: "Eine Kampagne hebt die Nachfrage der Welt nach einer Ware um {percent} % für {days} Tage, und mit ihr den Preis. Davon haben alle Verkäufer etwas. Sie lohnt sich deshalb nur, wenn du einen großen Teil der Ware verkaufst.",
+    hint: "Eine Kampagne bringt dir {days} Tage lang eigene Kunden für eine Ware: jeden Tag {percent} % der Weltnachfrage, zusätzlich zu deinem Anteil am Markt und nur für dich. Sie lohnt sich, wenn du mehr davon hast, als die Welt dir abnimmt. Hast du nichts zu verkaufen, ist das Geld weg.",
     start: "Starten · {cost}",
-    running: "läuft bis Tag {day} · {name}",
-    news: "{name} wirbt für {item}: Nachfrage +{percent} % für {days} Tage",
+    running: "läuft bis Tag {day}",
+    units: "{units} am Tag",
+    rivals: "auch {names}",
+    news: "{name} wirbt für {item}: {units} mehr am Tag, {days} Tage lang",
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit kleinerem Aufschlag zurückkaufen oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts: Wächst die Firma, gewinnst du mit.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit kleinerem Aufschlag zurückkaufen oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf sind das rund 80 % des Preises: Es lohnt sich nur, wenn die Firma wächst.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",
     count: "Anzahl",
     buyBack: "Zurückkaufen · {cost}",
     rival: "Kurs {price} · du hältst {held} · frei {own}",
-    counts: "ein Kauf zählt sofort {percent} % seines Preises",
+    counts: "zählt sofort {value}",
     stake: "Paket wert {value}, bezahlt {paid}",
     yourSubsidiary: "deine Tochter",
     noticeAgainst: "Übernahmeversuch – darf ab Tag {day} weiter kaufen",
@@ -1290,7 +1293,7 @@ export const de: Messages = {
       },
       campaign: {
         title: "{company} wirbt für {item}",
-        body: "Nachfrage +{percent} % für {days} Tage.",
+        body: "Kunden für {amount} mehr am Tag.",
       },
       takeover: { title: "{company} übernimmt {other}", body: "{amount} von 100 Anteilen." },
       takeover_notice: {

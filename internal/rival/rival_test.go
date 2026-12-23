@@ -360,7 +360,7 @@ func TestARichPlayerMayCampaignAndBuyStakes(t *testing.T) {
 			t.Errorf("rejected %v", e.Payload)
 		}
 	}
-	if engine.RunningCampaign(next, engine.Wafer) == nil || next.Company(other.ID).Shares[c.ID] != 10 {
+	if engine.RunningCampaign(next, engine.Wafer, c.ID) == nil || next.Company(other.ID).Shares[c.ID] != 10 {
 		t.Errorf("campaigns %v, shares %v", next.Market.Campaigns, next.Company(other.ID).Shares)
 	}
 	next.Company(other.ID).Shares[c.ID] = engine.NoticeShares - 1

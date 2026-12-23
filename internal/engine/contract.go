@@ -285,10 +285,7 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	}
 	prepay := t.Prepayment()
 	if prepay > 0 && buyer.Capital < prepay {
-		if buyer.ID == c.ID {
-			return nil, reject("not_enough_capital")
-		}
-		return nil, reject("partner_cannot_prepay")
+		return nil, reject("not_enough_capital")
 	}
 	buyer.Capital -= prepay
 	seller.Capital += prepay
@@ -413,6 +410,8 @@ func (w *World) OfferBlocked(o *Offer) string {
 		return "no_contract_slot"
 	case w.FreeContractSlots(w.Company(o.From)) == 0:
 		return "partner_has_no_contract_slot"
+	case o.Terms.Buyer == o.From && w.Company(o.From).Capital < o.Terms.Prepayment():
+		return "partner_cannot_prepay"
 	}
 	return ""
 }

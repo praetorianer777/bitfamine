@@ -75,8 +75,14 @@ func ComputeSupply(w *World) int64 {
 func settleCompute(w *World, events *[]Event) {
 	demand := Demand(w, Compute)
 	var offered, seen int64
+	// What the customers of a company's campaign take comes on top.
+	own := make([]int64, len(w.Companies))
 	for i := range w.Companies {
-		offered += max(0, w.Companies[i].Compute)
+		c := &w.Companies[i]
+		if RunningCampaign(w, Compute, c.ID) != nil {
+			own[i] = min(max(0, c.Compute), CampaignPerDay(w, Compute))
+		}
+		offered += max(0, c.Compute) - own[i]
 	}
 	taken := min(offered, demand)
 	for i := range w.Companies {
@@ -84,8 +90,11 @@ func settleCompute(w *World, events *[]Event) {
 		if c.Compute > 0 {
 			// The difference of the running totals, so that rounding loses no
 			// unit of the demand.
-			units := taken*(seen+c.Compute)/offered - taken*seen/offered
-			seen += c.Compute
+			units, rest := own[i], c.Compute-own[i]
+			if rest > 0 {
+				units += taken*(seen+rest)/offered - taken*seen/offered
+				seen += rest
+			}
 			if units > 0 {
 				value := units * WorldBid(w, Compute)
 				paid := value + c.brandBonus(value)
@@ -93,9 +102,7 @@ func settleCompute(w *World, events *[]Event) {
 				c.Stats.Revenue += paid
 				count(&c.Stats.Sold, Compute, units)
 				count(&c.Stats.SoldValue, Compute, value)
-				s := w.Market.Segments[Compute]
-				s.Flow += units
-				w.Market.Segments[Compute] = s
+				soldToWorld(w, Compute, units)
 			}
 			emit(events, w, "compute_sold", c.ID, map[string]any{
 				"units": units, "lost": c.Compute - units, "price": WorldBid(w, Compute)})

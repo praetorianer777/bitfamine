@@ -17,10 +17,6 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
   if (!mine) return null;
   const holders = Object.entries(mine.holders).sort((a, b) => b[1] - a[1]);
   const backShares = Math.min(back, holders[0]?.[1] ?? 1);
-  const backPrice =
-    (Math.max(rules.min_share_price, (mine.value ?? 0) / (mine.own + backShares)) *
-      (100 + rules.buy_back_premium)) /
-    100;
   const dayOf = (tick: number) => number(Math.floor(tick / view.round.ticks_per_day) + 1);
   return (
     <Card
@@ -74,7 +70,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                 variant="secondary"
                 onClick={() => act("buy_back", { shares: backShares })}
               >
-                {t("shares.buyBack", { cost: credits(backShares * backPrice) })}
+                {t("shares.buyBack", { cost: credits(mine.costs[backShares - 1] ?? 0) })}
               </Button>
             </div>
           </>
@@ -85,11 +81,6 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
           {rivals.map((r) => {
             const held = r.holders[me] ?? 0;
             const notice = r.notices[me];
-            // The price is the value over the shares the company still owns, plus
-            // the premium; the money raises the value again.
-            const value = (r.price * 100 * r.own) / (100 + rules.share_premium);
-            const stake = (value * held) / 100;
-            const counts = ((value + r.price) * (held + 1)) / 100 - stake;
             const left = Math.min(rules.max_shares_per_day - r.bought_today, r.own);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -101,15 +92,9 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                       held: number(held),
                       own: number(r.own),
                     })}
-                    {r.own > 0 &&
-                      ` · ${t("shares.counts", { percent: number(Math.round((100 * counts) / r.price)) })}`}
                     {held > 0 && (
-                      <span
-                        className={
-                          r.paid === undefined || stake >= r.paid ? "text-good" : "text-muted"
-                        }
-                      >
-                        {` · ${t("shares.stake", { value: credits(Math.round(stake)), paid: credits(r.paid ?? 0) })}`}
+                      <span className={(r.stake ?? 0) >= (r.paid ?? 0) ? "text-good" : "text-bad"}>
+                        {` · ${t("shares.stake", { value: credits(r.stake ?? 0), paid: credits(r.paid ?? 0) })}`}
                       </span>
                     )}
                   </span>
@@ -124,7 +109,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                     {t("shares.noticeOwn", { day: dayOf(notice) })}
                   </span>
                 )}
-                <span className="flex gap-1">
+                <span className="flex flex-wrap gap-1">
                   {[1, 5, 10]
                     .filter((n) => n <= left && notice === undefined)
                     .map((n) => (
@@ -132,10 +117,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                         key={n}
                         size="sm"
                         variant="ghost"
-                        disabled={view.company.capital < n * r.price}
+                        disabled={view.company.capital < (r.costs[n - 1] ?? 0)}
+                        title={t("shares.counts", { value: credits(r.counts?.[n - 1] ?? 0) })}
                         onClick={() => act("buy_shares", { target_id: r.id, shares: n })}
                       >
-                        +{n}
+                        +{n} · {credits(r.costs[n - 1] ?? 0)}
                       </Button>
                     ))}
                 </span>

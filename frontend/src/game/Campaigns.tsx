@@ -24,12 +24,18 @@ export function Campaigns({ view, act }: { view: RoundView; act: Act }) {
             key={c.item}
             className="flex flex-wrap items-center justify-between gap-2 border-t border-rule py-2"
           >
-            <span>{d.item(c.item)}</span>
-            {c.company !== undefined ? (
+            <span>
+              {d.item(c.item)}
+              <span className="ml-2 text-xs text-muted">
+                {t("campaign.units", { units: number(c.units) })}
+                {c.rivals.length > 0 &&
+                  ` · ${t("campaign.rivals", { names: c.rivals.map((id) => names.get(id) ?? "?").join(", ") })}`}
+              </span>
+            </span>
+            {c.end_tick !== undefined ? (
               <span className="text-xs text-good">
                 {t("campaign.running", {
-                  day: number(Math.floor((c.end_tick ?? 0) / view.round.ticks_per_day) + 1),
-                  name: names.get(c.company) ?? "?",
+                  day: number(Math.floor(c.end_tick / view.round.ticks_per_day) + 1),
                 })}
               </span>
             ) : (

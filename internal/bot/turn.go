@@ -169,7 +169,7 @@ func (t *turn) defend() {
 		return
 	}
 	for n := over; n > 0; n-- {
-		cost := n * engine.BuyBackPrice(t.w, t.c, n)
+		cost := engine.BuyBackCost(t.w, t.c, n)
 		if t.capital-cost >= t.inputReserve() {
 			t.do("buy_back", engine.Params{"shares": n})
 			t.capital -= cost
@@ -311,28 +311,27 @@ func (t *turn) invest() {
 	t.capital -= engine.ResearchCost(level)
 }
 
-// CampaignShareBPS of all companies' sales of an item is what a bot must have
-// before it pays for a campaign that helps every seller.
-const CampaignShareBPS = 4_000
-
-// advertise runs a campaign for the item the company sold most of, once it
-// can spare its cost three times over and sells enough of it.
+// advertise runs a campaign for the item of which the company has most left
+// unsold, once it has as much as the campaign's customers buy and can spare the
+// cost three times over.
 func (t *turn) advertise() {
-	best := ""
-	for _, item := range engine.SegmentItems {
-		if t.c.Stats.SoldValue[item] > t.c.Stats.SoldValue[best] {
-			best = item
+	best, bestValue := "", int64(0)
+	for _, item := range engine.Items {
+		unsold := t.c.Amount(item)
+		for _, o := range t.orders(item, "sell") {
+			unsold += o.Amount
+		}
+		if value := unsold * engine.WorldBid(t.w, item); value > bestValue &&
+			unsold >= engine.CampaignPerDay(t.w, item)*engine.CampaignLength(t.w) &&
+			engine.RunningCampaign(t.w, item, t.c.ID) == nil {
+			best, bestValue = item, value
 		}
 	}
-	if best == "" || engine.RunningCampaign(t.w, best) != nil {
+	if best == "" {
 		return
 	}
-	var all int64
-	for _, c := range t.w.Companies {
-		all += c.Stats.SoldValue[best]
-	}
 	cost := engine.CampaignCost(t.w, best)
-	if t.c.Stats.SoldValue[best]*10_000 < all*CampaignShareBPS || t.capital-t.reserve() < 3*cost {
+	if t.capital-t.reserve() < 3*cost {
 		return
 	}
 	t.do("campaign", engine.Params{"item": best})

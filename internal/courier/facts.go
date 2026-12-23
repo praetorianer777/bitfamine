@@ -44,7 +44,7 @@ func (f Fact) Describe() string {
 	case "world_event":
 		return fmt.Sprintf("World event %s: %s %+d %% for %d days (%s).", f.Event, deal.ItemName(f.Item), f.Percent, f.Days, f.Text)
 	case "campaign":
-		return fmt.Sprintf("%s runs a campaign for %s: demand %+d %% for %d days.", f.Company, deal.ItemName(f.Item), f.Percent, f.Days)
+		return fmt.Sprintf("%s runs a campaign for its %s: customers for %d more units a day, for %d days.", f.Company, deal.ItemName(f.Item), f.Amount, f.Days)
 	case "price_move":
 		return fmt.Sprintf("The price of %s moved %+d %% to %s cr.", deal.ItemName(f.Item), f.Percent, cr(f.Price))
 	case "volume":
@@ -169,7 +169,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			facts = append(facts, Fact{Kind: kind, Event: p.Kind, Item: p.Item, Percent: p.Percent, Days: p.Days,
 				Text: p.Headline, weight: 90})
 		case "campaign_started":
-			facts = append(facts, Fact{Kind: "campaign", Company: name(company), Item: p.Item, Percent: p.Percent, Days: p.Days, weight: 60})
+			facts = append(facts, Fact{Kind: "campaign", Company: name(company), Item: p.Item, Amount: p.Units, Days: p.Days, weight: 60})
 		case "statement":
 			facts = append(facts, Fact{Kind: kind, Company: name(company), Text: p.Text, weight: 30})
 		case "liquidated":

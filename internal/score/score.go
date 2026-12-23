@@ -167,15 +167,20 @@ func Compute(w *engine.World) Result {
 		marketTotal += sales(c)
 		standings[i] = s
 	}
+	// A share is counted like engine.ShareValue prices it, with the open
+	// contracts on top.
 	own := map[int64]int64{}
-	for _, s := range standings {
-		own[s.CompanyID] = s.Value
+	for i, c := range companies {
+		own[c.ID] = max(0, standings[i].Value)
+		for j, other := range companies {
+			own[c.ID] += max(0, standings[j].Value) * other.Shares[c.ID] / engine.TotalShares
+		}
 	}
 	for i, c := range companies {
 		s := &standings[i]
-		s.Shares = -max(0, own[c.ID]) * c.HeldOutside() / engine.TotalShares
+		s.Shares = -own[c.ID] * c.HeldOutside() / engine.TotalShares
 		for _, other := range companies {
-			s.Shares += max(0, own[other.ID]) * other.Shares[c.ID] / engine.TotalShares
+			s.Shares += own[other.ID] * other.Shares[c.ID] / engine.TotalShares
 		}
 		s.Value += s.Shares
 		bestValue = max(bestValue, s.Value)
