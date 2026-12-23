@@ -1,6 +1,7 @@
 import { Megaphone } from "lucide-react";
 import { Button, Card } from "../components/ui";
 import { useI18n } from "../i18n";
+import { UnsoldCompute } from "./Buildings";
 import { useDescribe } from "./describe";
 import type { Params, RoundView } from "./types";
 
@@ -18,6 +19,7 @@ export function Campaigns({ view, act }: { view: RoundView; act: Act }) {
           days: number(view.rules.campaign_days),
         })}
       </p>
+      <UnsoldCompute view={view} />
       <ul className="mt-2 grid gap-x-6 text-sm sm:grid-cols-2">
         {view.campaigns.map((c) => (
           <li

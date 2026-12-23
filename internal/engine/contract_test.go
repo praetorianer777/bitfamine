@@ -374,13 +374,17 @@ func TestTheReputationThresholdIsCapped(t *testing.T) {
 func TestModulesGoIntoAHallThatIsBeingUpgraded(t *testing.T) {
 	w := newTestWorld(t)
 	c := w.Company(1)
-	c.Buildings = append(c.Buildings, Building{ID: 900, Kind: "data_hall", Level: 1, Constructing: true})
+	c.Buildings = append(c.Buildings, Building{ID: 900, Kind: "data_hall", Level: 2, Constructing: true})
 	c.Add("module:hbm_stack", 5)
 	p := Params{"building_id": int64(900), "item": "module:hbm_stack", "amount": int64(5)}
 	if _, err := install(w, c, p); err != nil {
 		t.Errorf("refused during an upgrade: %v", err)
 	}
-	c.Building(900).Level = 0
+	if room := c.Building(900).Slots(); room != Buildings["data_hall"].Capacity {
+		t.Errorf("%d slots while level 2 is being built", room)
+	}
+	c.Building(900).Level = 1
+	c.Add("module:hbm_stack", 5)
 	if _, err := install(w, c, p); err == nil {
 		t.Error("installed into a hall that is not built yet")
 	}

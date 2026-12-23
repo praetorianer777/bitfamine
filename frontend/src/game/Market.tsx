@@ -37,6 +37,22 @@ function Sparkline({ prices, label }: { prices: number[]; label: string }) {
   );
 }
 
+/** Where the price is heading, once that is more than a small move. */
+function Outlook({ row, hours }: { row: MarketRow; hours: number }) {
+  const { t, credits, number } = useI18n();
+  const percent = Math.round(((row.outlook - row.bid) / row.bid) * 100);
+  if (Math.abs(percent) < 5) return null;
+  return (
+    <p className={cx("font-mono text-xs", percent > 0 ? "text-good" : "text-bad")}>
+      {t("dashboard.outlook", {
+        hours: number(hours),
+        price: credits(row.outlook),
+        percent: `${percent > 0 ? "+" : ""}${number(percent)}`,
+      })}
+    </p>
+  );
+}
+
 function ItemCard({
   row,
   view,
@@ -90,6 +106,7 @@ function ItemCard({
       <p className={cx("font-mono text-xs", row.wanted < row.stock ? "text-warn" : "text-muted")}>
         {t("dashboard.worldDemand", { demand: number(row.demand), wanted: number(row.wanted) })}
       </p>
+      <Outlook row={row} hours={view.rules.outlook_hours} />
       {row.reserved > 0 && (
         <p className="font-mono text-xs text-muted">
           {t("dashboard.reserved", { n: number(row.reserved) })}

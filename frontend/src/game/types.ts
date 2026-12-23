@@ -27,6 +27,7 @@ export type Building = {
   progress: number;
   setting?: string;
   idle_reason?: string;
+  paused?: boolean;
   ready: boolean;
   seconds_left: number;
   producer: boolean;
@@ -81,6 +82,8 @@ export type MarketRow = {
   /** What the world buys a day, and what it still takes right now. */
   demand: number;
   wanted: number;
+  /** The bid expected in outlook_hours. */
+  outlook: number;
   /** What contracts take from the stock at the coming midnight. */
   reserved: number;
   /** Quoted price at past midnights, oldest first. */
@@ -231,6 +234,8 @@ export type RoundView = {
     price: number;
     own: number;
     holders: Record<string, number>;
+    /** How many of a holder\'s shares can be bought back now. */
+    free: Record<string, number>;
     parent?: number;
     bought_today: number;
     paid?: number;
@@ -286,6 +291,16 @@ export type RoundView = {
     text?: string;
     wire: boolean;
   } | null;
+  /** cost is 0 while a stage is under way or when all are finished. */
+  megaproject: {
+    stage: number;
+    stages: number;
+    started_at?: number;
+    ready_at?: number;
+    cost: number;
+    seconds: number;
+    points: number;
+  };
   world_events: {
     id: number;
     kind: string;
@@ -317,6 +332,8 @@ export type RoundView = {
     market: number;
     reputation: number;
     company_value: number;
+    project: number;
+    max: Record<"value" | "market" | "reputation" | "project", number>;
   };
   production: {
     wafers: number;
@@ -332,6 +349,9 @@ export type RoundView = {
     /** What the world buys a day, and what all halls together make. */
     compute_demand: number;
     compute_supply: number;
+    /** What you will have to sell at midnight, and how much of it the world will take. */
+    compute_offered: number;
+    compute_sold: number;
   };
   costs: {
     salaries: number;
@@ -378,6 +398,7 @@ export type RoundView = {
     notice_days: number;
     campaign_percent: number;
     campaign_days: number;
+    outlook_hours: number;
     consortium_cost: number;
     max_members: number;
     rumor_plant_cost: number;

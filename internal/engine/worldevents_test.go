@@ -8,7 +8,6 @@ func worldEvent(kind, item string, percent, days int64) Action {
 
 func TestWorldEventsMoveDemandWithinTheirBounds(t *testing.T) {
 	w := newTestWorld(t)
-	before := Demand(w, Chip("server"))
 	w, events := Step(w, []Action{
 		worldEvent("demand_boom", Chip("server"), 60, 2),
 		worldEvent("demand_boom", Chip("server"), 20, 2),
@@ -17,6 +16,13 @@ func TestWorldEventsMoveDemandWithinTheirBounds(t *testing.T) {
 	if got := reasons(events); len(got) != 2 || got[0] != "invalid_percent" || got[1] != "event_today" {
 		t.Fatalf("rejections %v", got)
 	}
+	if len(ActiveEvents(w)) != 0 || len(ComingEvents(w)) != 1 {
+		t.Fatal("the event was not announced ahead")
+	}
+	w, _ = run(w, EventNoticeHours*tpd/24, nil)
+	quiet := w.Clone()
+	quiet.Market.Events = nil
+	before := Demand(quiet, Chip("server"))
 	if got := Demand(w, Chip("server")); got*100 < before*118 || got*100 > before*122 {
 		t.Errorf("demand %d → %d, want +20 %%", before, got)
 	}
@@ -39,6 +45,7 @@ func TestAPowerSubsidyLowersThePowerBill(t *testing.T) {
 	w := readyCompany(newTestWorld(t), 1, "fab")
 	full := DailyCosts(w, w.Company(1)).Power
 	w, _ = Step(w, []Action{worldEvent("power_subsidy", "", 20, 2)})
+	w, _ = run(w, EventNoticeHours*tpd/24, nil)
 	if got := DailyCosts(w, w.Company(1)).Power; got >= full {
 		t.Errorf("power %d, before %d", got, full)
 	}

@@ -64,7 +64,8 @@ func GoodsValue(w *World, item string, units int64) int64 {
 
 // Worth splits what the company has: capital with the money held in buy
 // orders, goods (stock and sell orders by GoodsValue, installed modules at
-// the world's bid) and buildings and paid research at book value. Debt is not taken off.
+// the world's bid) and buildings, paid research and the megaproject at book value.
+// Debt is not taken off.
 func Worth(w *World, c *Company) (capital, goods, buildings int64) {
 	capital = c.Capital
 	stock := maps.Clone(c.Inventory)
@@ -92,7 +93,7 @@ func Worth(w *World, c *Company) (capital, goods, buildings int64) {
 	for item, units := range stock {
 		goods += GoodsValue(w, item, units)
 	}
-	return capital, goods, (buildings + c.Stats.Researched) * BookValuePercent / 100
+	return capital, goods, (buildings + c.Stats.Researched + c.Megaproject.Spent()) * BookValuePercent / 100
 }
 
 // Value is the company's value: its worth less its debt.

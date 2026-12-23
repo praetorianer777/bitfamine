@@ -298,6 +298,10 @@ func (t *Turn) options() []any {
 			shapes = append(shapes, shape("research", map[string]any{"track": enum(tracks)}, "track"))
 		}
 	}
+	if m := c.Megaproject; m.ReadyAt == 0 && m.Stage < engine.MegaprojectStages && engine.MegaprojectCost(m.Stage+1) <= spendable &&
+		w.Time+engine.MegaprojectSeconds(w) <= t.TotalTicks*w.TickSeconds() {
+		shapes = append(shapes, shape("megaproject", map[string]any{}))
+	}
 	var campaigns []string
 	for _, item := range engine.SegmentItems {
 		if c.Stats.SoldValue[item] > 0 && engine.RunningCampaign(w, item, c.ID) == nil && engine.CampaignCost(w, item) <= spendable {
@@ -495,6 +499,8 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			add("upgrade", engine.Params{"building_id": a.BuildingID})
 		case "research":
 			add("research", engine.Params{"track": a.Track})
+		case "megaproject":
+			add("megaproject", engine.Params{})
 		case "campaign":
 			add("campaign", engine.Params{"item": deal.ItemByKey(a.Item)})
 		case "buy_shares":
@@ -548,6 +554,10 @@ func (t *Turn) Facts() string {
 			engine.EventSupply: "outside supply of " + deal.ItemName(e.Item), engine.EventPower: "the power price"}
 		fmt.Fprintf(&b, "World event: %s %+d %% until day %d.\n", what[engine.EventCatalog[e.Kind].Effect],
 			e.Percent, e.EndTick/tpd+1)
+	}
+
+	for _, e := range engine.ComingEvents(w) {
+		fmt.Fprintf(&b, "Announced: %s of %s, %+d %% from day %d.\n", e.Kind, deal.ItemName(e.Item), e.Percent, e.StartTick/tpd+1)
 	}
 
 	fmt.Fprintf(&b, "\nYour company %s (%s). Capital %s cr. Engineers %d (office room for %d).\n",
@@ -725,8 +735,10 @@ func rules(archetype string, speed int64) string {
 		cr(engine.PowerCostPerKWDay*speed), percent(engine.MaintenanceBPSPerDay*speed), cr(engine.StorageCostPerUnitDay*speed))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day, always at its own quote and in equal shares for all companies, so a lower limit does not sell more. Nothing is sold below the world's bid; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
-	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, and up to %d for reputation.\n",
-		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints)
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, up to %d for reputation and up to %d for the stages of your megaproject.\n",
+		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints)
+	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; half of it counts as company value. A stage takes %d hours, and only finished stages bring points, %d each. It is for money you cannot use otherwise.\n",
+		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.ProjectPoints/engine.MegaprojectStages)
 	return b.String()
 }
 
@@ -882,6 +894,11 @@ func (t *Turn) situation() string {
 	}
 	if c.Project != nil {
 		fmt.Fprintf(&b, "- You are researching %s level %d.\n", c.Project.Track, c.Project.Level)
+	}
+	if m := c.Megaproject; m.ReadyAt > 0 {
+		fmt.Fprintf(&b, "- Stage %d of your megaproject is under way.\n", m.Stage+1)
+	} else if m.Stage < engine.MegaprojectStages {
+		fmt.Fprintf(&b, "- Your megaproject has %d finished stages; the next costs %s cr.\n", m.Stage, cr(engine.MegaprojectCost(m.Stage+1)))
 	}
 	for _, item := range engine.SegmentItems {
 		if k := engine.RunningCampaign(w, item, c.ID); k != nil {
