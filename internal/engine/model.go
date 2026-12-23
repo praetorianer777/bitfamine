@@ -27,6 +27,8 @@ type Building struct {
 	// the product an assembly line makes, empty meaning dimm.
 	Setting    string `json:"setting,omitempty"`
 	IdleReason string `json:"idle_reason,omitempty"`
+	// Paused stops a producer until its owner resumes it.
+	Paused bool `json:"paused,omitempty"`
 	// ChipCredit is the thousandths of a chip an assembly line took from
 	// stock beyond what its modules used, as it takes whole chips only.
 	ChipCredit int64 `json:"chip_credit,omitempty"`
@@ -42,12 +44,17 @@ type Building struct {
 	Wear map[string]int64 `json:"wear,omitempty"`
 }
 
-// Slots is how many modules the building holds; only halls hold any.
+// Slots is how many modules the building holds; only halls hold any. A level
+// still being built adds none.
 func (b *Building) Slots() int64 {
 	if b.Kind != "data_hall" {
 		return 0
 	}
-	return Buildings[b.Kind].Capacity * b.Level
+	level := b.Level
+	if b.Constructing {
+		level--
+	}
+	return Buildings[b.Kind].Capacity * level
 }
 
 // InstalledModules counts the modules in the building.
@@ -98,6 +105,8 @@ type Company struct {
 	Day DayTrade `json:"day,omitempty"`
 	// Shares maps the companies holding shares of this one to how many.
 	Shares map[int64]int64 `json:"shares,omitempty"`
+	// Lots are the shares others bought within the last day, see FreeShares.
+	Lots []ShareLot `json:"lots,omitempty"`
 	// Noticed maps the holders whose holding was announced to the tick of the
 	// announcement, see NoticeShares.
 	Noticed map[int64]int64 `json:"noticed,omitempty"`
@@ -118,7 +127,8 @@ type Company struct {
 	// Research maps programs to their level, see ResearchTracks.
 	Research map[string]int64 `json:"research,omitempty"`
 	// Project is the program level being worked on.
-	Project *ResearchProject `json:"project,omitempty"`
+	Project     *ResearchProject `json:"project,omitempty"`
+	Megaproject Megaproject      `json:"megaproject,omitzero"`
 	// TheftDay is the round day, counted from 1, on which the company last
 	// sent a spy after research.
 	TheftDay int64 `json:"theft_day,omitempty"`
@@ -272,6 +282,9 @@ type Market struct {
 	Events []WorldEvent `json:"events,omitempty"`
 	// Campaigns are the companies' campaigns, see Campaign.
 	Campaigns []Campaign `json:"campaigns,omitempty"`
+	// Warned maps items to the tick of their last price warning, negative for
+	// a warning of a fall.
+	Warned map[string]int64 `json:"warned,omitempty"`
 	// Sentiment are the rated press releases still moving demand.
 	Sentiment []Sentiment `json:"sentiment,omitempty"`
 	// Rumors are the rumors going round.
@@ -383,6 +396,7 @@ func (w *World) Clone() *World {
 		c.GrayLots = slices.Clone(c.GrayLots)
 		c.Shares = maps.Clone(c.Shares)
 		c.Noticed = maps.Clone(c.Noticed)
+		c.Lots = slices.Clone(c.Lots)
 		c.StakeCost = maps.Clone(c.StakeCost)
 		c.SharesDay.Bought = maps.Clone(c.SharesDay.Bought)
 		c.Day.Sold = cloneMap(c.Day.Sold)
@@ -402,6 +416,7 @@ func (w *World) Clone() *World {
 		Orders:       slices.Clone(w.Market.Orders),
 		Segments:     maps.Clone(w.Market.Segments),
 		BrokerPot:    w.Market.BrokerPot,
+		Warned:       cloneMap(w.Market.Warned),
 	}
 	clone.Evidence = slices.Clone(w.Evidence)
 	clone.Lawsuits = slices.Clone(w.Lawsuits)

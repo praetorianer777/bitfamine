@@ -10,8 +10,8 @@ import (
 // what they are worth, so the company never loses by a sale. A holding of
 // NoticeShares is announced publicly, and its holder has to wait NoticeDays
 // before it may buy more. The company defends by buying shares back from the
-// largest holder at a smaller premium than the attacker paid, or by allies
-// buying shares themselves. Whoever holds more than half takes
+// largest holder at what they are worth, a day after they were bought, or by
+// allies buying shares themselves. Whoever holds more than half takes
 // the company over: it plays on as a subsidiary that pays its parent a
 // dividend every midnight and may not act against it, until it buys enough
 // shares back.
@@ -24,9 +24,6 @@ const (
 	MinSharePrice   = 10 * Credit
 	// TakeoverPremium percent over their worth is what buyers pay.
 	TakeoverPremium = 25
-	// BuyBackPremium percent over their worth is what a company pays to get
-	// shares back; below TakeoverPremium, so defending is cheaper.
-	BuyBackPremium = 10
 	// NoticeShares is the holding that is announced and starts the wait.
 	NoticeShares     = 25
 	NoticeDays       = 3
@@ -76,12 +73,13 @@ func ShareCost(w *World, c *Company, n int64) int64 {
 }
 
 // BuyBackCost is what the company pays for n of its shares, the reverse of
-// ShareCost at the smaller premium. Priced share by share, a block costs the
-// same as its slices.
+// ShareCost without the premium: with one, being bought back within hours paid
+// the holder more than any factory did. Priced share by share, a block costs
+// the same as its slices.
 func BuyBackCost(w *World, c *Company, n int64) int64 {
 	value, own, cost := ShareValue(w, c), c.OwnShares(), int64(0)
 	for range n {
-		price := max(MinSharePrice, value/(own+1)) * (100 + BuyBackPremium) / 100
+		price := max(MinSharePrice, value/(own+1))
 		cost, value, own = cost+price, max(0, value-price), own+1
 	}
 	return cost
@@ -97,13 +95,33 @@ func NoticeEnds(w *World, c *Company, holder int64) int64 {
 	return 0
 }
 
-// LargestHolder is the company that holds most of c's shares, the oldest
-// one among equals, or 0.
-func (c *Company) LargestHolder() int64 {
-	var holder int64
+// ShareLot are shares bought at one time.
+type ShareLot struct {
+	Holder int64 `json:"holder"`
+	Shares int64 `json:"shares"`
+	Tick   int64 `json:"tick"`
+}
+
+// FreeShares is how many of the holder's shares the company can buy back now.
+// Those bought within the last day are locked. Each purchase locks only its
+// own shares, or an attacker could shield a holding by adding to it daily.
+func FreeShares(w *World, c *Company, holder int64) int64 {
+	free := c.Shares[holder]
+	for _, l := range c.Lots {
+		if l.Holder == holder && w.Tick-l.Tick < w.TicksPerDay {
+			free -= l.Shares
+		}
+	}
+	return max(0, free)
+}
+
+// BuyBackHolder is the company from which c would buy shares back now: the one
+// with most free shares, the oldest among equals, or 0.
+func BuyBackHolder(w *World, c *Company) int64 {
+	var holder, most int64
 	for _, id := range slices.Sorted(maps.Keys(c.Shares)) {
-		if holder == 0 || c.Shares[id] > c.Shares[holder] {
-			holder = id
+		if free := FreeShares(w, c, id); free > most {
+			holder, most = id, free
 		}
 	}
 	return holder
@@ -180,6 +198,8 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 		target.Shares = map[int64]int64{}
 	}
 	target.Shares[c.ID] += n
+	target.Lots = append(slices.DeleteFunc(target.Lots, func(l ShareLot) bool { return w.Tick-l.Tick >= w.TicksPerDay }),
+		ShareLot{Holder: c.ID, Shares: n, Tick: w.Tick})
 	if c.StakeCost == nil {
 		c.StakeCost = map[int64]int64{}
 	}
@@ -212,11 +232,14 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	holder := c.LargestHolder()
+	holder := BuyBackHolder(w, c)
 	if holder == 0 {
+		if c.HeldOutside() > 0 {
+			return nil, reject("shares_locked")
+		}
 		return nil, reject("no_outside_shares")
 	}
-	n = min(n, c.Shares[holder])
+	n = min(n, FreeShares(w, c, holder))
 	cost := BuyBackCost(w, c, n)
 	if err := withinLimit(p, cost); err != nil {
 		return nil, err

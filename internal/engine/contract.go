@@ -84,6 +84,10 @@ type Contract struct {
 	// Dumped marks a price that was dumping when the contract was signed. A
 	// price that rises later makes no dumper of the seller.
 	Dumped bool `json:"dumped,omitempty"`
+	// SellerEarned and BuyerEarned tell whether fulfilling it brought the
+	// party reputation.
+	SellerEarned bool `json:"seller_earned,omitempty"`
+	BuyerEarned  bool `json:"buyer_earned,omitempty"`
 }
 
 const (
@@ -382,6 +386,11 @@ func ReputationThreshold(w *World, c *Company) int64 {
 	return min(MaxReputationValue, Stakes(w, c, ReputationContractValue))
 }
 
+// earned tells whether the contract's fulfilment brought the company reputation.
+func (k *Contract) earned(companyID int64) bool {
+	return companyID == k.Terms.Seller && k.SellerEarned || companyID == k.Terms.Buyer && k.BuyerEarned
+}
+
 // earnsReputation tells whether fulfilling k raises the party's reputation.
 func earnsReputation(w *World, k *Contract, party *Company) bool {
 	if k.Terms.Value() < ReputationThreshold(w, party) {
@@ -389,7 +398,7 @@ func earnsReputation(w *World, k *Contract, party *Company) bool {
 	}
 	for i := range w.Contracts {
 		o := &w.Contracts[i]
-		if o.ID != k.ID && o.Status == ContractFulfilled && o.Terms.Party(k.Terms.Seller) &&
+		if o.ID != k.ID && o.Status == ContractFulfilled && o.earned(party.ID) && o.Terms.Party(k.Terms.Seller) &&
 			o.Terms.Party(k.Terms.Buyer) && w.Tick-o.EndTick < ReputationPairDays*w.TicksPerDay {
 			return false
 		}
@@ -498,6 +507,11 @@ func deliverContracts(w *World, events *[]Event) {
 				earned := int64(0)
 				if earnsReputation(w, k, party) {
 					earned = ReputationFulfilled
+					if party == seller {
+						k.SellerEarned = true
+					} else {
+						k.BuyerEarned = true
+					}
 				}
 				party.Reputation = clampReputation(party.Reputation + earned)
 				party.Stats.ContractsFulfilled++

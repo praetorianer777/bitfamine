@@ -155,3 +155,15 @@ func TestSellingBackWhatWasBoughtIsNoMarketShare(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
+	w := world(t, "fab_startup", "broker")
+	w.Companies[0].Megaproject = engine.Megaproject{Stage: 2, ReadyAt: 1}
+	r := Compute(w)
+	if got := byID(r, 1).ProjectPoints; got != ProjectPoints*2/engine.MegaprojectStages {
+		t.Errorf("%d points for two stages", got)
+	}
+	if ValuePoints+MarketPoints+ProjectPoints+ReputationPoints != 1_000 {
+		t.Error("the parts do not add up to 1,000 points")
+	}
+}

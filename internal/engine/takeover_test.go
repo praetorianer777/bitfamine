@@ -41,6 +41,9 @@ func TestATakeoverAndTheWayBack(t *testing.T) {
 	if len(kindsOf(events, "dividend_received")) != 1 || w.Company(1).Capital <= parentCash {
 		t.Errorf("no dividend: %d -> %d", parentCash, w.Company(1).Capital)
 	}
+	if len(w.Company(2).Shares) != 1 || FreeShares(w, w.Company(2), 1) != ControlShares {
+		t.Fatalf("shares %v, free %d", w.Company(2).Shares, FreeShares(w, w.Company(2), 1))
+	}
 	w.Company(2).Capital = 100_000_000 * Credit
 	w, events = Step(w, []Action{act(2, "buy_back", Params{"shares": int64(2)})})
 	if got := reasons(events); len(got) != 0 || w.Company(2).ParentID != 0 || len(kindsOf(events, "independence")) != 1 {
@@ -121,6 +124,7 @@ func TestTheCostOfAStakeFollowsItsSize(t *testing.T) {
 	if got := w.Company(1).StakeCost[2]; got != paid {
 		t.Fatalf("cost %d, want %d", got, paid)
 	}
+	w.Tick += w.TicksPerDay
 	if _, err := buyBack(w, w.Company(2), Params{"shares": int64(4)}); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +159,8 @@ func TestABlockOfSharesCostsTheSameAsItsSlices(t *testing.T) {
 	if a, b := block.Company(1).Capital, slices.Company(1).Capital; a-b > Credit || b-a > Credit {
 		t.Errorf("a block leaves the buyer %d, slices %d", a, b)
 	}
+	block.Tick += tpd
+	slices.Tick += tpd
 	back(block, 24)
 	for range 24 {
 		back(slices, 1)
@@ -209,7 +215,35 @@ func TestASharePriceLimitStopsAPriceThatMoved(t *testing.T) {
 	if _, err := buyShares(w, w.Company(1), buy); err != nil {
 		t.Errorf("refused at the limit: %v", err)
 	}
+	w.Tick += w.TicksPerDay
 	if _, err := buyBack(w, w.Company(2), Params{"shares": int64(5), "max_cost": int64(1)}); err == nil {
 		t.Error("bought back above the limit")
+	}
+}
+
+func TestFreshSharesCannotBeBoughtBackForADay(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital, w.Company(2).Capital = 10_000_000*Credit, 10_000_000*Credit
+	buy := func(n int64) {
+		t.Helper()
+		if _, err := buyShares(w, w.Company(1), Params{"target_id": int64(2), "shares": n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := func() error {
+		_, err := buyBack(w, w.Company(2), Params{"shares": int64(TotalShares)})
+		return err
+	}
+	buy(10)
+	if err := back(); err == nil {
+		t.Fatal("bought back at once")
+	}
+	w.Tick += w.TicksPerDay
+	buy(4)
+	if err := back(); err != nil || w.Company(2).Shares[1] != 4 {
+		t.Errorf("a later purchase locked the older shares: %v, %v", err, w.Company(2).Shares)
+	}
+	if err := back(); err == nil {
+		t.Error("bought back the fresh shares")
 	}
 }

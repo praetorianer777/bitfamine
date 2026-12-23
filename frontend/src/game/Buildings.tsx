@@ -6,6 +6,8 @@ import {
   FlaskConical,
   Hammer,
   type LucideIcon,
+  Pause,
+  Play,
   Plus,
   Server,
   Warehouse,
@@ -182,6 +184,8 @@ function BuildingCard({
   let status = <Badge>{t("dashboard.ready")}</Badge>;
   if (!b.ready) {
     status = <Badge tone="hot">{t("dashboard.building")}</Badge>;
+  } else if (b.paused) {
+    status = <Badge tone="warn">{d.idle("paused")}</Badge>;
   } else if (b.idle_reason) {
     status = <Badge tone="bad">{d.idle(b.idle_reason)}</Badge>;
   } else if (b.producer) {
@@ -228,7 +232,7 @@ function BuildingCard({
     <li
       className={cx(
         "flex flex-col gap-3 rounded-md border bg-paper/70 p-4",
-        b.ready && b.idle_reason ? "border-bad/50" : "border-rule",
+        b.ready && b.idle_reason && !b.paused ? "border-bad/50" : "border-rule",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -243,6 +247,7 @@ function BuildingCard({
       </div>
       {!b.ready && <Timer b={b} view={view} fetchedAt={fetchedAt} />}
       {output && <p className="text-sm text-muted">{output}</p>}
+      {b.kind === "data_hall" && <UnsoldCompute view={view} />}
       <div className="mt-auto flex flex-wrap items-center gap-2">
         {(b.kind === "test_lab" || b.kind === "assembly_line") && b.ready && (
           <>
@@ -268,6 +273,17 @@ function BuildingCard({
               </Button>
             )}
           </>
+        )}
+        {b.producer && b.ready && (
+          <Button
+            size="sm"
+            variant="ghost"
+            title={t("dashboard.pauseHint")}
+            onClick={() => act(b.paused ? "resume" : "pause", { building_id: b.id })}
+          >
+            {b.paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+            {t(b.paused ? "dashboard.resume" : "dashboard.pause")}
+          </Button>
         )}
         {b.kind === "data_hall" && <InstallForm b={b} view={view} act={act} />}
         {b.kind === "fab" && b.ready && b.node_cost > 0 && b.idle_reason !== "retooling" && (
@@ -305,6 +321,18 @@ function BuildingCard({
         {!b.ready && <CancelButton b={b} act={act} />}
       </div>
     </li>
+  );
+}
+
+/** Warns before midnight that the world will not take all of today's compute. */
+export function UnsoldCompute({ view }: { view: RoundView }) {
+  const { t, number } = useI18n();
+  const { compute_offered: offered, compute_sold: sold } = view.production;
+  if (offered <= sold) return null;
+  return (
+    <p className="text-xs text-warn">
+      {t("dashboard.computeUnsold", { offered: number(offered), lost: number(offered - sold) })}
+    </p>
   );
 }
 

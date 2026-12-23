@@ -19,7 +19,8 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const [back, setBack] = useState(5);
   if (!mine) return null;
   const holders = Object.entries(mine.holders).sort((a, b) => b[1] - a[1]);
-  const backShares = Math.min(back, holders[0]?.[1] ?? 1);
+  const free = mine.costs.length;
+  const backShares = Math.min(back, Math.max(1, free));
   const dayOf = (tick: number) => number(Math.floor(tick / view.round.ticks_per_day) + 1);
   return (
     <Card
@@ -50,6 +51,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               {holders.map(([id, n]) => (
                 <li key={id}>
                   {t("shares.holder", { name: names.get(Number(id)) ?? "?", shares: number(n) })}
+                  {(mine.free[id] ?? 0) < n && (
+                    <span className="ml-2">
+                      {t("shares.locked", { shares: number(n - (mine.free[id] ?? 0)) })}
+                    </span>
+                  )}
                   {mine.notices[id] !== undefined && (
                     <span className="ml-2 text-bad">
                       {t("shares.noticeAgainst", { day: dayOf(mine.notices[id]) })}
@@ -62,7 +68,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               <input
                 type="number"
                 min={1}
-                max={holders[0]?.[1] ?? 1}
+                max={Math.max(1, free)}
                 value={back}
                 onChange={(e) => setBack(Math.max(1, Number(e.target.value)))}
                 aria-label={t("shares.count")}
@@ -71,6 +77,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               <Button
                 size="sm"
                 variant="secondary"
+                disabled={free === 0}
                 onClick={() =>
                   act("buy_back", {
                     shares: backShares,

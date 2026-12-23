@@ -175,7 +175,7 @@ At every midnight, before salaries, the engine goes through each active contract
    - The seller pays the `exit_fee`.
    - The seller refunds the prepayment for the deliveries not yet made.
    - The seller loses 3 reputation points.
-5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000) and the same two companies fulfilled no other contract in the last 3 days.
+5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000) and no other contract between the two brought it reputation in the last 3 days.
 
 What a company owes at the coming midnight is held back from its own test labs and assembly lines.
 
@@ -241,9 +241,19 @@ In a played round the leaders held a third of their value in cash late on: the w
 
 Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
+### 9.3 Megaproject
+
+In two played rounds the leaders ended with more than a million credits and nothing to decide from about the middle on. The megaproject (internal/engine/megaproject.go) takes that money: `megaproject` starts the next of five stages. Stage *n* costs *n* × 50,000 cr and takes 2 days (divided by the round's speed); only one runs at a time. Every finished stage brings 30 points. Half of the cost counts as company value, so a stage trades value for points: against a best company worth 1.5 million, the first three pay clearly and the fifth does not. A stage still under way at the end brings nothing, so a company has to begin early enough.
+
+### 9.4 Pausing and outlooks
+
+- `pause` and `resume` stop and restart a producer. While paused it uses no goods, power or engineers; maintenance goes on. Without it players fired engineers to stop a lab that turned wafers into cheaper chips.
+- Every price shows where it will be in 24 hours (less in faster rounds, at least 8) if demand and sales stay as they are. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
+- Halls warn before midnight when the world will not take all of the day's compute.
+
 ## 10. Score
 
-Company value, the market share and reputation stay the three parts (#63). Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
+Of 1,000 points, up to 500 are for company value, 250 for the market share, 150 for the megaproject and 100 for reputation (#63). Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
 
 ## 11. Order of work
 

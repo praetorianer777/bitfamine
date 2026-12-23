@@ -16,6 +16,8 @@ const (
 
 	// MaxActiveEvents is how many world events may run at once.
 	MaxActiveEvents = 3
+	// EventNoticeHours is how long before its start an event is announced.
+	EventNoticeHours = 8
 	// FollowUpDays is how long after its end an event may still be followed up.
 	FollowUpDays = 2
 	MaxHeadline  = 90
@@ -55,11 +57,33 @@ type WorldEvent struct {
 	Percent   int64 `json:"percent"`
 	StartTick int64 `json:"start_tick"`
 	EndTick   int64 `json:"end_tick"`
+	// AnnouncedTick is when the news reported it.
+	AnnouncedTick int64 `json:"announced_tick,omitempty"`
 	// Follows is the earlier event this one is a consequence of.
 	Follows int64 `json:"follows,omitempty"`
 }
 
 func (e WorldEvent) Active(tick int64) bool { return e.StartTick <= tick && tick < e.EndTick }
+
+// announced falls back to the start for events stored before events were
+// announced ahead.
+func (e WorldEvent) announced() int64 {
+	if e.AnnouncedTick > 0 {
+		return e.AnnouncedTick
+	}
+	return e.StartTick
+}
+
+// ComingEvents are the world events announced but not started yet.
+func ComingEvents(w *World) []WorldEvent {
+	var out []WorldEvent
+	for _, e := range w.Market.Events {
+		if w.Tick < e.StartTick {
+			out = append(out, e)
+		}
+	}
+	return out
+}
 
 // ActiveEvents are the world events running now.
 func ActiveEvents(w *World) []WorldEvent {
@@ -101,10 +125,10 @@ func CheckWorldEvent(w *World, kind, item string, percent, days, follows int64) 
 	}
 	active := 0
 	for _, e := range w.Market.Events {
-		if e.StartTick/w.TicksPerDay == w.Tick/w.TicksPerDay {
+		if e.announced()/w.TicksPerDay == w.Tick/w.TicksPerDay {
 			return "event_today"
 		}
-		if e.Active(w.Tick) {
+		if w.Tick < e.EndTick {
 			active++
 			if e.Kind == kind && e.Item == item {
 				return "event_running"
@@ -165,14 +189,15 @@ func startWorldEvent(w *World, p Params, events *[]Event) error {
 		return reject(reason)
 	}
 	spec := EventCatalog[kind]
-	e := WorldEvent{ID: w.NewID(), Kind: kind, Item: item, Percent: spec.Sign * percent,
-		StartTick: w.Tick, EndTick: w.Tick + days*w.TicksPerDay, Follows: follows}
+	start := w.Tick + w.TicksPerDay*EventNoticeHours/24
+	e := WorldEvent{ID: w.NewID(), Kind: kind, Item: item, Percent: spec.Sign * percent, AnnouncedTick: w.Tick,
+		StartTick: start, EndTick: start + days*w.TicksPerDay, Follows: follows}
 	w.Market.Events = append(w.Market.Events, e)
 	headline, _ := p["headline"].(string)
 	text, _ := p["text"].(string)
 	wire, _ := p["wire"].(bool)
 	payload := map[string]any{"event_id": e.ID, "kind": kind, "item": item, "percent": e.Percent, "days": days,
-		"end_tick": e.EndTick, "follows": follows, "headline": clip(headline, MaxHeadline), "text": clip(text, MaxEventText),
+		"start_tick": e.StartTick, "end_tick": e.EndTick, "follows": follows, "headline": clip(headline, MaxHeadline), "text": clip(text, MaxEventText),
 		"wire": wire || text == ""}
 	*events = append(*events, Event{Tick: w.eventTick(), Kind: "world_event", Payload: payload, Public: true})
 	return nil

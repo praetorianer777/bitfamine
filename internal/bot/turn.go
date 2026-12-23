@@ -163,8 +163,8 @@ func (t *turn) grow(kind, grade string) bool {
 // announced, until it is below the notice again. It comes before the
 // strategy, so the money goes there before it goes into growth.
 func (t *turn) defend() {
-	holder := t.c.LargestHolder()
-	over := t.c.Shares[holder] - engine.NoticeShares + 1
+	holder := engine.BuyBackHolder(t.w, t.c)
+	over := min(t.c.Shares[holder]-engine.NoticeShares+1, engine.FreeShares(t.w, t.c, holder))
 	if holder == 0 || over <= 0 {
 		return
 	}
@@ -309,6 +309,17 @@ func (t *turn) invest() {
 	}
 	t.do("research", engine.Params{"track": best})
 	t.capital -= engine.ResearchCost(level)
+}
+
+// megaproject starts the next stage once the company can pay for it twice.
+func (t *turn) megaproject() {
+	m := t.c.Megaproject
+	cost := engine.MegaprojectCost(m.Stage + 1)
+	if m.ReadyAt > 0 || m.Stage >= engine.MegaprojectStages || t.capital-t.reserve() < 2*cost {
+		return
+	}
+	t.do("megaproject", engine.Params{})
+	t.capital -= cost
 }
 
 // advertise runs a campaign for the item of which the company has most left

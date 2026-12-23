@@ -26,6 +26,7 @@ type Standing = {
   value_points: number;
   market_points: number;
   reputation_points: number;
+  project_points: number;
   titles: string[];
 };
 
@@ -61,7 +62,7 @@ type ResultsResponse = {
   round: RoundSummary;
   final: boolean;
   results: { standings: Standing[]; awards: Award[] };
-  points: { value: number; market: number; reputation: number };
+  points: { value: number; market: number; reputation: number; project: number };
 };
 
 const moneyTitles = new Set(["exchange_patron", "big_spender", "biggest_employer"]);
@@ -71,6 +72,7 @@ function ScoreBar({ s, max }: { s: Standing; max: number }) {
   const parts = [
     { points: s.value_points, className: "bg-accent", label: t("results.partValue") },
     { points: s.market_points, className: "bg-good", label: t("results.partMarket") },
+    { points: s.project_points, className: "bg-good", label: t("results.partProject") },
     { points: s.reputation_points, className: "bg-warn", label: t("results.partReputation") },
   ];
   return (
@@ -201,7 +203,7 @@ export function Results() {
   }
   const { round, final, points } = results.data;
   const { standings, awards } = results.data.results;
-  const maxScore = points.value + points.market + points.reputation;
+  const maxScore = points.value + points.market + points.reputation + points.project;
   const names = new Map(standings.map((s) => [s.company_id, s.name]));
   const titleName = (key: string) => label(`results.titles.${key}.name`, key);
 
@@ -276,7 +278,7 @@ export function Results() {
                 </p>
                 <ScoreBar s={s} max={maxScore} />
                 <p className="text-xs text-muted">
-                  {s.value_points} + {s.market_points} + {s.reputation_points}
+                  {s.value_points} + {s.market_points} + {s.project_points} + {s.reputation_points}
                 </p>
               </div>
             </li>

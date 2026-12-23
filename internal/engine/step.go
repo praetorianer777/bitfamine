@@ -43,6 +43,9 @@ var actions = map[string]handler{
 	"suit_statement":      suitStatement,
 	"raise_security":      raiseSecurity,
 	"campaign":            campaign,
+	"megaproject":         megaproject,
+	"pause":               pause,
+	"resume":              resume,
 	"plant_rumor":         plantRumor,
 
 	"offer_contract":  offerContract,
@@ -120,6 +123,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 	w.Tick++
 
 	advance(w, w.Tick*w.TickSeconds(), &events)
+	finishMegaprojects(w, &events)
 	for i, action := range queued {
 		if broken[i] {
 			emit(&events, w, "action_rejected", action.CompanyID, map[string]any{
@@ -135,6 +139,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		produce(w, &w.Companies[i], &events)
 	}
 	clearMarket(w, &events)
+	warnOfPrices(w, &events)
 	expireOffers(w, &events)
 	if w.Tick%w.TicksPerDay == 0 {
 		npcDay(w)
@@ -342,6 +347,25 @@ func configure(w *World, c *Company, p Params) (map[string]any, error) {
 	return map[string]any{"building_id": b.ID, "grade": grade}, nil
 }
 
+// pause stops a producer until resume: it uses no goods, power or engineers,
+// but its maintenance goes on.
+func pause(_ *World, c *Company, p Params) (map[string]any, error) { return setPaused(c, p, true) }
+
+func resume(_ *World, c *Company, p Params) (map[string]any, error) { return setPaused(c, p, false) }
+
+func setPaused(c *Company, p Params, paused bool) (map[string]any, error) {
+	id, err := intParam(p, "building_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	b := c.Building(id)
+	if b == nil || !IsProducer(b.Kind) {
+		return nil, reject("invalid_building_id")
+	}
+	b.Paused = paused
+	return map[string]any{"building_id": b.ID}, nil
+}
+
 // IsProducer tells whether buildings of kind make goods and so draw power and
 // need engineers while they run.
 func IsProducer(kind string) bool {
@@ -363,6 +387,8 @@ func produce(w *World, c *Company, events *[]Event) {
 		needEngineers := spec.Engineers * b.Level
 		var reason string
 		switch {
+		case b.Paused:
+			reason = "paused"
 		case b.Kind == "data_hall" && b.InstalledModules() == 0:
 			// An empty hall must not take the power from the producers after it.
 			reason = "no_modules"

@@ -159,24 +159,27 @@ func supplyWindow(w *World, item string) int64 {
 // settleSegments averages this tick's flows into the player supply and moves
 // each quote toward its fair price.
 func settleSegments(w *World) {
-	approach := PriceApproachBPSPerHour * 24 * w.SpeedFactor() / w.TicksPerDay
 	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
 		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / supplyWindow(w, item)
 		s.Flow = 0
 		w.Market.Segments[item] = s
 
-		price := w.Market.Prices[item]
-		fair := FairPrice(w, item)
-		step := (fair - price) * approach / 10_000
-		if step == 0 && fair != price {
-			step = 1
-			if fair < price {
-				step = -1
-			}
-		}
-		w.Market.Prices[item] = max(MinPrice, price+step)
+		w.Market.Prices[item] = approachPrice(w, w.Market.Prices[item], FairPrice(w, item))
 	}
+}
+
+// approachPrice is the quote after one more tick on its way to the fair price.
+func approachPrice(w *World, price, fair int64) int64 {
+	approach := PriceApproachBPSPerHour * 24 * w.SpeedFactor() / w.TicksPerDay
+	step := (fair - price) * approach / 10_000
+	if step == 0 && fair != price {
+		step = 1
+		if fair < price {
+			step = -1
+		}
+	}
+	return max(MinPrice, price+step)
 }
 
 // dailyMarket grows demand by its trend and lets outside suppliers react to the

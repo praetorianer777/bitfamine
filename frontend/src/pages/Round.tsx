@@ -32,6 +32,7 @@ import { FirstSteps } from "../game/FirstSteps";
 import { Gray } from "../game/Gray";
 import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
+import { Megaproject } from "../game/Megaproject";
 import { Flow, Hints, Since } from "../game/Overview";
 import { Research } from "../game/Research";
 import { Rumors } from "../game/Rumors";
@@ -703,7 +704,11 @@ function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => str
         <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
       </div>
       <p className="border-l-2 border-accent/40 pl-3">{text}</p>
-      <p className="text-xs text-muted">{label(`worldEvents.${kind}.effect`, kind, vars)}</p>
+      <p className="text-xs text-muted">
+        {label(`worldEvents.${kind}.effect`, kind, vars)}
+        {typeof p.start_tick === "number" &&
+          ` ${t("dashboard.eventFrom", { when: when(p.start_tick) })}`}
+      </p>
     </li>
   );
 }
@@ -767,6 +772,29 @@ function News({ view }: { view: RoundView }) {
                     units: String(e.payload.units ?? ""),
                     days: String(e.payload.days ?? ""),
                   })}
+                </span>
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+              </li>
+            ) : e.kind === "megaproject_stage" || e.kind === "price_outlook" ? (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold">
+                  {e.kind === "megaproject_stage"
+                    ? t("megaproject.news", {
+                        name: String(e.payload.name ?? ""),
+                        stage: String(e.payload.stage ?? ""),
+                        of: String(e.payload.of ?? ""),
+                      })
+                    : t(
+                        Number(e.payload.percent) > 0
+                          ? "dashboard.outlookRise"
+                          : "dashboard.outlookFall",
+                        {
+                          item: d.item(String(e.payload.item ?? "")),
+                          bid: credits(Number(e.payload.bid ?? 0)),
+                          outlook: credits(Number(e.payload.outlook ?? 0)),
+                          hours: String(e.payload.hours ?? ""),
+                        },
+                      )}
                 </span>
                 <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
               </li>
@@ -1033,6 +1061,7 @@ export function Round() {
       {(tab === "plant" || tab === "market") && data.queued.length > 0 && queue}
       {tab === "plant" && <Buildings view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "plant" && <Research view={data} act={act} fetchedAt={fetchedAt} />}
+      {tab === "plant" && <Megaproject view={data} act={act} fetchedAt={fetchedAt} />}
       {tab === "market" && <Market view={data} act={act} />}
       {tab === "market" && <Campaigns view={data} act={act} />}
       {tab === "market" && <Rumors view={data} act={act} />}

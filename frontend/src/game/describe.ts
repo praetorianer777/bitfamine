@@ -89,6 +89,11 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.research", {
           track: label(`research.tracks.${p.track}.name`, String(p.track)),
         });
+      case "megaproject":
+        return t("game.actions.megaproject");
+      case "pause":
+      case "resume":
+        return t(`game.actions.${kind}`, { building: buildingName(p.building_id) });
       case "campaign":
         return t("game.actions.campaign", { item: item(p.item) });
       case "raise_security":
@@ -481,6 +486,13 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "rumor_hurts":
         return t("game.events.rumor_hurts", { damage: num(p.damage) });
+      case "megaproject_done":
+        return t("game.events.megaproject_done", { stage: num(p.stage), cost: money(p.cost) });
+      case "megaproject_completed":
+        return t("game.events.megaproject_completed", { stage: num(p.stage) });
+      case "pause_done":
+      case "resume_done":
+        return t(`game.events.${e.kind}`, { building: buildingName(p.building_id) });
       case "campaign_done":
         return t("game.events.campaign_done", {
           item: item(p.item),

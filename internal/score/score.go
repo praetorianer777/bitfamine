@@ -1,8 +1,9 @@
 // Package score ranks the companies of a round and awards side titles, from the
 // world state alone.
 //
-// The score has three parts, in points: company value against the most valuable
-// company, market share in sales of chips, modules and compute, and reputation.
+// The score has four parts, in points: company value against the most valuable
+// company, market share in sales of chips, modules and compute, the stages of
+// the megaproject, and reputation.
 package score
 
 import (
@@ -14,13 +15,14 @@ import (
 )
 
 const (
-	ValuePoints  = 600
+	ValuePoints  = 500
 	MarketPoints = 250
 	// HBMWeight multiplies sales of HBM chips and stacks in the market share:
 	// HBM is what the AI boom wants, but a lone HBM maker must not win the
 	// whole share.
 	HBMWeight        = 2
-	ReputationPoints = 150
+	ProjectPoints    = 150
+	ReputationPoints = 100
 	MaxReputation    = 100
 )
 
@@ -53,6 +55,7 @@ type Standing struct {
 	ValuePoints      int64    `json:"value_points"`
 	MarketPoints     int64    `json:"market_points"`
 	ReputationPoints int64    `json:"reputation_points"`
+	ProjectPoints    int64    `json:"project_points"`
 	Titles           []string `json:"titles"`
 }
 
@@ -196,7 +199,8 @@ func Compute(w *engine.World) Result {
 			s.MarketPoints = MarketPoints * sales(c) / marketTotal
 		}
 		s.ReputationPoints = ReputationPoints * min(max(0, s.Reputation), MaxReputation) / MaxReputation
-		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints
+		s.ProjectPoints = ProjectPoints * c.Megaproject.Stage / engine.MegaprojectStages
+		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints
 	}
 
 	var awards []Award
