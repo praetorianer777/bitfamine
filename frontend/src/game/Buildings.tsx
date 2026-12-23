@@ -338,6 +338,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         {label(`game.buildingInfo.${option.kind}`, "", {
           output: number(option.output_per_day),
           capacity: number(option.capacity),
+          wear: number(view.rules.wear_bps / 100),
         })}
         {option.kind === "data_hall" && ` ${computeMarket}`}
       </p>

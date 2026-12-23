@@ -106,3 +106,19 @@ func TestComputeBelowTheDemandSellsInFull(t *testing.T) {
 		t.Errorf("sold %d and %d, want 7 and 11", a, b)
 	}
 }
+
+func TestWearFollowsTheRoundSpeed(t *testing.T) {
+	w, hall := hallWorld(t)
+	w.Speed = 5
+	for i := range w.Company(1).Buildings {
+		if b := &w.Company(1).Buildings[i]; b.ID == hall {
+			b.Installed = map[string]int64{Module("rdimm"): 50}
+		}
+	}
+	w, _ = run(w, tpd, nil)
+	for _, b := range w.Company(1).Buildings {
+		if b.ID == hall && b.Installed[Module("rdimm")] != 45 {
+			t.Errorf("%d of 50 modules left after a day at speed 5, want 45", b.Installed[Module("rdimm")])
+		}
+	}
+}

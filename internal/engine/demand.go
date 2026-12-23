@@ -6,6 +6,10 @@ package engine
 // supply (outside plus what players sold to the world, net). Selling more than the
 // world wants pushes the price down; when players sell less, it recovers.
 //
+// The market runs at the round's speed like production does: a day at speed 5
+// brings five days of growth, cycle and reaction. Otherwise a fast round would
+// be over before demand grows or a glut lowers the price.
+//
 // Everything is integer math: rates are in milli-units per day, so that small
 // flows per tick do not round away.
 
@@ -63,7 +67,7 @@ func CyclePermille(w *World, item string) int64 {
 	h := seedHash(w, item)
 	days := CycleMinDays + int64(h%uint64(CycleMaxDays-CycleMinDays+1))
 	period := days * w.TicksPerDay
-	x := (w.Tick + int64((h>>16)%uint64(period))) % period
+	x := (w.Tick*w.SpeedFactor() + int64((h>>16)%uint64(period))) % period
 	half := period / 2
 	if x < half {
 		return -1000 + 2000*x/half
@@ -140,14 +144,24 @@ func ratioPow(num, den, p, q int64) int64 {
 	return lo
 }
 
+// supplyWindow is over how many ticks the player supply of the item is averaged.
+// Compute is sold only once a day at any speed: in a shorter window the sale
+// would be forgotten by the next midnight and never lower the price.
+func supplyWindow(w *World, item string) int64 {
+	window := SupplyWindowDays * w.TicksPerDay
+	if item == Compute {
+		return window
+	}
+	return window / w.SpeedFactor()
+}
+
 // settleSegments averages this tick's flows into the player supply and moves
 // each quote toward its fair price.
 func settleSegments(w *World) {
-	window := SupplyWindowDays * w.TicksPerDay
-	approach := PriceApproachBPSPerHour * 24 / w.TicksPerDay
+	approach := PriceApproachBPSPerHour * 24 * w.SpeedFactor() / w.TicksPerDay
 	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
-		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / window
+		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / supplyWindow(w, item)
 		s.Flow = 0
 		w.Market.Segments[item] = s
 
@@ -176,13 +190,15 @@ func dailyMarket(w *World) {
 	}
 	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
-		s.Demand = s.Demand * (10_000 + DemandTrendBPSPerDay[item]) / 10_000
 		base, price := BasePrices[item], w.Market.Prices[item]
-		switch {
-		case price*100 < base*OutsideCutBelowPercent:
-			s.Outside = s.Outside * (10_000 - OutsideCutBPSPerDay) / 10_000
-		case price*100 > base*OutsideGrowAbovePercent:
-			s.Outside += max(s.Outside*OutsideGrowBPSPerDay/10_000, s.Demand/100)
+		for range w.SpeedFactor() {
+			s.Demand = min(s.Demand*(10_000+DemandTrendBPSPerDay[item])/10_000, WorldDailyVolume[item]*1000*MaxDemandMultiple)
+			switch {
+			case price*100 < base*OutsideCutBelowPercent:
+				s.Outside = s.Outside * (10_000 - OutsideCutBPSPerDay) / 10_000
+			case price*100 > base*OutsideGrowAbovePercent:
+				s.Outside += max(s.Outside*OutsideGrowBPSPerDay/10_000, s.Demand/100)
+			}
 		}
 		s.Outside = min(s.Outside, s.Demand*OutsideMaxPercent/100)
 		w.Market.Segments[item] = s

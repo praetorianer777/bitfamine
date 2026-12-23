@@ -111,7 +111,7 @@ func settleCompute(w *World, events *[]Event) {
 				if b.Wear == nil {
 					b.Wear = map[string]int64{}
 				}
-				milli := b.Installed[item]*WearBPSPerDay/10 + b.Wear[item]
+				milli := b.Installed[item]*WearBPSPerDay*w.SpeedFactor()/10 + b.Wear[item]
 				lost := min(b.Installed[item], milli/1000)
 				b.Wear[item] = milli - lost*1000
 				b.Installed[item] -= lost

@@ -59,7 +59,8 @@ var ComputePerModule = map[string]int64{Module("rdimm"): 2, Module("hbm_stack"):
 // HallModules are the modules a data center hall takes, in this order.
 var HallModules = []string{Module("rdimm"), Module("hbm_stack")}
 
-// WearBPSPerDay of the installed modules fail every midnight.
+// WearBPSPerDay of the installed modules, times the round's speed, fail every
+// midnight.
 const WearBPSPerDay = 200
 
 var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
@@ -342,6 +343,11 @@ var DemandTrendBPSPerDay = map[string]int64{
 	Module("hbm_stack"): 200,
 	Compute:             300,
 }
+
+// MaxDemandMultiple caps how often its start volume a segment can grow to. A
+// round of 35 days at speed 1 stays below it; without a cap a long fast round
+// would end with a segment nobody can fill.
+const MaxDemandMultiple = 4
 
 // PriceExponent is 1/elasticity as a fraction {p, q}: the fair price moves with
 // (demand/supply)^(p/q). Commodity buyers switch easily; AI buyers pay anything.

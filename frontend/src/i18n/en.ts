@@ -359,7 +359,7 @@ export const en = {
       assembly_line:
         "Assembles {output} modules a day from chips: DIMMs, RDIMMs and, from level 2, HBM stacks. It buys the PCBs and interposers itself.",
       data_hall:
-        "Has {capacity} slots for server RDIMMs (2 compute a day) and HBM stacks (12). Compute goes to contracts and the AI market at midnight; 2 % of the modules wear out every day.",
+        "Has {capacity} slots for server RDIMMs (2 compute a day) and HBM stacks (12). Compute goes to contracts and the AI market at midnight; {wear} % of the modules wear out every day.",
     },
     archetypeInfo: {
       fab_startup:

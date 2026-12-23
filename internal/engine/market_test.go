@@ -406,3 +406,56 @@ func TestARivalCannotFishForLooseLimits(t *testing.T) {
 		t.Errorf("the seller got %d for 10 at a world bid of %d", got, bid)
 	}
 }
+
+func TestMarketRunsAtTheRoundSpeed(t *testing.T) {
+	slow, fast := NewWorld("seed", tpd), NewWorld("seed", tpd)
+	fast.Speed = 5
+	slow, _ = run(slow, 10*tpd, nil)
+	fast, _ = run(fast, 2*tpd, nil)
+	for _, item := range SegmentItems {
+		if s, f := slow.Market.Segments[item].Demand, fast.Market.Segments[item].Demand; s != f {
+			t.Errorf("%s: demand %d after ten days, %d after two at speed 5", item, s, f)
+		}
+		if s, f := CyclePermille(slow, item), CyclePermille(fast, item); max(s-f, f-s) > 10 {
+			t.Errorf("%s: cycle at %d after ten days, %d after two at speed 5", item, s, f)
+		}
+	}
+}
+
+func TestDailyComputeSalesLowerThePriceAtEverySpeed(t *testing.T) {
+	for _, speed := range Speeds {
+		w := NewWorld("seed", tpd)
+		w.Speed = speed
+		quiet := NewWorld("seed", tpd)
+		quiet.Speed = speed
+		for range 6 {
+			for tick := range tpd {
+				if tick == 0 {
+					s := w.Market.Segments[Compute]
+					s.Flow = Demand(w, Compute) / 2
+					w.Market.Segments[Compute] = s
+				}
+				settleSegments(w)
+				settleSegments(quiet)
+			}
+		}
+		sold, unsold := w.Market.Prices[Compute], quiet.Market.Prices[Compute]
+		if sold*100 > unsold*70 {
+			t.Errorf("speed %d: price %d with half the demand sold every midnight, %d without", speed, sold, unsold)
+		}
+	}
+}
+
+func TestDemandStopsGrowing(t *testing.T) {
+	w := NewWorld("seed", tpd)
+	w.Speed = 10
+	ensureSegments(w)
+	for range 100 {
+		dailyMarket(w)
+	}
+	for _, item := range SegmentItems {
+		if d := w.Market.Segments[item].Demand; d > WorldDailyVolume[item]*1000*MaxDemandMultiple {
+			t.Errorf("%s: demand grew to %d", item, d)
+		}
+	}
+}

@@ -735,7 +735,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Recipes:           recipes,
 		ComputePerModule:  engine.ComputePerModule,
 		HallModules:       engine.HallModules,
-		WearBPS:           engine.WearBPSPerDay,
+		WearBPS:           engine.WearBPSPerDay * w.SpeedFactor(),
 		Items:             engine.Items,
 		ContractItems:     engine.ContractItems,
 		LoanDays:          engine.LoanDays,
