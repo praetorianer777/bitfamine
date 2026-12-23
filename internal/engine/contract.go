@@ -367,15 +367,24 @@ func expireOffers(w *World, events *[]Event) {
 // ReputationContractValue is the least a contract must be worth, at stakes,
 // for its fulfilment to earn reputation, and ReputationPairDays how long a
 // pair of companies waits until another one does. Otherwise partners would
-// farm reputation with contracts over a single wafer.
+// farm reputation with contracts over a single wafer. MaxReputationValue caps
+// what stakes make of it: at a value of a million, contracts worth 20,000
+// credits earned nothing.
 const (
 	ReputationContractValue = 2_000 * Credit
+	MaxReputationValue      = 10_000 * Credit
 	ReputationPairDays      = 3
 )
 
+// ReputationThreshold is the least a contract must be worth now for its
+// fulfilment to earn the company reputation.
+func ReputationThreshold(w *World, c *Company) int64 {
+	return min(MaxReputationValue, Stakes(w, c, ReputationContractValue))
+}
+
 // earnsReputation tells whether fulfilling k raises the party's reputation.
 func earnsReputation(w *World, k *Contract, party *Company) bool {
-	if k.Terms.Value() < Stakes(w, party, ReputationContractValue) {
+	if k.Terms.Value() < ReputationThreshold(w, party) {
 		return false
 	}
 	for i := range w.Contracts {
@@ -410,7 +419,7 @@ func (w *World) OfferBlocked(o *Offer) string {
 		return "no_contract_slot"
 	case w.FreeContractSlots(w.Company(o.From)) == 0:
 		return "partner_has_no_contract_slot"
-	case o.Terms.Buyer == o.From && w.Company(o.From).Capital < o.Terms.Prepayment():
+	case o.Terms.Buyer == o.From && o.Terms.Prepayment() > 0 && w.Company(o.From).Capital < o.Terms.Prepayment():
 		return "partner_cannot_prepay"
 	}
 	return ""
@@ -484,16 +493,18 @@ func deliverContracts(w *World, events *[]Event) {
 			emit(events, w, "contract_broken", buyer.ID, payload)
 		case k.Deliveries >= t.Days:
 			refund := refundPrepayment(w, k)
+			k.EndTick = w.Tick
 			for _, party := range []*Company{seller, buyer} {
+				earned := int64(0)
 				if earnsReputation(w, k, party) {
-					party.Reputation = clampReputation(party.Reputation + ReputationFulfilled)
+					earned = ReputationFulfilled
 				}
+				party.Reputation = clampReputation(party.Reputation + earned)
 				party.Stats.ContractsFulfilled++
+				emit(events, w, "contract_fulfilled", party.ID, map[string]any{"contract_id": k.ID, "refund": refund,
+					"delivered": k.Delivered, "reputation": earned})
 			}
-			k.Status, k.EndTick = ContractFulfilled, w.Tick
-			payload := map[string]any{"contract_id": k.ID, "refund": refund, "delivered": k.Delivered}
-			emit(events, w, "contract_fulfilled", seller.ID, payload)
-			emit(events, w, "contract_fulfilled", buyer.ID, payload)
+			k.Status = ContractFulfilled
 		}
 	}
 }

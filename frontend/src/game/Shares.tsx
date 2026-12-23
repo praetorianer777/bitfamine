@@ -6,6 +6,9 @@ import type { Params, RoundView } from "./types";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
+/** The most to pay when the price moves before the order is carried out. */
+const limit = (cost: number) => Math.max(1, Math.floor(cost * 1.1));
+
 export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const { t, credits, number } = useI18n();
   const me = view.company.id;
@@ -68,7 +71,12 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => act("buy_back", { shares: backShares })}
+                onClick={() =>
+                  act("buy_back", {
+                    shares: backShares,
+                    max_cost: limit(mine.costs[backShares - 1] ?? 0),
+                  })
+                }
               >
                 {t("shares.buyBack", { cost: credits(mine.costs[backShares - 1] ?? 0) })}
               </Button>
@@ -119,7 +127,13 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                         variant="ghost"
                         disabled={view.company.capital < (r.costs[n - 1] ?? 0)}
                         title={t("shares.counts", { value: credits(r.counts?.[n - 1] ?? 0) })}
-                        onClick={() => act("buy_shares", { target_id: r.id, shares: n })}
+                        onClick={() =>
+                          act("buy_shares", {
+                            target_id: r.id,
+                            shares: n,
+                            max_cost: limit(r.costs[n - 1] ?? 0),
+                          })
+                        }
                       >
                         +{n} · {credits(r.costs[n - 1] ?? 0)}
                       </Button>

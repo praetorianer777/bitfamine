@@ -175,7 +175,7 @@ At every midnight, before salaries, the engine goes through each active contract
    - The seller pays the `exit_fee`.
    - The seller refunds the prepayment for the deliveries not yet made.
    - The seller loses 3 reputation points.
-5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, see CONCEPT.md §4.5) and the same two companies fulfilled no other contract in the last 3 days.
+5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000) and the same two companies fulfilled no other contract in the last 3 days.
 
 What a company owes at the coming midnight is held back from its own test labs and assembly lines.
 
@@ -243,7 +243,7 @@ Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
 ## 10. Score
 
-Company value, the market share and reputation stay the three parts (#63). Goods count at the world bid up to a day's demand per company, and half beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
+Company value, the market share and reputation stay the three parts (#63). Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
 
 ## 11. Order of work
 

@@ -269,7 +269,7 @@ function BuildingCard({
             )}
           </>
         )}
-        {b.kind === "data_hall" && b.ready && <InstallForm b={b} view={view} act={act} />}
+        {b.kind === "data_hall" && <InstallForm b={b} view={view} act={act} />}
         {b.kind === "fab" && b.ready && b.node_cost > 0 && b.idle_reason !== "retooling" && (
           <Button
             size="sm"

@@ -437,6 +437,7 @@ export const en = {
       no_slots: "the hall has too few free slots",
       not_enough_stock: "you do not hold enough of them",
       not_ready: "the building is not finished yet",
+      share_price_moved: "the share price rose above your limit",
       partner_cannot_prepay: "the partner cannot pay the prepayment",
       invalid: "the value for {field} is invalid",
     },
@@ -645,6 +646,8 @@ export const en = {
       contract_delivery:
         "Contract #{contract_id}, delivery {delivery}/{of}: {units} of {due} {item}, paid {paid}, penalty {penalty}.",
       contract_fulfilled: "Contract #{contract_id} fulfilled: {delivered} units delivered.",
+      contract_fulfilled_no_reputation:
+        "Contract #{contract_id} fulfilled: {delivered} units delivered. Earns no reputation (contract too small, or a recent one with this partner already did).",
       contract_broken: "Contract #{contract_id} broken: exit fee {exit_fee}, refund {refund}.",
       contract_cancelled: "Contract #{contract_id} was cancelled: exit fee {exit_fee} to you.",
       cancel_contract_done: "Contract #{contract_id} cancelled: exit fee {exit_fee}.",
@@ -686,6 +689,8 @@ export const en = {
   },
   contracts: {
     quest: "Tailored commission",
+    reputationHint:
+      "A fulfilled contract earns reputation from a total value of {value}, at most every three days per partner.",
     cannotPrepay: "The buyer cannot pay the prepayment right now.",
     youAreFull: "Cannot be signed: all your contract slots are taken.",
     partnerIsFull: "Cannot be signed: the partner has no free contract slot.",
@@ -1331,6 +1336,7 @@ export const en = {
     notifications_off: "Notifications are turned off.",
     notification_failed: "The notification server did not accept the message.",
     campaign_running: "A campaign for this item is already running.",
+    share_price_moved: "The share price rose above your limit.",
     share_limit: "You already bought enough shares of this company today.",
     not_enough_shares: "There are not that many free shares.",
     no_outside_shares: "Nobody holds shares of yours.",

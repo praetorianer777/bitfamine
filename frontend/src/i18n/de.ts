@@ -441,6 +441,7 @@ export const de: Messages = {
       internal_error: "ein interner Fehler; es hat nichts gekostet",
       no_contract_slot: "du hast keinen freien Vertragsplatz",
       partner_has_no_contract_slot: "der Partner hat keinen freien Vertragsplatz",
+      share_price_moved: "der Preis der Anteile ist über deine Grenze gestiegen",
       partner_cannot_prepay: "der Partner kann die Vorauszahlung nicht leisten",
       no_slots: "die Halle hat nicht genug freie Plätze",
       not_enough_stock: "du hast nicht genug davon auf Lager",
@@ -657,6 +658,8 @@ export const de: Messages = {
       contract_delivery:
         "Vertrag #{contract_id}, Lieferung {delivery}/{of}: {units} von {due} {item}, bezahlt {paid}, Strafe {penalty}.",
       contract_fulfilled: "Vertrag #{contract_id} erfüllt: {delivered} Einheiten geliefert.",
+      contract_fulfilled_no_reputation:
+        "Vertrag #{contract_id} erfüllt: {delivered} Einheiten geliefert. Zählt für den Ruf nicht (zu kleiner Vertrag oder zuletzt schon einer mit diesem Partner).",
       contract_broken:
         "Vertrag #{contract_id} gebrochen: Ausstiegsgebühr {exit_fee}, Rückzahlung {refund}.",
       contract_cancelled:
@@ -699,6 +702,8 @@ export const de: Messages = {
   },
   contracts: {
     quest: "Maßgeschneiderter Auftrag",
+    reputationHint:
+      "Ein erfüllter Vertrag bringt Ruf ab einem Gesamtwert von {value}, je Partner höchstens alle drei Tage.",
     cannotPrepay: "Der Käufer kann die Vorauszahlung gerade nicht leisten.",
     youAreFull: "Nicht annehmbar: Deine Vertragsplätze sind alle belegt.",
     partnerIsFull: "Nicht annehmbar: Der Partner hat keinen freien Vertragsplatz.",
@@ -1355,6 +1360,7 @@ export const de: Messages = {
     notifications_off: "Benachrichtigungen sind ausgeschaltet.",
     notification_failed: "Der Benachrichtigungsserver hat die Nachricht nicht angenommen.",
     campaign_running: "Für diese Ware läuft schon eine Kampagne.",
+    share_price_moved: "Der Preis der Anteile ist über deine Grenze gestiegen.",
     share_limit: "Heute hast du schon genug Anteile dieser Firma gekauft.",
     not_enough_shares: "So viele freie Anteile gibt es nicht.",
     no_outside_shares: "Niemand hält Anteile von dir.",

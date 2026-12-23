@@ -453,7 +453,7 @@ function ContractList({ view, act }: { view: RoundView; act: Act }) {
 }
 
 export function Contracts({ view, act }: { view: RoundView; act: Act }) {
-  const { t } = useI18n();
+  const { t, credits } = useI18n();
   const [draft, setDraft] = useState<Draft | null>(null);
   const partner = view.companies.find((c) => c.id !== view.company.id);
   const start = () =>
@@ -466,6 +466,11 @@ export function Contracts({ view, act }: { view: RoundView; act: Act }) {
         ) : (
           <Card title={t("contracts.title")} icon={<Handshake className="size-4" />}>
             <p className="mb-3 text-sm text-muted">{t("contracts.intro")}</p>
+            <p className="mb-3 text-sm text-muted">
+              {t("contracts.reputationHint", {
+                value: credits(view.rules.contracts.reputation_value),
+              })}
+            </p>
             <Button onClick={start} disabled={!partner}>
               {t("contracts.newTitle")}
             </Button>

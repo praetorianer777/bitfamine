@@ -17,7 +17,7 @@ func install(w *World, c *Company, p Params) (map[string]any, error) {
 	if b == nil || b.Kind != "data_hall" {
 		return nil, reject("invalid_building_id")
 	}
-	if !b.Operational() {
+	if b.Level == 0 {
 		return nil, reject("not_ready")
 	}
 	item, err := choiceParam(p, "item", HallModules)
