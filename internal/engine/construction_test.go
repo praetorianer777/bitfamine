@@ -260,3 +260,22 @@ func TestSpeedScalesProductionAndDemand(t *testing.T) {
 		t.Fatalf("wafers %d at speed 1, %d at speed 5", made, fastMade)
 	}
 }
+
+func TestSupportBuildingsKeepTheirLevelWhileTheyGrow(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "grid", "office")
+	c := w.Company(1)
+	for _, kind := range []string{"grid", "office"} {
+		before := c.Capacity(kind)
+		for _, b := range c.Buildings {
+			if b.Kind == kind {
+				if _, err := begin(w, c, QueuedConstruction{Kind: kind, BuildingID: b.ID}); err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+		}
+		if got := c.Capacity(kind); got != before {
+			t.Errorf("%s: capacity %d during the upgrade, %d before", kind, got, before)
+		}
+	}
+}

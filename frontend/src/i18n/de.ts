@@ -149,7 +149,7 @@ export const de: Messages = {
     total: "Gesamt {total}",
     place: "Order aufgeben",
     marketHint:
-      "Kauforders binden ihr Geld, Verkaufsorders ihre Ware, bis sie ausgeführt, storniert oder abgelaufen sind ({days} Tage). Die Welt bedient, was ihre Preise kreuzt, in begrenzter Menge pro Tick. Verkäufer zahlen {fee} % Gebühr.",
+      "Kauforders binden ihr Geld, Verkaufsorders ihre Ware, bis sie ausgeführt, storniert oder abgelaufen sind ({days} Tage). Die Welt handelt immer zu ihrem eigenen Preis und teilt knappe Mengen gleich unter allen Firmen auf; ein niedrigeres Limit bringt dich nicht nach vorn. Unter dem Weltgebot verkauft die Börse nichts, solche Preise gehen nur per Vertrag. Verkäufer zahlen {fee} % Gebühr.",
     logTitle: "Firmenprotokoll",
     logEmpty: "Bisher ist nichts passiert.",
     logTime: "T{day} {time}",
@@ -260,6 +260,7 @@ export const de: Messages = {
     install: "{n} einbauen",
     upgradeHint:
       "Eine Stufe bringt die Grundleistung noch einmal, für 90 % des Preises eines neuen Gebäudes, dauert aber länger.",
+    shortfall: "Dafür fehlen dir dann {missing}. Ohne sie steht das Gebäude still.",
     engineersShort_one: "{count} Engineer",
     engineersShort_other: "{count} Engineers",
     slots: "{busy}/{max} Baustellen",
@@ -570,7 +571,7 @@ export const de: Messages = {
       sued: "{plaintiff} verklagt dich ({kind}). Reiche bis zur Verhandlung morgen eine Stellungnahme ein.",
       suit_statement_done: "Stellungnahme eingereicht.",
       dumping_noted:
-        "Die Aufsicht hat notiert: Du hast {items} weit unter dem Weltgebot verkauft. Noch ein solcher Tag binnen einer Woche, und es gibt eine Strafe.",
+        "Die Aufsicht hat notiert: Du hast {items} per Vertrag weit unter dem Weltgebot verkauft. Noch ein solcher Tag binnen einer Woche, und es gibt eine Strafe.",
       antitrust_fine: "Kartellstrafe wegen Preisdumpings: {fine}, dazu Rufschaden.",
       spy_failed: "Der Spion bei {target} kam mit leeren Händen zurück.",
       spy_stock: "Lagerbestand bei {target}: {stock}.",
@@ -968,7 +969,7 @@ export const de: Messages = {
     target: "Ziel",
     mission: "Auftrag",
     send: "Spion schicken · {cost}",
-    hint: "Gestohlene Forschung bringt dir eine Stufe in dem Programm, in dem das Ziel dir am weitesten voraus ist, höchstens einmal am Tag. Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat. Je größer deine Firma, desto teurer sind Spione, Klagen, Gerüchte und Handgelder.",
+    hint: "Gestohlene Forschung bringt dir eine Stufe in dem Programm, in dem das Ziel dir am weitesten voraus ist, höchstens einmal am Tag. Ein erwischter Spion wird zum Beweis gegen dich – und das Ziel erfährt, wer ihn geschickt hat. Eine Klage deswegen kostet dich ab etwa 4 % deines Firmenwerts, bei Forschung zusätzlich den halben Preis der Stufe. Je größer deine Firma, desto teurer sind Spione, Klagen, Gerüchte und Handgelder.",
     missions: {
       stock: "Lagerbestand",
       plans: "Kapital und Baupläne",

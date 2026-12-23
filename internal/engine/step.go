@@ -362,6 +362,9 @@ func produce(w *World, c *Company, events *[]Event) {
 		needEngineers := spec.Engineers * b.Level
 		var reason string
 		switch {
+		case b.Kind == "data_hall" && b.InstalledModules() == 0:
+			// An empty hall must not take the power from the producers after it.
+			reason = "no_modules"
 		case w.Time < b.DownUntil:
 			reason = "retooling"
 		case needPower > power:

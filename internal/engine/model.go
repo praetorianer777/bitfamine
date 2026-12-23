@@ -228,9 +228,14 @@ func (c *Company) Capacity(kind string) int64 {
 	var sum int64
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
-		if b.Kind == kind && b.Operational() {
-			sum += spec.Capacity * b.Level
+		if b.Kind != kind {
+			continue
 		}
+		level := b.Level
+		if b.Constructing {
+			level--
+		}
+		sum += spec.Capacity * level
 	}
 	return sum
 }
