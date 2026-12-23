@@ -459,3 +459,49 @@ func TestDemandStopsGrowing(t *testing.T) {
 		}
 	}
 }
+
+func TestTheWorldSharesItsDemandEvenly(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Company(2).Add(hbm, 5)
+	bid := WorldBid(w, hbm)
+	w, _ = Step(w, []Action{
+		order(1, "sell", 1, 1_000, hbm),
+		order(2, "sell", bid*9/10, 5, hbm),
+		order(3, "sell", bid*9/10, 1_000, hbm),
+	})
+	cheap, small, dear := w.Company(1).Stats.Sold[hbm], w.Company(2).Stats.Sold[hbm], w.Company(3).Stats.Sold[hbm]
+	if small == 0 || dear == 0 || max(cheap-dear, dear-cheap) > 1 {
+		t.Fatalf("sold %d at a limit of one cent, %d and %d near the bid", cheap, small, dear)
+	}
+	w, _ = run(w, tpd/2, nil)
+	if got := w.Company(2).Stats.Sold[hbm]; got != 5 {
+		t.Errorf("the small seller sold %d of 5", got)
+	}
+	cheap, dear = w.Company(1).Stats.Sold[hbm], w.Company(3).Stats.Sold[hbm]
+	if max(cheap-dear, dear-cheap)*50 > cheap {
+		t.Errorf("after half a day %d against %d", cheap, dear)
+	}
+}
+
+func TestNobodySellsToARivalBelowTheWorldBid(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Market.Segments = nil
+	ensureSegments(w)
+	bid := WorldBid(w, hbm)
+	w, _ = Step(w, []Action{
+		order(1, "sell", 1, 1_000, hbm),
+		order(2, "buy", bid*7/10, 50, hbm),
+	})
+	if got := w.Company(2).Amount(hbm); got != 0 {
+		t.Fatalf("a rival bought %d at 70 %% of the world's bid", got)
+	}
+	before := w.Company(2).Capital
+	bid = WorldBid(w, hbm)
+	w, _ = Step(w, []Action{order(2, "buy", bid+50, 100, hbm)})
+	if got := w.Company(2).Amount(hbm); got != 100 {
+		t.Fatalf("bought %d of 100 above the world's bid", got)
+	}
+	if paid := before - w.Company(2).Capital; paid < 100*(bid-20) || paid > 100*(bid+50) {
+		t.Errorf("paid %d for 100 at a world bid of %d", paid, bid)
+	}
+}

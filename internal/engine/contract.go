@@ -81,6 +81,9 @@ type Contract struct {
 	Penalties int64 `json:"penalties"`
 	EndTick   int64 `json:"end_tick,omitempty"`
 	Quest     bool  `json:"quest,omitempty"`
+	// Dumped marks a price that was dumping when the contract was signed. A
+	// price that rises later makes no dumper of the seller.
+	Dumped bool `json:"dumped,omitempty"`
 }
 
 const (
@@ -291,7 +294,8 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	seller.Capital += prepay
 	day := w.Tick / w.TicksPerDay
 	contract := Contract{ID: w.NewID(), Terms: t, SignedTick: w.Tick, Status: ContractActive,
-		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay, Quest: o.Quest}
+		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay, Quest: o.Quest,
+		Dumped: t.Item != Compute && t.Price < DumpingLine(w, t.Item)}
 	w.Contracts = append(w.Contracts, contract)
 	removeOffer(w, o.ID)
 	return map[string]any{"offer_id": o.ID, "contract_id": contract.ID, "prepayment": prepay,
@@ -459,6 +463,7 @@ func deliverContracts(w *World, events *[]Event) {
 		} else {
 			k.Shortfalls = 0
 		}
+		countSale(w, seller, k, units)
 		count(&seller.Stats.Sold, t.Item, units)
 		count(&seller.Stats.SoldValue, t.Item, value)
 		count(&buyer.Stats.BoughtValue, t.Item, value)

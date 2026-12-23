@@ -76,6 +76,8 @@ The world bid and ask are a spread of 5 % around the quoted price, as today. The
 
 The world also produces: foreign fabs supply 90 % of each segment's demand at round start, so prices start a little above their base. When the quoted price falls below their cost (70 % of the reference price), they cut output by 10 % a day. When it rises above 120 %, they expand by 5 % a day. This puts a soft floor and a soft ceiling under prices. Events can disable outside supply, for example a fab fire or export controls. That is how the famine of the title happens.
 
+The world trades with everyone whose limit its quote satisfies, always at the quote. When it cannot take or deliver everything, each company gets the same share, whatever its limit, and what one cannot use goes to the others. Companies trade with each other at the older order's price, but never below the world's bid: a low limit means "sell at the world's price", not a gift to whoever finds it first. Cheaper deals between companies go through contracts.
+
 ### 4.4 Cycles and events
 
 - **Trend:** consumer demand stays flat, server grows 0.5 % a day, AI grows 2 % a day and compute 3 %. No segment grows beyond four times its start volume.

@@ -578,7 +578,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	speed := w.SpeedFactor()
 	for _, b := range c.Buildings {
 		producer := engine.IsProducer(b.Kind)
-		if producer && b.Operational() {
+		if producer && b.Operational() && b.IdleReason != "no_modules" {
 			spec := engine.Buildings[b.Kind]
 			view.Load.PowerNeeded += spec.PowerKW * b.Level
 			view.Load.EngineersNeeded += spec.Engineers * b.Level

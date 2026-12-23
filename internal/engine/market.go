@@ -231,11 +231,18 @@ func matchPlayers(w *World, item string, events *[]Event) {
 			}
 			continue
 		}
+		// Below the world's bid nothing changes hands even once the world has
+		// had enough: whoever lists low to be sure to sell means the world's
+		// price. Cheaper deals between companies are what contracts are for.
+		if bid.Price < WorldBid(w, item) {
+			break
+		}
 		resting := ask
 		if earlier(bid, ask) {
 			resting = bid
 		}
-		settle(w, item, min(bid.Amount, ask.Amount), resting.Price, bid, ask, events)
+		price := max(resting.Price, WorldBid(w, item))
+		settle(w, item, min(bid.Amount, ask.Amount), price, bid, ask, events)
 		if bid.Amount == 0 {
 			bids = bids[1:]
 		}
@@ -245,25 +252,68 @@ func matchPlayers(w *World, item string, events *[]Event) {
 	}
 }
 
+// fillFromWorld trades the orders the world's quote satisfies. When the world
+// cannot take them all, every company gets the same share and what one cannot
+// use goes to the others. The limit does not count for the share: served by
+// price, sellers would undercut each other down to a cent although the world
+// pays its bid to all of them.
 func fillFromWorld(w *World, item string, events *[]Event) {
-	for _, bid := range book(w, item, "buy") {
-		price := WorldAsk(w, item)
-		amount := min(bid.Amount, WorldAvailable(w, item, "sell"))
-		if bid.Price < price || amount == 0 {
-			break
+	for _, side := range Sides {
+		price, worldSide := WorldAsk(w, item), "sell"
+		if side == "sell" {
+			price, worldSide = WorldBid(w, item), "buy"
 		}
-		settle(w, item, amount, price, bid, nil, events)
-		worldTraded(w, item, "sell", amount)
-	}
-	for _, ask := range book(w, item, "sell") {
-		price := WorldBid(w, item)
-		amount := min(ask.Amount, WorldAvailable(w, item, "buy"))
-		if ask.Price > price || amount == 0 {
-			break
+		orders := slices.DeleteFunc(book(w, item, side), func(o *Order) bool {
+			if side == "sell" {
+				return o.Price > price
+			}
+			return o.Price < price
+		})
+		shares := worldShares(w, orders, WorldAvailable(w, item, worldSide))
+		for _, o := range orders {
+			amount := min(o.Amount, shares[o.CompanyID])
+			if amount == 0 {
+				continue
+			}
+			shares[o.CompanyID] -= amount
+			if side == "sell" {
+				settle(w, item, amount, price, nil, o, events)
+			} else {
+				settle(w, item, amount, price, o, nil, events)
+			}
+			worldTraded(w, item, worldSide, amount)
 		}
-		settle(w, item, amount, price, nil, ask, events)
-		worldTraded(w, item, "buy", amount)
 	}
+}
+
+// worldShares splits the available units evenly between the companies with
+// orders, none getting more than it ordered. Units that do not divide go to
+// one company each, starting with another one every tick.
+func worldShares(w *World, orders []*Order, available int64) map[int64]int64 {
+	wanted, shares := map[int64]int64{}, map[int64]int64{}
+	var open []int64
+	for _, o := range orders {
+		if wanted[o.CompanyID] == 0 {
+			open = append(open, o.CompanyID)
+		}
+		wanted[o.CompanyID] += o.Amount
+	}
+	slices.Sort(open)
+	for available > 0 && len(open) > 0 {
+		n := int64(len(open))
+		each, rest := available/n, available%n
+		for i, id := range open {
+			part := each
+			if (int64(i)+w.Tick)%n < rest {
+				part++
+			}
+			part = min(part, wanted[id]-shares[id])
+			shares[id] += part
+			available -= part
+		}
+		open = slices.DeleteFunc(open, func(id int64) bool { return shares[id] == wanted[id] })
+	}
+	return shares
 }
 
 func worldTraded(w *World, item, side string, amount int64) {
@@ -321,7 +371,9 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		seller.Stats.Trades++
 		count(&seller.Stats.Sold, item, amount)
 		count(&seller.Stats.SoldValue, item, value)
-		countSale(w, seller, item, amount, price)
+		if !seller.IsNPC {
+			count(&seller.Day.Sold, item, amount)
+		}
 		emit(events, w, "order_filled", seller.ID, map[string]any{
 			"order_id": ask.ID, "item": item, "side": "sell", "amount": amount, "price": price,
 			"fee": fee, "bonus": bonus, "counterparty": counterparty(buyer),

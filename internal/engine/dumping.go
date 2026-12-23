@@ -2,8 +2,8 @@ package engine
 
 import "slices"
 
-// Price dumping (docs/CONCEPT.md §4.5): selling far below what the world
-// pays, with a large share of the day's sales, hurts rivals. The engine notes such
+// Price dumping (docs/CONCEPT.md §4.5): contracts signed far below what the
+// world pays, the exchange allows no such sale, with a large share of the day's sales, hurts rivals. The engine notes such
 // a day as evidence; a second one within AntitrustDays draws a fine from the
 // regulator, and the evidence serves rivals' antitrust suits.
 
@@ -26,15 +26,16 @@ const (
 // DumpingLine is the price below which a sale of the item counts as dumping.
 func DumpingLine(w *World, item string) int64 { return WorldBid(w, item) * DumpingPercent / 100 }
 
-// countSale notes a player's sale for the dumping check.
-func countSale(w *World, c *Company, item string, amount, price int64) {
+// countSale notes a delivery under the contract for the dumping check.
+func countSale(w *World, c *Company, k *Contract, amount int64) {
 	if c.IsNPC {
 		return
 	}
+	item := k.Terms.Item
 	count(&c.Day.Sold, item, amount)
-	if line := DumpingLine(w, item); price < line {
+	if line := DumpingLine(w, item); k.Dumped && k.Terms.Price < line {
 		count(&c.Day.Dumped, item, amount)
-		c.Day.Undercut += (line - price) * amount
+		c.Day.Undercut += (line - k.Terms.Price) * amount
 	}
 }
 

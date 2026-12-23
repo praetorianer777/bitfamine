@@ -67,6 +67,45 @@ function queueFull(view: RoundView): boolean {
   return view.build_queue.length >= view.rules.max_queue;
 }
 
+/**
+ * What one more level of the kind would leave the company short of once
+ * everything under way and in the queue is built. A producer without enough
+ * engineers or power stands idle as a whole.
+ */
+function shortfall(view: RoundView, kind: string): { engineers: number; power: number } {
+  const levels = [
+    ...view.buildings.map((b) => ({ kind: b.kind, levels: b.level })),
+    ...view.build_queue.map((q) => ({ kind: q.kind, levels: 1 })),
+  ];
+  const added = view.build_options.find((o) => o.kind === kind);
+  if (!added?.engineers && !added?.power_kw) return { engineers: 0, power: 0 };
+  let engineers = added.engineers - view.company.engineers;
+  let power = added.power_kw;
+  for (const l of levels) {
+    const spec = view.build_options.find((o) => o.kind === l.kind);
+    if (!spec) continue;
+    engineers += spec.engineers * l.levels;
+    power += spec.power_kw * l.levels;
+    if (l.kind === "grid") power -= spec.capacity * l.levels;
+  }
+  return { engineers: Math.max(0, engineers), power: Math.max(0, power) };
+}
+
+function Shortfall({ view, kind }: { view: RoundView; kind: string }) {
+  const { t, number } = useI18n();
+  const { engineers, power } = shortfall(view, kind);
+  const missing = [
+    engineers > 0 && t("dashboard.engineersShort", { count: engineers }),
+    power > 0 && `${number(power)} kW`,
+  ].filter(Boolean);
+  if (missing.length === 0) return null;
+  return (
+    <p className="w-full text-xs text-hot">
+      {t("dashboard.shortfall", { missing: missing.join(", ") })}
+    </p>
+  );
+}
+
 /** Shows when a second of round time is reached: to the second today, else with the date. */
 function useFinishTime() {
   const { locale, dateTime } = useI18n();
@@ -260,6 +299,9 @@ function BuildingCard({
             })}
           </Button>
         )}
+        {upgradeCost !== null && nextLevel <= view.rules.max_building_level && (
+          <Shortfall view={view} kind={b.kind} />
+        )}
         {!b.ready && <CancelButton b={b} act={act} />}
       </div>
     </li>
@@ -343,6 +385,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         {option.kind === "data_hall" && ` ${computeMarket}`}
       </p>
       <p className="font-mono text-xs text-muted">{facts.join(" · ")}</p>
+      <Shortfall view={view} kind={option.kind} />
       {option.kind === "test_lab" && (
         <Select
           value={grade}

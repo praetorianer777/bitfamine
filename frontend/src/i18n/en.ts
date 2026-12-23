@@ -143,7 +143,7 @@ export const en = {
     total: "Total {total}",
     place: "Place order",
     marketHint:
-      "Buy orders lock their money, sell orders their goods, until filled, cancelled or expired ({days} days). The world fills whatever crosses its prices, in limited amounts per tick. Sellers pay a {fee} % fee.",
+      "Buy orders lock their money, sell orders their goods, until filled, cancelled or expired ({days} days). The world always trades at its own price and splits scarce amounts evenly between all companies; a lower limit does not put you ahead. The exchange sells nothing below the world's bid, such prices need a contract. Sellers pay a {fee} % fee.",
     logTitle: "Company log",
     logEmpty: "Nothing has happened yet.",
     logTime: "D{day} {time}",
@@ -254,6 +254,7 @@ export const en = {
     productForLine: "Product for the assembly line",
     upgradeHint:
       "A level adds the base output once more for 90 % of the price of a new building, but takes longer.",
+    shortfall: "You will be short of {missing} for this. Without them the building stands idle.",
     engineersShort_one: "{count} engineer",
     engineersShort_other: "{count} engineers",
     slots: "{busy}/{max} sites",
@@ -561,7 +562,7 @@ export const en = {
       sued: "{plaintiff} is suing you ({kind}). Submit a statement before tomorrow's hearing.",
       suit_statement_done: "Statement submitted.",
       dumping_noted:
-        "The regulator took note: you sold {items} far below the world's bid. One more such day within a week and you will be fined.",
+        "The regulator took note: you sold {items} under contract far below the world's bid. One more such day within a week and you will be fined.",
       antitrust_fine: "Antitrust fine for price dumping: {fine}, and your reputation suffers.",
       spy_failed: "The spy at {target} came back empty-handed.",
       spy_stock: "Stock at {target}: {stock}.",
@@ -952,7 +953,7 @@ export const en = {
     target: "Target",
     mission: "Mission",
     send: "Send a spy · {cost}",
-    hint: "Stealing research gives you a level in the program where the target is furthest ahead of you, at most once a day. A caught spy becomes evidence against you – and the target learns who sent them. The larger your company, the more spies, lawsuits, rumors and signing bonuses cost.",
+    hint: "Stealing research gives you a level in the program where the target is furthest ahead of you, at most once a day. A caught spy becomes evidence against you – and the target learns who sent them. A lawsuit over it costs you from about 4 % of your company value, plus half the price of the level for research. The larger your company, the more spies, lawsuits, rumors and signing bonuses cost.",
     missions: {
       stock: "stock",
       plans: "capital and plans",
