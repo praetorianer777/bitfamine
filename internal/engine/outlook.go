@@ -1,5 +1,7 @@
 package engine
 
+import "maps"
+
 // Outlooks tell players what the market is about to do. Quotes move toward
 // their fair price over hours, so the pull is known before the price has
 // moved; without it a player only sees a price double after the fact.
@@ -9,18 +11,50 @@ const (
 	OutlookWarnPercent = 25
 	// OutlookMinHours is the shortest time an outlook looks ahead.
 	OutlookMinHours = 8
+	// OutlookSpreadPercent of the world's demand is how far the companies'
+	// sales may leave their latest course within an outlook's range.
+	OutlookSpreadPercent = 50
 )
 
 // OutlookHours is how far outlooks look ahead: a day at speed 1, less in
 // faster rounds, whose prices move faster.
 func OutlookHours(w *World) int64 { return max(OutlookMinHours, 24/w.SpeedFactor()) }
 
-// PriceOutlook is where the world's bid for the item will be in OutlookHours
-// if demand and what everyone sells stay as they are.
-func PriceOutlook(w *World, item string) int64 {
-	price, fair := w.Market.Prices[item], FairPrice(w, item)
+// Outlook is where the world's bid for an item will be in OutlookHours.
+type Outlook struct {
+	// Bid is what comes if companies go on selling what they sold lately, Low
+	// if they sell more, High if they sell less.
+	Bid, Low, High int64
+}
+
+// PriceOutlook estimates the bid in OutlookHours. Nobody knows what companies
+// will sell by then, so it comes as a range. The market's averaged supply
+// lags behind the latest sales, and a price held down by goods that nobody
+// sells anymore recovers; both are known now and part of the estimate.
+func PriceOutlook(w *World, item string) Outlook {
+	s := w.Market.Segments[item]
+	lately := s.Recent
+	if item == Compute {
+		// It is sold once a day, which says nothing about the last hours.
+		lately = s.Players
+	}
+	margin := demandMilli(w, item) * OutlookSpreadPercent / 100
+	bid := func(sales int64) int64 { return bidAfter(w, item, sales) }
+	return Outlook{Bid: bid(lately), Low: bid(lately + margin), High: bid(lately - margin)}
+}
+
+// bidAfter is the bid in OutlookHours if companies sell `sales` milli-units a
+// day until then.
+func bidAfter(w *World, item string, sales int64) int64 {
+	later := *w
+	later.Market.Segments = maps.Clone(w.Market.Segments)
+	price, window := w.Market.Prices[item], supplyWindow(w, item)
 	for range OutlookHours(w) * w.TicksPerDay / 24 {
-		price = approachPrice(w, price, fair)
+		later.Tick++
+		s := later.Market.Segments[item]
+		s.Players += (sales - s.Players) / window
+		later.Market.Segments[item] = s
+		price = approachPrice(w, price, FairPrice(&later, item))
 	}
 	return max(MinPrice, price*(10_000-WorldSpreadBPS)/10_000)
 }
@@ -32,7 +66,7 @@ func warnOfPrices(w *World, events *[]Event) {
 		return
 	}
 	for _, item := range SegmentItems {
-		bid, outlook := WorldBid(w, item), PriceOutlook(w, item)
+		bid, outlook := WorldBid(w, item), PriceOutlook(w, item).Bid
 		change := (outlook - bid) * 100 / bid
 		if max(change, -change) < OutlookWarnPercent {
 			continue

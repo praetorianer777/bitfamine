@@ -25,8 +25,10 @@ type Building struct {
 	Progress int64 `json:"progress"`
 	// Setting is the grade a test lab produces, empty meaning commodity, or
 	// the product an assembly line makes, empty meaning dimm.
-	Setting    string `json:"setting,omitempty"`
-	IdleReason string `json:"idle_reason,omitempty"`
+	Setting string `json:"setting,omitempty"`
+	// NextSetting replaces Setting once the construction that allows it is done.
+	NextSetting string `json:"next_setting,omitempty"`
+	IdleReason  string `json:"idle_reason,omitempty"`
 	// Paused stops a producer until its owner resumes it.
 	Paused bool `json:"paused,omitempty"`
 	// ChipCredit is the thousandths of a chip an assembly line took from

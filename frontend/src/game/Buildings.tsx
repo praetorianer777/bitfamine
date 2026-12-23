@@ -175,9 +175,12 @@ function BuildingCard({
 }) {
   const { t, credits, number } = useI18n();
   const d = useDescribe(view.buildings);
-  const [setting, setSetting] = useState(b.setting || defaultSetting(b.kind));
+  const [setting, setSetting] = useState(b.next_setting || b.setting || defaultSetting(b.kind));
   const Icon = buildingIcons[b.kind] ?? Building2;
   const current = b.setting || defaultSetting(b.kind);
+  const chosen = b.next_setting || current;
+  const settingName = (s: string) =>
+    b.kind === "assembly_line" ? d.item(`module:${s}`) : d.grade(s);
   const choices = b.kind === "assembly_line" ? b.allowed_products : b.allowed_grades;
   const field = b.kind === "assembly_line" ? "product" : "grade";
 
@@ -247,9 +250,14 @@ function BuildingCard({
       </div>
       {!b.ready && <Timer b={b} view={view} fetchedAt={fetchedAt} />}
       {output && <p className="text-sm text-muted">{output}</p>}
+      {b.next_setting && (
+        <p className="text-xs text-accent">
+          {t("dashboard.nextSetting", { setting: settingName(b.next_setting) })}
+        </p>
+      )}
       {b.kind === "data_hall" && <UnsoldCompute view={view} />}
       <div className="mt-auto flex flex-wrap items-center gap-2">
-        {(b.kind === "test_lab" || b.kind === "assembly_line") && b.ready && (
+        {(b.kind === "test_lab" || b.kind === "assembly_line") && (
           <>
             <Select
               value={setting}
@@ -259,11 +267,11 @@ function BuildingCard({
             >
               {choices.map((g) => (
                 <option key={g} value={g}>
-                  {b.kind === "assembly_line" ? d.item(`module:${g}`) : d.grade(g)}
+                  {settingName(g)}
                 </option>
               ))}
             </Select>
-            {setting !== current && (
+            {setting !== chosen && (
               <Button
                 size="sm"
                 variant="secondary"

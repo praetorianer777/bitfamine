@@ -26,6 +26,8 @@ export type Building = {
   constructing?: boolean;
   progress: number;
   setting?: string;
+  /** What a lab or line switches to once its construction is done. */
+  next_setting?: string;
   idle_reason?: string;
   paused?: boolean;
   ready: boolean;
@@ -84,6 +86,8 @@ export type MarketRow = {
   wanted: number;
   /** The bid expected in outlook_hours. */
   outlook: number;
+  outlook_low: number;
+  outlook_high: number;
   /** What contracts take from the stock at the coming midnight. */
   reserved: number;
   /** Quoted price at past midnights, oldest first. */

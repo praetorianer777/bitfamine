@@ -98,6 +98,7 @@ export const en = {
     upgrade: "Level {level} · {cost}",
     maxLevel: "maximum level",
     switchTo: "Switch to",
+    nextSetting: "After the upgrade: {setting}",
     buildTitle: "Build something new",
     buildHint:
       "At most {count} constructions run at once; up to {queue} more wait in the build queue and start, paid then, when a site frees. Cancelling a running construction refunds {refund} %.",
@@ -143,7 +144,7 @@ export const en = {
     total: "Total {total}",
     place: "Place order",
     marketHint:
-      "Buy orders lock their money, sell orders their goods, until filled, cancelled or expired ({days} days). The world always trades at its own price and splits scarce amounts evenly between all companies; a lower limit does not put you ahead. The exchange sells nothing below the world's bid, such prices need a contract. Sellers pay a {fee} % fee.",
+      "Buy orders lock their money, sell orders their goods (taken back at midnight if a contract lacks them), until filled, cancelled or expired ({days} days). The world always trades at its own price and splits scarce amounts evenly between all companies; a lower limit does not put you ahead. The exchange sells nothing below the world's bid, such prices need a contract. Sellers pay a {fee} % fee.",
     logTitle: "Company log",
     logEmpty: "Nothing has happened yet.",
     logTime: "D{day} {time}",
@@ -268,7 +269,7 @@ export const en = {
     pauseHint: "A paused building uses no goods, power or engineers. Its maintenance goes on.",
     computeUnsold:
       "At midnight you will have about {offered} compute units; nobody is likely to take {lost} of them, and they are lost.",
-    outlook: "in {hours} h about {price} ({percent} %)",
+    outlook: "in {hours} h about {price} ({percent} %), {low} to {high} depending on sales",
     outlookRise: "{item} is likely to rise: from {bid} to about {outlook} in {hours} h",
     outlookFall: "{item} is likely to fall: from {bid} to about {outlook} in {hours} h",
     eventFrom: "From {when}.",
@@ -633,6 +634,7 @@ export const en = {
       hire_done: "Hired {count}; you now have {engineers} engineers.",
       fire_done: "Let {count} go; you now have {engineers} engineers.",
       configure_done: "{building} now makes {grade}.",
+      configure_later: "{building} will make {grade} after the upgrade.",
       payroll: "Payroll: {amount}.",
       running_costs:
         "Running costs: {amount} (power {power}, maintenance {maintenance}, storage {storage}).",
@@ -1213,7 +1215,7 @@ export const en = {
   },
   shares: {
     title: "Shares and takeovers",
-    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back at a smaller premium, or let allies buy. Each share you hold counts as 1 % of that company's value in the score. Right after buying that is about 80 % of the price: it pays only if the company grows.",
+    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back at a 10 % premium, a day after the purchase at the earliest, or let allies buy. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
     mine: "You hold {own} of your own shares · price {price}",
     subsidiaryOf: "subsidiary of {name}",
     holder: "{name} holds {shares}",

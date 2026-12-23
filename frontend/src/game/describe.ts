@@ -207,7 +207,7 @@ export function useDescribe(buildings: Building[] = []) {
       case "fire_done":
         return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
       case "configure_done":
-        return t("game.events.configure_done", {
+        return t(p.later ? "game.events.configure_later" : "game.events.configure_done", {
           building: buildingName(p.building_id, p.product ? "assembly_line" : "test_lab"),
           grade: p.product ? item(`module:${p.product}`) : grade(p.grade),
         });

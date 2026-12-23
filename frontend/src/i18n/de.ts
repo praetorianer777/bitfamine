@@ -102,6 +102,7 @@ export const de: Messages = {
     upgrade: "Stufe {level} · {cost}",
     maxLevel: "höchste Stufe",
     switchTo: "Umstellen auf",
+    nextSetting: "Nach dem Ausbau: {setting}",
     buildTitle: "Neu bauen",
     buildHint:
       "Höchstens {count} Bauprojekte laufen gleichzeitig; bis zu {queue} weitere warten in der Bauliste und starten, erst dann bezahlt, sobald eine Baustelle frei wird. Wer ein laufendes Projekt abbricht, bekommt {refund} % zurück.",
@@ -149,7 +150,7 @@ export const de: Messages = {
     total: "Gesamt {total}",
     place: "Order aufgeben",
     marketHint:
-      "Kauforders binden ihr Geld, Verkaufsorders ihre Ware, bis sie ausgeführt, storniert oder abgelaufen sind ({days} Tage). Die Welt handelt immer zu ihrem eigenen Preis und teilt knappe Mengen gleich unter allen Firmen auf; ein niedrigeres Limit bringt dich nicht nach vorn. Unter dem Weltgebot verkauft die Börse nichts, solche Preise gehen nur per Vertrag. Verkäufer zahlen {fee} % Gebühr.",
+      "Kauforders binden ihr Geld, Verkaufsorders ihre Ware (fehlt sie für einen Vertrag, wird sie um Mitternacht zurückgeholt), bis sie ausgeführt, storniert oder abgelaufen sind ({days} Tage). Die Welt handelt immer zu ihrem eigenen Preis und teilt knappe Mengen gleich unter allen Firmen auf; ein niedrigeres Limit bringt dich nicht nach vorn. Unter dem Weltgebot verkauft die Börse nichts, solche Preise gehen nur per Vertrag. Verkäufer zahlen {fee} % Gebühr.",
     logTitle: "Firmenprotokoll",
     logEmpty: "Bisher ist nichts passiert.",
     logTime: "T{day} {time}",
@@ -275,7 +276,7 @@ export const de: Messages = {
       "Pausiert verbraucht das Gebäude keine Ware, keinen Strom und keine Engineers. Die Wartung läuft weiter.",
     computeUnsold:
       "Um Mitternacht hast du etwa {offered} Recheneinheiten; {lost} davon nimmt dir voraussichtlich niemand ab, sie verfallen.",
-    outlook: "in {hours} h etwa {price} ({percent} %)",
+    outlook: "in {hours} h etwa {price} ({percent} %), je nach Verkäufen {low} bis {high}",
     outlookRise: "{item} dürfte steigen: von {bid} auf etwa {outlook} in {hours} h",
     outlookFall: "{item} dürfte fallen: von {bid} auf etwa {outlook} in {hours} h",
     eventFrom: "Ab {when}.",
@@ -646,6 +647,7 @@ export const de: Messages = {
       hire_done: "{count} eingestellt; du hast jetzt {engineers} Engineers.",
       fire_done: "{count} entlassen; du hast jetzt {engineers} Engineers.",
       configure_done: "{building} fertigt jetzt {grade}.",
+      configure_later: "{building} fertigt nach dem Ausbau {grade}.",
       payroll: "Gehälter: {amount}.",
       running_costs:
         "Betriebskosten: {amount} (Strom {power}, Wartung {maintenance}, Lager {storage}).",
@@ -1238,7 +1240,7 @@ export const de: Messages = {
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile ohne Aufschlag zurückkaufen, frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf sind das rund 80 % des Preises: Es lohnt sich nur, wenn die Firma wächst.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit 10 % Aufschlag zurückkaufen, frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",

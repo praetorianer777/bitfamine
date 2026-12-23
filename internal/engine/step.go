@@ -313,38 +313,71 @@ func fire(w *World, c *Company, p Params) (map[string]any, error) {
 	return map[string]any{"count": count, "engineers": c.Engineers}, nil
 }
 
+// configure sets what a lab or line makes. What only a level under way or in
+// the queue allows is set once that level is built; until then the building
+// must not run on it, or cancelling the construction would leave a low level
+// making it.
 func configure(w *World, c *Company, p Params) (map[string]any, error) {
 	id, err := intParam(p, "building_id", 1, 1<<31)
 	if err != nil {
 		return nil, err
 	}
 	b := c.Building(id)
-	if b != nil && b.Kind == "assembly_line" {
-		product, err := choiceParam(p, "product", Products)
-		if err != nil {
-			return nil, err
-		}
-		if b.Level < Recipes[product].MinLevel {
-			return nil, reject("level_too_low")
-		}
-		b.Setting = product
-		return map[string]any{"building_id": b.ID, "product": product}, nil
-	}
-	if b == nil || b.Kind != "test_lab" {
+	field, choices := "grade", Grades
+	switch {
+	case b != nil && b.Kind == "assembly_line":
+		field, choices = "product", Products
+	case b == nil || b.Kind != "test_lab":
 		return nil, reject("invalid_building_id")
 	}
-	grade, err := choiceParam(p, "grade", Grades)
+	setting, err := choiceParam(p, field, choices)
 	if err != nil {
 		return nil, err
 	}
-	if b.Level < MinTestLabLevel[grade] {
+	if SettingLevel(b.Kind, setting) > c.PlannedLevel(b) {
 		return nil, reject("level_too_low")
 	}
-	if grade != cmp.Or(b.Setting, "commodity") {
+	payload := map[string]any{"building_id": b.ID, field: setting}
+	current := cmp.Or(b.Setting, map[string]string{"grade": "commodity", "product": "dimm"}[field])
+	if b.Constructing && setting == current {
+		b.NextSetting = ""
+		return payload, nil
+	}
+	if b.Constructing || SettingLevel(b.Kind, setting) > b.Level {
+		b.NextSetting = setting
+		payload["later"] = true
+		return payload, nil
+	}
+	if b.Kind == "test_lab" && setting != current {
 		b.DownUntil = max(b.DownUntil, w.Time+SwitchDowntimeSeconds/w.SpeedFactor())
 	}
-	b.Setting = grade
-	return map[string]any{"building_id": b.ID, "grade": grade}, nil
+	b.Setting, b.NextSetting = setting, ""
+	return payload, nil
+}
+
+// SettingLevel is the least level at which a building of kind can run on the
+// setting.
+func SettingLevel(kind, setting string) int64 {
+	if kind == "assembly_line" {
+		return max(1, Recipes[setting].MinLevel)
+	}
+	return max(1, MinTestLabLevel[setting])
+}
+
+// PlannedLevel is the building's level once all its constructions are done.
+func (c *Company) PlannedLevel(b *Building) int64 { return b.Level + c.QueuedUpgrades(b.ID) }
+
+func (b *Building) applyNextSetting() {
+	if b.NextSetting != "" && SettingLevel(b.Kind, b.NextSetting) <= b.Level {
+		b.Setting, b.NextSetting = b.NextSetting, ""
+	}
+}
+
+// dropNextSetting forgets a setting that no construction leads to anymore.
+func (c *Company) dropNextSetting(b *Building) {
+	if b.NextSetting != "" && SettingLevel(b.Kind, b.NextSetting) > c.PlannedLevel(b) {
+		b.NextSetting = ""
+	}
 }
 
 // pause stops a producer until resume: it uses no goods, power or engineers,

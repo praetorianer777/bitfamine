@@ -727,7 +727,7 @@ func rules(archetype string, speed int64) string {
 		percent(engine.BrandBPSPerLevel), engine.PlanningPercentPerLevel)
 	fmt.Fprintf(&b, "- A campaign wins you customers who buy one item from you only, a day %d %% of the world's demand for it, for %d days. It pays when you have more of the item than the world takes from you, and is wasted otherwise.\n",
 		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed))
-	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay %d %% more than it is worth, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
+	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay at least %d %% more than that, and more the more of its shares others already hold, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
 		engine.TakeoverPremium)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay*speed))

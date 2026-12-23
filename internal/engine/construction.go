@@ -74,6 +74,7 @@ func advance(w *World, at int64, events *[]Event) {
 		}
 		w.Time = max(w.Time, b.ReadyAt)
 		b.Constructing = false
+		b.applyNextSetting()
 		emit(events, w, "building_completed", c.ID, map[string]any{
 			"building_id": b.ID, "kind": b.Kind, "level": b.Level, "at": b.ReadyAt,
 		})
@@ -274,6 +275,7 @@ func cancelConstruction(w *World, c *Company, p Params) (map[string]any, error) 
 	b.Level--
 	b.Constructing = false
 	b.ReadyAt = w.Time
+	c.dropNextSetting(b)
 	return payload, nil
 }
 
@@ -288,5 +290,8 @@ func cancelQueued(_ *World, c *Company, p Params) (map[string]any, error) {
 	}
 	q := c.Queue[i]
 	c.Queue = slices.Delete(c.Queue, i, i+1)
+	if b := c.Building(q.BuildingID); b != nil {
+		c.dropNextSetting(b)
+	}
 	return map[string]any{"queue_id": id, "kind": q.Kind, "building_id": q.BuildingID}, nil
 }

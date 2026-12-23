@@ -503,12 +503,13 @@ type loadView struct {
 
 type buildingView struct {
 	engine.Building
-	Ready         bool     `json:"ready"`
-	SecondsLeft   int64    `json:"seconds_left"`
-	Producer      bool     `json:"producer"`
-	UpgradeCost   *int64   `json:"upgrade_cost"`
+	Ready       bool   `json:"ready"`
+	SecondsLeft int64  `json:"seconds_left"`
+	Producer    bool   `json:"producer"`
+	UpgradeCost *int64 `json:"upgrade_cost"`
+	// AllowedGrades are what a test lab can make at its planned level.
 	AllowedGrades []string `json:"allowed_grades"`
-	// AllowedProducts are what an assembly line of its level can make.
+	// AllowedProducts are what an assembly line can make at its planned level.
 	AllowedProducts []string `json:"allowed_products"`
 	// Outputs are at the round's speed. OutputPerDay is wafers made by a fab, wafers tested by a test lab,
 	// modules made by an assembly line.
@@ -553,8 +554,11 @@ type marketRow struct {
 	// Demand is what the world buys a day, Wanted what it still takes now.
 	Demand int64 `json:"demand"`
 	Wanted int64 `json:"wanted"`
-	// Outlook is the bid expected in the outlook hours of the rules.
-	Outlook int64 `json:"outlook"`
+	// Outlook is the bid expected in the outlook hours of the rules, between
+	// OutlookLow and OutlookHigh depending on what companies sell.
+	Outlook     int64 `json:"outlook"`
+	OutlookLow  int64 `json:"outlook_low"`
+	OutlookHigh int64 `json:"outlook_high"`
 	// Reserved is what contracts take from the stock at the coming midnight.
 	Reserved int64 `json:"reserved"`
 	// History is the quoted price at past midnights, oldest first.
@@ -721,14 +725,14 @@ func buildView(w *engine.World, companyID int64) roundView {
 				view.Production.Modules[cmp.Or(b.Setting, "dimm")] += row.OutputPerDay
 			}
 			for _, p := range engine.Products {
-				if engine.Recipes[p].MinLevel <= b.Level {
+				if engine.SettingLevel(b.Kind, p) <= c.PlannedLevel(&b) {
 					row.AllowedProducts = append(row.AllowedProducts, p)
 				}
 			}
 		}
 		if b.Kind == "test_lab" {
 			for _, grade := range engine.Grades {
-				if engine.MinTestLabLevel[grade] <= b.Level {
+				if engine.SettingLevel(b.Kind, grade) <= c.PlannedLevel(&b) {
 					row.AllowedGrades = append(row.AllowedGrades, grade)
 				}
 			}
@@ -766,10 +770,11 @@ func buildView(w *engine.World, companyID int64) roundView {
 			Stock:     c.Amount(item),
 			Demand:    engine.Demand(w, item),
 			Wanted:    engine.WorldAvailable(w, item, "buy"),
-			Outlook:   engine.PriceOutlook(w, item),
 			Reserved:  w.Reserved(c, item),
 			History:   append([]int64{}, w.Market.History[item]...),
 		}
+		outlook := engine.PriceOutlook(w, item)
+		row.Outlook, row.OutlookLow, row.OutlookHigh = outlook.Bid, outlook.Low, outlook.High
 		if last, ok := w.Market.LastTrade[item]; ok {
 			row.Last = &last
 		}

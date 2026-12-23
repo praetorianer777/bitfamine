@@ -47,6 +47,8 @@ function Outlook({ row, hours }: { row: MarketRow; hours: number }) {
       {t("dashboard.outlook", {
         hours: number(hours),
         price: credits(row.outlook),
+        low: credits(row.outlook_low),
+        high: credits(row.outlook_high),
         percent: `${percent > 0 ? "+" : ""}${number(percent)}`,
       })}
     </p>
