@@ -173,6 +173,7 @@ func expire(w *World, events *[]Event) {
 // the daily rate each tick refills exactly one day's volume per day without
 // rounding loss.
 func refillBuckets(w *World) {
+	refillCampaigns(w)
 	for _, item := range Items {
 		rates := map[string]int64{"buy": Demand(w, item), "sell": OutsideSupply(w, item)}
 		for _, side := range Sides {
@@ -269,6 +270,9 @@ func fillFromWorld(w *World, item string, events *[]Event) {
 			}
 			return o.Price < price
 		})
+		if side == "sell" {
+			orders = sellToCampaigns(w, item, price, orders, events)
+		}
 		shares := worldShares(w, orders, WorldAvailable(w, item, worldSide))
 		for _, o := range orders {
 			amount := min(o.Amount, shares[o.CompanyID])
@@ -284,6 +288,30 @@ func fillFromWorld(w *World, item string, events *[]Event) {
 			worldTraded(w, item, worldSide, amount)
 		}
 	}
+}
+
+// sellToCampaigns fills sell orders from the customers of their company's
+// campaign, before the company gets its share of everyone else's demand. It
+// returns the orders with units left.
+func sellToCampaigns(w *World, item string, price int64, orders []*Order, events *[]Event) []*Order {
+	return slices.DeleteFunc(orders, func(o *Order) bool {
+		k := RunningCampaign(w, item, o.CompanyID)
+		if k == nil {
+			return false
+		}
+		if n := min(o.Amount, k.Room/w.TicksPerDay); n > 0 {
+			settle(w, item, n, price, nil, o, events)
+			k.Room -= n * w.TicksPerDay
+			soldToWorld(w, item, n)
+		}
+		return o.Amount == 0
+	})
+}
+
+func soldToWorld(w *World, item string, units int64) {
+	s := w.Market.Segments[item]
+	s.Flow += units
+	w.Market.Segments[item] = s
 }
 
 // worldShares splits the available units evenly between the companies with
@@ -318,13 +346,10 @@ func worldShares(w *World, orders []*Order, available int64) map[int64]int64 {
 
 func worldTraded(w *World, item, side string, amount int64) {
 	w.Market.WorldBuckets[bucketKey(side, item)] -= amount * w.TicksPerDay
-	s := w.Market.Segments[item]
-	if side == "buy" {
-		s.Flow += amount
-	} else {
-		s.Flow -= amount
+	if side == "sell" {
+		amount = -amount
 	}
-	w.Market.Segments[item] = s
+	soldToWorld(w, item, amount)
 }
 
 func settle(w *World, item string, amount, price int64, bid, ask *Order, events *[]Event) {

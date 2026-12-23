@@ -738,7 +738,7 @@ func TestACampaignMakesTheNews(t *testing.T) {
 	}
 	running := 0
 	for _, k := range view["campaigns"].([]any) {
-		if k.(map[string]any)["company"] != nil {
+		if k.(map[string]any)["end_tick"] != nil {
 			running++
 		}
 	}

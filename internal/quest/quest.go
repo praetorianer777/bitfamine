@@ -152,6 +152,9 @@ func (o Opportunity) Terms(w *engine.World, difficulty int64) engine.Terms {
 	t.ExitFee = t.Value() * ExitFeePercent / 100
 	if o.Player.Capital < 2*engine.DailyCosts(w, o.Player).Total {
 		t.PrepayBPS = WeakCashPrepayBPS
+		if t.Prepayment() > o.NPC.Capital {
+			t.PrepayBPS = 0
+		}
 	}
 	return t
 }

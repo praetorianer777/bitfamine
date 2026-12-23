@@ -235,7 +235,12 @@ export type RoundView = {
     bought_today: number;
     paid?: number;
     notices: Record<string, number>;
-    value?: number;
+    /** What the first 1, 2, 3… shares cost to buy, or to buy back your own. */
+    costs: number[];
+    /** What those shares of a rival would count in the score at once. */
+    counts?: number[];
+    /** What your holding counts now. */
+    stake?: number;
   }[];
   gray: {
     id: number;
@@ -289,8 +294,8 @@ export type RoundView = {
     start_tick: number;
     end_tick: number;
   }[];
-  /** What a campaign costs per item, and the one running for it. */
-  campaigns: { item: string; cost: number; company?: number; end_tick?: number }[];
+  /** Per item: what a campaign costs, what its customers buy a day, when your own ends. */
+  campaigns: { item: string; cost: number; units: number; end_tick?: number; rivals: number[] }[];
   companies: CompanyRef[];
   /** Running totals of the round, by item. */
   progress: {
@@ -369,11 +374,8 @@ export type RoundView = {
     gray_test_cost: number;
     max_shares_per_day: number;
     control_shares: number;
-    buy_back_premium: number;
-    min_share_price: number;
     notice_shares: number;
     notice_days: number;
-    share_premium: number;
     campaign_percent: number;
     campaign_days: number;
     consortium_cost: number;

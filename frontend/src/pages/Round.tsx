@@ -764,7 +764,7 @@ function News({ view }: { view: RoundView }) {
                   {t("campaign.news", {
                     name: String(e.payload.name ?? ""),
                     item: d.item(String(e.payload.item ?? "")),
-                    percent: String(e.payload.percent ?? ""),
+                    units: String(e.payload.units ?? ""),
                     days: String(e.payload.days ?? ""),
                   })}
                 </span>

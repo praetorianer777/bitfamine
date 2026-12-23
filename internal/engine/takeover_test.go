@@ -6,13 +6,13 @@ func TestATakeoverAndTheWayBack(t *testing.T) {
 	w := newTestWorld(t)
 	w.Company(1).Capital = 10_000_000 * Credit
 	buy := func(n int64) Action { return act(1, "buy_shares", Params{"target_id": int64(2), "shares": n}) }
-	price := SharePrice(w, w.Company(2))
+	cost := ShareCost(w, w.Company(2), 10)
 	targetCash := w.Company(2).Capital
 	w, events := Step(w, []Action{buy(10)})
-	if got := reasons(events); len(got) != 0 || w.Company(2).Shares[1] != 10 || w.Company(2).Capital != targetCash+10*price {
+	if got := reasons(events); len(got) != 0 || w.Company(2).Shares[1] != 10 || w.Company(2).Capital != targetCash+cost {
 		t.Fatalf("buy %v, shares %v", got, w.Company(2).Shares)
 	}
-	if SharePrice(w, w.Company(2)) <= price {
+	if ShareCost(w, w.Company(2), 10) <= cost {
 		t.Error("the price did not rise with the outside holding")
 	}
 	if _, events = Step(w, []Action{buy(1)}); len(reasons(events)) != 1 || reasons(events)[0] != "share_limit" {
@@ -68,8 +68,8 @@ func TestTheTargetNeverLosesByASale(t *testing.T) {
 		}
 		w.Tick += NoticeDays * tpd
 	}
-	attack := SharePrice(w, w.Company(2))
-	if defense := BuyBackPrice(w, w.Company(2), 1); defense >= attack {
+	attack := ShareCost(w, w.Company(2), 1)
+	if defense := BuyBackCost(w, w.Company(2), 1); defense >= attack {
 		t.Errorf("buying back costs %d, attacking %d", defense, attack)
 	}
 }
@@ -126,5 +126,72 @@ func TestTheCostOfAStakeFollowsItsSize(t *testing.T) {
 	}
 	if got := w.Company(1).StakeCost[2]; got != paid-paid*4/10 {
 		t.Errorf("cost %d after 4 of 10 went back, want %d", got, paid-paid*4/10)
+	}
+}
+
+func TestABlockOfSharesCostsTheSameAsItsSlices(t *testing.T) {
+	world := func() *World {
+		w := newTestWorld(t)
+		w.Speed = 5
+		w.Company(1).Capital = 10_000_000 * Credit
+		w.Company(2).Capital = 1_000_000 * Credit
+		return w
+	}
+	buy := func(w *World, n int64) {
+		if _, err := buyShares(w, w.Company(1), Params{"target_id": int64(2), "shares": n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := func(w *World, n int64) {
+		if _, err := buyBack(w, w.Company(2), Params{"shares": n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	block, slices := world(), world()
+	buy(block, 24)
+	for range 24 {
+		buy(slices, 1)
+	}
+	if a, b := block.Company(1).Capital, slices.Company(1).Capital; a-b > Credit || b-a > Credit {
+		t.Errorf("a block leaves the buyer %d, slices %d", a, b)
+	}
+	back(block, 24)
+	for range 24 {
+		back(slices, 1)
+	}
+	if a, b := block.Company(2).Capital, slices.Company(2).Capital; a-b > Credit || b-a > Credit {
+		t.Errorf("buying back a block leaves %d, slices %d", a, b)
+	}
+}
+
+func TestABlockOfSharesIsNoFreeMoney(t *testing.T) {
+	for n := int64(1); n <= NoticeShares; n++ {
+		w := newTestWorld(t)
+		w.Speed = 5
+		buyer, target := w.Company(1), w.Company(2)
+		buyer.Capital, target.Capital = 10_000_000*Credit, 1_000_000*Credit
+		cost := ShareCost(w, target, n)
+		if _, err := buyShares(w, buyer, Params{"target_id": target.ID, "shares": n}); err != nil {
+			t.Fatal(err)
+		}
+		if stake := ShareValue(w, target) * n / TotalShares; stake >= cost*9/10 {
+			t.Errorf("%d shares cost %d and count %d at once", n, cost, stake)
+		}
+		if back := BuyBackCost(w, target, n); back >= cost {
+			t.Errorf("%d shares bought for %d are bought back for %d", n, cost, back)
+		}
+	}
+}
+
+func TestStakesCountInTheSharePrice(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 1_000_000 * Credit
+	w.Company(2).Capital = 1_000_000 * Credit
+	before := ShareValue(w, w.Company(1))
+	if _, err := buyShares(w, w.Company(1), Params{"target_id": int64(2), "shares": int64(10)}); err != nil {
+		t.Fatal(err)
+	}
+	if after := ShareValue(w, w.Company(1)); after < before*95/100 {
+		t.Errorf("money moved into a stake cut the share value from %d to %d", before, after)
 	}
 }

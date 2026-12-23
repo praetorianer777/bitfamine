@@ -54,8 +54,8 @@ The world has three customer segments. Each has a demand in units per day for it
 |---|---|---|---|---|
 | Consumer (PCs, phones) | Consumer DIMM | 1,500 | 27 cr | high (1.5) |
 | Server (cloud, enterprise) | Server RDIMM | 800 | 68 cr | medium (1.0) |
-| AI (training clusters) | HBM stack | 120 | 280 cr | low (0.5) |
-| AI compute | Compute unit-days | 3,000 | 9 cr | low (0.5) |
+| AI (training clusters) | HBM stack | 120 | 280 cr | low (0.67) |
+| AI compute | Compute unit-days | 3,000 | 9 cr | low (0.67) |
 | Industrial (chips) | Chips, per grade | as WorldDailyVolume today | as BasePrices today | high (1.5) |
 
 The base demand of a segment scales with the number of companies in the round (×1 at 6 companies, linear), so small and large rounds behave alike.
@@ -68,7 +68,7 @@ Each segment keeps a rolling supply: what players and NPCs sold into it over the
 fair = reference × (demand / supply) ^ (1 / elasticity)      clamped to [0.25, 4] × reference
 ```
 
-The quoted price moves 5 % of the way to the fair price each game hour. Selling more than the segment wants pushes the fair price down at once. When supply falls back, the price recovers within days, not never. Inelastic segments (AI) swing harder, which is what a shortage game wants.
+The quoted price moves 2 % of the way to the fair price each game hour, times the round's speed. At 5 % and an elasticity of 0.5 for AI goods, HBM jumped from 83 to 29 cr within a third of a day in a played round, and the final ranking was a lottery. Selling more than the segment wants pushes the fair price down at once. When supply falls back, the price recovers within days, not never. Inelastic segments (AI) swing harder, which is what a shortage game wants.
 
 The world bid and ask are a spread of 5 % around the quoted price, as today. The world still buys only up to its demand per day. What it does not take stays in the order book until it expires.
 
@@ -236,8 +236,8 @@ A spy sent after research copies one level of the program in which the target is
 
 In a played round the leaders held a third of their value in cash late on: the world's demand was full and nothing worth buying was left. Two things take that money:
 
-- **Campaign** (internal/engine/campaign.go): `campaign {item}` raises the world's demand for one item, compute included, by 20 % for 3 days (divided by the round's speed, at least one day). It costs 80 % of the extra sales it can bring at the bid. One campaign per item runs at a time, and it is public. Every seller gains, so it pays only for a company with roughly two fifths of the sales or more, and rivals can ride along.
-- **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Up to about 25 shares a purchase counts for some 80 to 90 % of its price at once and gains when the company grows; the way to 51 costs more and buys control. The company page shows both figures and what the holdings have cost.
+- **Campaign** (internal/engine/campaign.go): `campaign {item}` wins the company customers of its own. For 3 days (divided by the round's speed, at least one day) they buy, from it alone, 20 % of the world's demand for the item a day, compute included, on top of its share of everyone else's demand. It costs 60 % of what they can buy at the bid. It pays for a company with more goods than the world takes from it and is wasted otherwise. A first version raised the demand for all sellers; since the world splits its demand evenly, no player ever held enough of a market for that to pay.
+- **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Right after buying that is about 80 % of the price, so a stake pays only when the company grows.
 
 Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 

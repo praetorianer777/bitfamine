@@ -2,18 +2,19 @@ package engine
 
 import "slices"
 
-// Campaigns (docs/ECONOMY.md §9.2): a company pays to raise the world's demand
-// for one item for a while. Everyone who sells the item gains, so a campaign
-// pays only for a company that sells much of it, and rivals can ride along.
+// Campaigns (docs/ECONOMY.md §9.2): a company pays to win customers of its own
+// for one item. For a while they buy from it what comes on top of its share of
+// the world's demand. That turns idle cash and unsold goods into sales; with
+// nothing left to sell it is wasted.
 
 const (
+	// CampaignPercent of the world's demand is what the customers buy a day.
 	CampaignPercent = 20
 	// CampaignDays is how long a campaign runs at speed 1.
 	CampaignDays = 3
-	// CampaignCostPercent of the extra sales it can bring is what a campaign
-	// costs. More sales come with a better price, so a company with about two
-	// fifths of the sales breaks even.
-	CampaignCostPercent = 80
+	// CampaignCostPercent of what the customers can buy at the bid is what a
+	// campaign costs.
+	CampaignCostPercent = 60
 )
 
 // Campaign is a company's campaign for an item.
@@ -22,6 +23,10 @@ type Campaign struct {
 	Item      string `json:"item"`
 	StartTick int64  `json:"start_tick"`
 	EndTick   int64  `json:"end_tick"`
+	// Room is what the customers may still buy now, in units scaled by
+	// ticks_per_day like the world's buckets. Compute, sold once a day, does
+	// without: see CampaignPerDay.
+	Room int64 `json:"room,omitempty"`
 }
 
 func (k Campaign) Active(tick int64) bool { return k.StartTick <= tick && tick < k.EndTick }
@@ -33,27 +38,42 @@ func CampaignLength(w *World) int64 {
 	return max(1, (CampaignDays+speed-1)/speed)
 }
 
+// CampaignPerDay is how many units the customers of a campaign buy a day.
+func CampaignPerDay(w *World, item string) int64 { return Demand(w, item) * CampaignPercent / 100 }
+
 // CampaignCost is what a campaign for the item costs now.
 func CampaignCost(w *World, item string) int64 {
-	extra := Demand(w, item) * CampaignPercent * CampaignLength(w) / 100
-	return max(Credit, extra*WorldBid(w, item)*CampaignCostPercent/100)
+	return max(Credit, CampaignPerDay(w, item)*CampaignLength(w)*WorldBid(w, item)*CampaignCostPercent/100)
 }
 
-// RunningCampaign is the campaign running for the item, or nil.
-func RunningCampaign(w *World, item string) *Campaign {
+// RunningCampaign is the company's campaign running for the item, or nil.
+func RunningCampaign(w *World, item string, companyID int64) *Campaign {
 	for i := range w.Market.Campaigns {
-		if k := &w.Market.Campaigns[i]; k.Item == item && k.Active(w.Tick) {
+		if k := &w.Market.Campaigns[i]; k.Item == item && k.CompanyID == companyID && k.Active(w.Tick) {
 			return k
 		}
 	}
 	return nil
 }
 
-func campaignPercent(w *World, item string) int64 {
-	if RunningCampaign(w, item) == nil {
-		return 0
+func runningCampaigns(w *World, item string) int64 {
+	var n int64
+	for _, k := range w.Market.Campaigns {
+		if k.Item == item && k.Active(w.Tick) {
+			n++
+		}
 	}
-	return CampaignPercent
+	return n
+}
+
+// refillCampaigns lets the campaigns' customers want another tick's worth.
+// What they do not get now they still want later, until the campaign ends.
+func refillCampaigns(w *World) {
+	for i := range w.Market.Campaigns {
+		if k := &w.Market.Campaigns[i]; k.Item != Compute && k.Active(w.Tick) {
+			k.Room += CampaignPerDay(w, k.Item)
+		}
+	}
 }
 
 func campaign(w *World, c *Company, p Params) (map[string]any, error) {
@@ -64,7 +84,7 @@ func campaign(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if RunningCampaign(w, item) != nil {
+	if RunningCampaign(w, item, c.ID) != nil {
 		return nil, reject("campaign_running")
 	}
 	cost := CampaignCost(w, item)
@@ -75,7 +95,7 @@ func campaign(w *World, c *Company, p Params) (map[string]any, error) {
 	k := Campaign{CompanyID: c.ID, Item: item, StartTick: w.Tick, EndTick: w.Tick + days*w.TicksPerDay}
 	w.Market.Campaigns = append(slices.DeleteFunc(w.Market.Campaigns,
 		func(old Campaign) bool { return !old.Active(w.Tick) }), k)
-	return map[string]any{"item": item, "percent": int64(CampaignPercent), "days": days, "cost": cost,
+	return map[string]any{"item": item, "units": CampaignPerDay(w, item), "days": days, "cost": cost,
 		publicKey: Event{Tick: w.eventTick(), Kind: "campaign_started", CompanyID: c.ID, Public: true,
-			Payload: map[string]any{"name": c.Name, "item": item, "percent": int64(CampaignPercent), "days": days}}}, nil
+			Payload: map[string]any{"name": c.Name, "item": item, "units": CampaignPerDay(w, item), "days": days}}}, nil
 }
