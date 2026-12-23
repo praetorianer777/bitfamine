@@ -133,7 +133,6 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                         size="sm"
                         variant="ghost"
                         disabled={view.company.capital < (r.costs[n - 1] ?? 0)}
-                        title={t("shares.counts", { value: credits(r.counts?.[n - 1] ?? 0) })}
                         onClick={() =>
                           act("buy_shares", {
                             target_id: r.id,
@@ -142,7 +141,12 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                           })
                         }
                       >
-                        +{n} · {credits(r.costs[n - 1] ?? 0)}
+                        <span>
+                          +{n} · {credits(r.costs[n - 1] ?? 0)}
+                          <span className="block text-[0.68rem] font-normal text-muted">
+                            {t("shares.counts", { value: credits(r.counts?.[n - 1] ?? 0) })}
+                          </span>
+                        </span>
                       </Button>
                     ))}
                 </span>

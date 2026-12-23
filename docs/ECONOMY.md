@@ -168,14 +168,14 @@ The total value is `units_per_day × days × price`.
 
 At every midnight, before salaries, the engine goes through each active contract whose first delivery is due:
 
-1. It moves `min(units_per_day, seller's stock)` from the seller to the buyer. Goods in open sell orders do not count, because they are already held for the order.
+1. It moves `min(units_per_day, seller's stock)` from the seller to the buyer. If the stock is short, goods come back from the seller's own sell orders, the dearest first: in two played rounds goods waiting in an order cost sellers a penalty they did not see coming.
 2. The buyer pays for the delivered units, minus the prepaid share. A buyer without money goes into the red, as with salaries.
 3. For every missing unit the seller pays `penalty_per_unit` to the buyer.
 4. A delivery with a shortfall extends the run of shortfalls, and a full one resets it. Once the run reaches `breach_after`, the contract is **broken**:
    - The seller pays the `exit_fee`.
    - The seller refunds the prepayment for the deliveries not yet made.
    - The seller loses 3 reputation points.
-5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000) and no other contract between the two brought it reputation in the last 3 days.
+5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000; what counts is the company value at signing if that is lower) and no other contract between the two brought it reputation in the last 3 days.
 
 What a company owes at the coming midnight is held back from its own test labs and assembly lines.
 
@@ -237,7 +237,7 @@ A spy sent after research copies one level of the program in which the target is
 In a played round the leaders held a third of their value in cash late on: the world's demand was full and nothing worth buying was left. Two things take that money:
 
 - **Campaign** (internal/engine/campaign.go): `campaign {item}` wins the company customers of its own. For 3 days (divided by the round's speed, at least one day) they buy, from it alone, 20 % of the world's demand for the item a day, compute included, on top of its share of everyone else's demand. It costs 60 % of what they can buy at the bid. It pays for a company with more goods than the world takes from it and is wasted otherwise. A first version raised the demand for all sellers; since the world splits its demand evenly, no player ever held enough of a market for that to pay.
-- **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Right after buying that is about 80 % of the price, so a stake pays only when the company grows.
+- **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Right after buying, a stake counts less than it cost: about 80 % while the target holds all its shares, under 60 % once others hold a third. So a stake pays only when the company grows.
 
 Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
@@ -248,7 +248,8 @@ In two played rounds the leaders ended with more than a million credits and noth
 ### 9.4 Pausing and outlooks
 
 - `pause` and `resume` stop and restart a producer. While paused it uses no goods, power or engineers; maintenance goes on. Without it players fired engineers to stop a lab that turned wafers into cheaper chips.
-- Every price shows where it will be in 24 hours (less in faster rounds, at least 8) if demand and sales stay as they are. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
+- Every price shows where it will be in 24 hours (less in faster rounds, at least 8) if companies go on selling what they sold in the last such period, and a range for 50 % of the world's demand more or less. The first version kept the averaged supply fixed; in round 6 that said 214 for HBM stacks and 357 came, because nobody was selling anymore. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
+- A lab or line can be set to what only the level under way or in the queue allows. It switches when that level is done; cancelling the construction drops the choice.
 - Halls warn before midnight when the world will not take all of the day's compute.
 
 ## 10. Score

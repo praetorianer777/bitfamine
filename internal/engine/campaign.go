@@ -92,7 +92,13 @@ func campaign(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	days := CampaignLength(w)
-	k := Campaign{CompanyID: c.ID, Item: item, StartTick: w.Tick, EndTick: w.Tick + days*w.TicksPerDay}
+	end := w.Tick + days*w.TicksPerDay
+	if item == Compute {
+		// It covers the next sales, one a day. A campaign bought right after
+		// midnight would otherwise end just before the first of them.
+		end = (w.Tick/w.TicksPerDay+days)*w.TicksPerDay + 1
+	}
+	k := Campaign{CompanyID: c.ID, Item: item, StartTick: w.Tick, EndTick: end}
 	w.Market.Campaigns = append(slices.DeleteFunc(w.Market.Campaigns,
 		func(old Campaign) bool { return !old.Active(w.Tick) }), k)
 	return map[string]any{"item": item, "units": CampaignPerDay(w, item), "days": days, "cost": cost,

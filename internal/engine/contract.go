@@ -88,6 +88,10 @@ type Contract struct {
 	// party reputation.
 	SellerEarned bool `json:"seller_earned,omitempty"`
 	BuyerEarned  bool `json:"buyer_earned,omitempty"`
+	// SellerThreshold and BuyerThreshold are the parties' ReputationThreshold
+	// at signing. 0 in contracts signed before it was kept.
+	SellerThreshold int64 `json:"seller_threshold,omitempty"`
+	BuyerThreshold  int64 `json:"buyer_threshold,omitempty"`
 }
 
 const (
@@ -296,6 +300,7 @@ func acceptOffer(w *World, c *Company, p Params) (map[string]any, error) {
 	day := w.Tick / w.TicksPerDay
 	contract := Contract{ID: w.NewID(), Terms: t, SignedTick: w.Tick, Status: ContractActive,
 		FirstTick: (day + 1 + t.StartInDays) * w.TicksPerDay, Prepaid: prepay, Quest: o.Quest,
+		SellerThreshold: ReputationThreshold(w, seller), BuyerThreshold: ReputationThreshold(w, buyer),
 		Dumped: t.Item != Compute && t.Price < DumpingLine(w, t.Item)}
 	w.Contracts = append(w.Contracts, contract)
 	removeOffer(w, o.ID)
@@ -391,9 +396,23 @@ func (k *Contract) earned(companyID int64) bool {
 	return companyID == k.Terms.Seller && k.SellerEarned || companyID == k.Terms.Buyer && k.BuyerEarned
 }
 
+// threshold is what the contract must be worth to earn the party reputation:
+// what it was at signing, so that growing does not devalue a running contract.
+func (k *Contract) threshold(w *World, party *Company) int64 {
+	signed := k.BuyerThreshold
+	if party.ID == k.Terms.Seller {
+		signed = k.SellerThreshold
+	}
+	now := ReputationThreshold(w, party)
+	if signed == 0 {
+		return now
+	}
+	return min(signed, now)
+}
+
 // earnsReputation tells whether fulfilling k raises the party's reputation.
 func earnsReputation(w *World, k *Contract, party *Company) bool {
-	if k.Terms.Value() < ReputationThreshold(w, party) {
+	if k.Terms.Value() < k.threshold(w, party) {
 		return false
 	}
 	for i := range w.Contracts {
@@ -434,6 +453,28 @@ func (w *World) OfferBlocked(o *Offer) string {
 	return ""
 }
 
+// takeFromOrders moves up to units of the item from the company's sell orders
+// back into its stock, the dearest first as they are the least likely to sell.
+func takeFromOrders(w *World, c *Company, item string, units int64) {
+	for units > 0 {
+		var from *Order
+		for i := range w.Market.Orders {
+			o := &w.Market.Orders[i]
+			if o.CompanyID == c.ID && o.Side == "sell" && o.Item == item && o.Amount > 0 && (from == nil || o.Price > from.Price) {
+				from = o
+			}
+		}
+		if from == nil {
+			break
+		}
+		n := min(units, from.Amount)
+		from.Amount -= n
+		c.Add(item, n)
+		units -= n
+	}
+	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.Amount <= 0 })
+}
+
 // deliverContracts carries out every due delivery; it runs at midnight before
 // salaries, so a delivery's money counts for the payroll.
 func deliverContracts(w *World, events *[]Event) {
@@ -453,6 +494,9 @@ func deliverContracts(w *World, events *[]Event) {
 			units = available
 			seller.Compute -= units
 		} else {
+			if short := t.UnitsPerDay - seller.Amount(t.Item); short > 0 {
+				takeFromOrders(w, seller, t.Item, short)
+			}
 			if short := t.UnitsPerDay - seller.Amount(t.Item); short > 0 {
 				coverFromConsortium(w, seller, t.Item, short, t.Price, events)
 			}

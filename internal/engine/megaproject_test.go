@@ -50,7 +50,7 @@ func TestAPriceUnderPressureMakesTheNewsBeforeItMoves(t *testing.T) {
 	w := newMarketWorld(t)
 	w.Market.Prices[hbm] = BasePrices[hbm] / 3
 	before := w.Market.Prices[hbm]
-	want := PriceOutlook(w, hbm)
+	want := PriceOutlook(w, hbm).Bid
 	w, events := run(w, tpd/24, nil)
 	news := kindsOf(events, "price_outlook")
 	if len(news) != 1 || news[0].Payload["item"] != hbm {

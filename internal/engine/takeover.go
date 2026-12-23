@@ -24,6 +24,8 @@ const (
 	MinSharePrice   = 10 * Credit
 	// TakeoverPremium percent over their worth is what buyers pay.
 	TakeoverPremium = 25
+	// BuyBackPremium percent over their worth is what buying shares back costs.
+	BuyBackPremium = 10
 	// NoticeShares is the holding that is announced and starts the wait.
 	NoticeShares     = 25
 	NoticeDays       = 3
@@ -73,13 +75,14 @@ func ShareCost(w *World, c *Company, n int64) int64 {
 }
 
 // BuyBackCost is what the company pays for n of its shares, the reverse of
-// ShareCost without the premium: with one, being bought back within hours paid
-// the holder more than any factory did. Priced share by share, a block costs
+// ShareCost with a smaller premium. The holder cannot refuse, so it gets more
+// than the shares are worth; the lock on young shares (FreeShares) keeps
+// rivals from living off it. Priced share by share, a block costs
 // the same as its slices.
 func BuyBackCost(w *World, c *Company, n int64) int64 {
 	value, own, cost := ShareValue(w, c), c.OwnShares(), int64(0)
 	for range n {
-		price := max(MinSharePrice, value/(own+1))
+		price := max(MinSharePrice, value/(own+1)) * (100 + BuyBackPremium) / 100
 		cost, value, own = cost+price, max(0, value-price), own+1
 	}
 	return cost

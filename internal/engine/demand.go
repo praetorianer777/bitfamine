@@ -25,6 +25,9 @@ type Segment struct {
 	// Players is what companies sold to the world minus what they bought from it,
 	// per day in milli-units, averaged over SupplyWindowDays.
 	Players int64 `json:"players"`
+	// Recent is Players averaged over only the last OutlookHours: it tells
+	// where Players is heading.
+	Recent int64 `json:"recent"`
 	// Flow is the net units companies sold to the world in the current tick.
 	Flow int64 `json:"flow,omitempty"`
 }
@@ -162,6 +165,7 @@ func settleSegments(w *World) {
 	for _, item := range SegmentItems {
 		s := w.Market.Segments[item]
 		s.Players += (s.Flow*w.TicksPerDay*1000 - s.Players) / supplyWindow(w, item)
+		s.Recent += (s.Flow*w.TicksPerDay*1000 - s.Recent) / max(1, OutlookHours(w)*w.TicksPerDay/24)
 		s.Flow = 0
 		w.Market.Segments[item] = s
 
