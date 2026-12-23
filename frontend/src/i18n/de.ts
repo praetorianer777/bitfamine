@@ -366,7 +366,7 @@ export const de: Messages = {
       assembly_line:
         "Baut {output} Module am Tag aus Chips: DIMMs, RDIMMs und ab Stufe 2 HBM-Stacks. Platinen und Interposer kauft es selbst zu.",
       data_hall:
-        "Hat {capacity} Plätze für Server-RDIMMs (2 Rechenleistung am Tag) und HBM-Stacks (12). Rechenleistung geht um Mitternacht an Verträge und den KI-Markt; 2 % der Module verschleißen täglich.",
+        "Hat {capacity} Plätze für Server-RDIMMs (2 Rechenleistung am Tag) und HBM-Stacks (12). Rechenleistung geht um Mitternacht an Verträge und den KI-Markt; {wear} % der Module verschleißen täglich.",
     },
     archetypeInfo: {
       fab_startup:

@@ -242,6 +242,15 @@ func TestSpeedScalesProductionAndDemand(t *testing.T) {
 	normal := readyCompany(newTestWorld(t), 1, "fab")
 	fast := normal.Clone()
 	fast.Speed = 5
+	// The cycle runs faster too, so only the start of the round is comparable.
+	start, fastStart := normal.Clone(), fast.Clone()
+	start.Tick, fastStart.Tick = 0, 0
+	if d := Demand(fastStart, Wafer) - 5*Demand(start, Wafer); d < 0 || d > 5 {
+		t.Fatalf("demand %d at speed 5, %d at speed 1", Demand(fastStart, Wafer), Demand(start, Wafer))
+	}
+	if d := FairPrice(fastStart, Wafer) - FairPrice(start, Wafer); d < -1 || d > 1 {
+		t.Fatalf("fair price %d at speed 5, %d at speed 1", FairPrice(fastStart, Wafer), FairPrice(start, Wafer))
+	}
 	before := normal.Company(1).Stats.Produced[Wafer]
 	normal, _ = run(normal, tpd, nil)
 	fast, _ = run(fast, tpd, nil)
@@ -249,11 +258,5 @@ func TestSpeedScalesProductionAndDemand(t *testing.T) {
 	fastMade := fast.Company(1).Stats.Produced[Wafer] - before
 	if made == 0 || fastMade != 5*made {
 		t.Fatalf("wafers %d at speed 1, %d at speed 5", made, fastMade)
-	}
-	if d := Demand(fast, Wafer) - 5*Demand(normal, Wafer); d < 0 || d > 5 {
-		t.Fatalf("demand %d at speed 5, %d at speed 1", Demand(fast, Wafer), Demand(normal, Wafer))
-	}
-	if d := FairPrice(fast, Wafer) - FairPrice(normal, Wafer); d < -1 || d > 1 {
-		t.Fatalf("fair price %d at speed 5, %d at speed 1", FairPrice(fast, Wafer), FairPrice(normal, Wafer))
 	}
 }

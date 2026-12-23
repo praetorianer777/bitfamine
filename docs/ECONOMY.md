@@ -78,9 +78,10 @@ The world also produces: foreign fabs supply 90 % of each segment's demand at ro
 
 ### 4.4 Cycles and events
 
-- **Trend:** consumer demand stays flat, server grows 0.5 % a day, AI grows 2 % a day.
+- **Trend:** consumer demand stays flat, server grows 0.5 % a day, AI grows 2 % a day and compute 3 %. No segment grows beyond four times its start volume.
 - **Cycle:** each segment follows a slow wave of ±20 % with a period of 12 to 20 days and a random phase from the round seed. Booms and busts do not hit all segments at once.
 - **Events** from the world event catalog (#15) shift the demand or outside supply of one segment by at most ±30 % for a few days. The LLM writes the story, and the engine picks the numbers within these bounds.
+- All of this runs at the **round's speed**, like production: at speed 5 a day brings five days of trend, of the cycle, of price reaction and of the outside suppliers' answer. Only compute, which is sold once a day at any speed, keeps its three-day average, so that every sale still counts at the next midnight.
 - The **Courier** reports the trend, so players can read the market before it turns.
 
 ## 5. Archetypes
@@ -111,7 +112,7 @@ A data center hall holds modules that are installed in it. Installed modules lea
 - one installed server RDIMM yields 2 compute units a day (1 left a full hall of RDIMMs below its power bill)
 - one installed HBM stack yields 12 compute units a day
 
-Installed modules wear out: 2 % fail per day and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
+Installed modules wear out: 2 % fail per day, times the round's speed, and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
 
 ## 6. Running costs
 
