@@ -85,6 +85,7 @@ func demandMilli(w *World, item string) int64 {
 	scaled := s.Demand * w.SpeedFactor() * playerCompanies(w) / ReferenceCompanies
 	scaled = scaled * (1000 + CycleAmplitudePercent*CyclePermille(w, item)/100) / 1000
 	scaled = scaled * (100 + EventPercent(w, EventDemand, item)) / 100
+	scaled = scaled * (100 + campaignPercent(w, item)) / 100
 	return scaled * (10_000 + SentimentBPS(w, item)) / 10_000
 }
 

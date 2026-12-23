@@ -54,6 +54,7 @@ type roundView struct {
 	Advisor *advisor.Note `json:"advisor"`
 	// WorldEvents are the world events running now.
 	WorldEvents []engine.WorldEvent `json:"world_events"`
+	Campaigns   []campaignView      `json:"campaigns"`
 	Companies   []companyRef        `json:"companies"`
 	Rules       rules               `json:"rules"`
 	Production  production          `json:"production"`
@@ -291,6 +292,26 @@ func consortiumViews(w *engine.World, companyID int64) []consortiumView {
 	return out
 }
 
+type campaignView struct {
+	Item string `json:"item"`
+	Cost int64  `json:"cost"`
+	// Company runs a campaign for the item until EndTick, 0 for none.
+	Company int64 `json:"company,omitempty"`
+	EndTick int64 `json:"end_tick,omitempty"`
+}
+
+func campaignViews(w *engine.World) []campaignView {
+	out := []campaignView{}
+	for _, item := range engine.SegmentItems {
+		v := campaignView{Item: item, Cost: engine.CampaignCost(w, item)}
+		if k := engine.RunningCampaign(w, item); k != nil {
+			v.Company, v.EndTick = k.CompanyID, k.EndTick
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
 type shareView struct {
 	ID      int64           `json:"id"`
 	Name    string          `json:"name"`
@@ -298,6 +319,8 @@ type shareView struct {
 	Own     int64           `json:"own"`
 	Holders map[int64]int64 `json:"holders"`
 	Parent  int64           `json:"parent,omitempty"`
+	// Paid is what the viewer paid for the shares it holds of this company.
+	Paid int64 `json:"paid,omitempty"`
 	// BoughtToday is how many shares of this company the viewer bought today.
 	BoughtToday int64 `json:"bought_today"`
 	// Notices maps holders whose holding was announced to the tick from
@@ -326,6 +349,9 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 			if end := engine.NoticeEnds(w, c, id); end > 0 {
 				v.Notices[id] = end
 			}
+		}
+		if me != nil {
+			v.Paid = me.StakeCost[c.ID]
 		}
 		if me != nil && me.SharesDay.Day == day {
 			v.BoughtToday = me.SharesDay.Bought[c.ID]
@@ -524,6 +550,9 @@ type rules struct {
 	MinSharePrice     int64             `json:"min_share_price"`
 	NoticeShares      int64             `json:"notice_shares"`
 	NoticeDays        int64             `json:"notice_days"`
+	SharePremium      int64             `json:"share_premium"`
+	CampaignPercent   int64             `json:"campaign_percent"`
+	CampaignDays      int64             `json:"campaign_days"`
 	ConsortiumCost    int64             `json:"consortium_cost"`
 	MaxMembers        int               `json:"max_members"`
 	RumorPlantCost    int64             `json:"rumor_plant_cost"`
@@ -550,6 +579,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			InterestBPS: c.InterestBPS() * w.SpeedFactor(), RedDays: c.RedDays, ReleaseDay: c.ReleaseDay,
 			Morale: c.Morale(), Security: c.Security, SecurityCost: securityCost(c)},
 		Orders:      []engine.Order{},
+		Campaigns:   campaignViews(w),
 		WorldEvents: append([]engine.WorldEvent{}, engine.ActiveEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
@@ -749,6 +779,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		MinSharePrice:     engine.MinSharePrice,
 		NoticeShares:      engine.NoticeShares,
 		NoticeDays:        engine.NoticeLength(w),
+		SharePremium:      engine.TakeoverPremium,
+		CampaignPercent:   engine.CampaignPercent,
+		CampaignDays:      engine.CampaignLength(w),
 		ConsortiumCost:    engine.ConsortiumCost,
 		MaxMembers:        engine.MaxConsortiumMembers,
 		RumorPlantCost:    engine.HostileCost(w, c, engine.RumorPlantCost),

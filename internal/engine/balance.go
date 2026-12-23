@@ -61,7 +61,7 @@ var HallModules = []string{Module("rdimm"), Module("hbm_stack")}
 
 // WearBPSPerDay of the installed modules, times the round's speed, fail every
 // midnight.
-const WearBPSPerDay = 200
+const WearBPSPerDay = 150
 
 var Archetypes = []string{"fab_startup", "module_assembler", "broker", "data_center"}
 
@@ -88,7 +88,7 @@ const (
 	HireCost                   = 300 * Credit
 	SalaryPerDay               = 50 * Credit
 	MaxConcurrentConstructions = 2
-	MaxQueuedConstructions     = 5
+	MaxQueuedConstructions     = 10
 	MaxBuildingLevel           = 5
 	// BuildTimeGrowthPercent is how much longer each level takes than the one
 	// before.
@@ -172,7 +172,7 @@ var Buildings = map[string]BuildingSpec{
 	"fab": {Cost: 6_000 * Credit, BuildMinutes: 60, PowerKW: 1_000, Engineers: 2,
 		OutputPerDay: 85},
 	"test_lab": {Cost: 3_000 * Credit, BuildMinutes: 30, PowerKW: 500, Engineers: 1,
-		OutputPerDay: 60},
+		OutputPerDay: 55},
 	"assembly_line": {Cost: 3_500 * Credit, BuildMinutes: 40, PowerKW: 400, Engineers: 2,
 		OutputPerDay: 200},
 	// Capacity is the module slots per level.

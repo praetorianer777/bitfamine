@@ -52,8 +52,8 @@ func TestHallsTurnInstalledModulesIntoCompute(t *testing.T) {
 
 	w, _ = run(w, 4*tpd, nil)
 	for _, b := range w.Company(1).Buildings {
-		if b.ID == hall && (b.Installed[Module("hbm_stack")] != 9 || b.Installed[Module("rdimm")] != 37) {
-			t.Errorf("after five days %v (wear %v), want 2 %% a day worn", b.Installed, b.Wear)
+		if b.ID == hall && (b.Installed[Module("hbm_stack")] != 10 || b.Installed[Module("rdimm")] != 38) {
+			t.Errorf("after five days %v (wear %v), want 1.5 %% a day worn", b.Installed, b.Wear)
 		}
 	}
 }
@@ -117,8 +117,8 @@ func TestWearFollowsTheRoundSpeed(t *testing.T) {
 	}
 	w, _ = run(w, tpd, nil)
 	for _, b := range w.Company(1).Buildings {
-		if b.ID == hall && b.Installed[Module("rdimm")] != 45 {
-			t.Errorf("%d of 50 modules left after a day at speed 5, want 45", b.Installed[Module("rdimm")])
+		if b.ID == hall && b.Installed[Module("rdimm")] != 47 {
+			t.Errorf("%d of 50 modules left after a day at speed 5, want 47", b.Installed[Module("rdimm")])
 		}
 	}
 }
