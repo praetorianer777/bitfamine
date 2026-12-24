@@ -25,7 +25,9 @@ func install(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	free := Buildings[b.Kind].Capacity*c.PlannedLevel(b) - b.InstalledModules()
+	// A full hall may have as many modules again waiting: they replace worn ones,
+	// which players otherwise had to reorder every day.
+	free := Buildings[b.Kind].Capacity * c.PlannedLevel(b)
 	for _, n := range b.ToInstall {
 		free -= n
 	}

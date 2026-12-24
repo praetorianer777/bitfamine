@@ -279,6 +279,9 @@ export const de: Messages = {
     hallOutput: "{installed} von {slots} Plätzen belegt · {compute} Rechenleistung pro Tag",
     installWhat: "Welche Module einbauen",
     install: "{n} einbauen",
+    installSpare: "{n} als Ersatz vormerken",
+    installSpareHint:
+      "Die Halle ist voll. Vorgemerkte Module bleiben im Lager und ersetzen verschlissene von selbst.",
     upgradeHint:
       "Eine Stufe bringt die Grundleistung noch einmal, für 90 % des Preises eines neuen Gebäudes, dauert aber länger.",
     shortfall: "Dafür fehlen dir dann {missing}. Ohne sie läuft eine Anlage nur zum Teil.",
@@ -1227,6 +1230,9 @@ export const de: Messages = {
     none: "Gerade keine Ausschreibung. Sie beginnen zur Mitte der Runde und kommen dann jede Nacht.",
     order: "{units} × {item}",
     points: "{points} Punkte",
+    upTo: "bis zu {points} Punkte",
+    pointsAt:
+      "Zu diesem Preis {points} Punkte. Alle {all} gibt es ab {price}, darunter anteilig weniger.",
     until: "Gebote bis {when}, Lieferung bis {due}",
     terms: "Höchstens {max} je Stück · Weltgebot jetzt {bid} · Kaution {deposit}",
     canDeliver: "Aus Lager und Produktion hättest du bis dahin etwa {units}.",
@@ -1374,7 +1380,7 @@ export const de: Messages = {
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile zurückkaufen, bis zu 10 % teurer, als sie dir in der Wertung einbringen; sind sie stark gestiegen, teilt ihr euch den Gewinn. Das geht frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Am letzten Tag der Runde kauft niemand mehr Anteile anderer, und der Rückkauf ist ohne Wartezeit möglich. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile zurückkaufen, bis zu 10 % teurer, als sie dir in der Wertung einbringen; sind sie stark gestiegen, teilt ihr euch den Gewinn. Was du zurückkaufst, geht vom Tageslimit des Halters ab. Das geht frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Am letzten Tag der Runde kauft niemand mehr Anteile anderer, und der Rückkauf ist ohne Wartezeit möglich. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",

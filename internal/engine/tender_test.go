@@ -10,7 +10,7 @@ func tenderWorld(t *testing.T) (*World, *Tender) {
 	t.Helper()
 	w := newTestWorld(t)
 	w.EndTick = 10 * tpd
-	w.Tenders = []Tender{{ID: w.NewID(), Item: Chip("server"), Units: 100, MaxPrice: 5_000, Deposit: 1_000 * Credit,
+	w.Tenders = []Tender{{ID: w.NewID(), Item: Chip("server"), Units: 100, MaxPrice: 5_000, Reference: 4_000, Deposit: 1_000 * Credit,
 		BidsUntil: w.Tick + 10, DueTick: w.Tick + 20}}
 	for i := range w.Companies {
 		w.Companies[i].Capital = 100_000 * Credit
@@ -71,7 +71,7 @@ func TestTheCheapestBidWinsAndDeliversFromStock(t *testing.T) {
 	w.Company(1).Add(o.Item, 45)
 	w, events = Step(w, nil)
 	c := w.Company(1)
-	if len(kindsOf(events, "tender_delivered")) != 1 || c.Tenders != 1 || c.Reputation != reputation+TenderReputation ||
+	if len(kindsOf(events, "tender_delivered")) != 1 || c.TenderBPS != 7_500 || c.Reputation != reputation+TenderReputation ||
 		c.Amount(o.Item) != 5 || c.Capital < before+40*3_000+o.Deposit-Credit {
 		t.Errorf("company %+v", c)
 	}
@@ -87,7 +87,7 @@ func TestAFailedTenderCostsTheDepositAndReputation(t *testing.T) {
 	reputation := w.Company(1).Reputation
 	w, events := run(w, 20, nil)
 	c := w.Company(1)
-	if len(kindsOf(events, "tender_failed")) != 1 || c.Tenders != 0 || c.Reputation != reputation-TenderFailedReputation ||
+	if len(kindsOf(events, "tender_failed")) != 1 || c.TenderBPS != 0 || c.Reputation != reputation-TenderFailedReputation ||
 		deposits(w, c) != 0 || Value(w, c) > value-o.Deposit+Credit {
 		t.Errorf("company %+v", c)
 	}
@@ -147,5 +147,25 @@ func TestAnUnawardedTenderReturnsTheDeposits(t *testing.T) {
 	w, events := run(w, 9, nil)
 	if got := w.Company(1).Capital; len(kindsOf(events, "tender_empty")) != 1 || got < capital-10*Credit {
 		t.Errorf("tender %+v, %d left of %d", o, got, capital)
+	}
+}
+
+func TestCheapTendersBringPartOfThePoints(t *testing.T) {
+	o := Tender{Reference: 4_000}
+	for price, want := range map[int64]int64{1_000: 2_500, 4_000: 10_000, 5_000: 10_000} {
+		if got := o.PointsBPS(price); got != want {
+			t.Errorf("%d at %d, want %d", got, price, want)
+		}
+	}
+}
+
+func TestCanDeliverLeavesOutWhatContractsTake(t *testing.T) {
+	w, o := tenderWorld(t)
+	o.DueTick = w.Tick + 2*tpd
+	w.Company(1).Add(o.Item, 100)
+	w.Contracts = []Contract{{ID: 5, Status: ContractActive, FirstTick: tpd,
+		Terms: Terms{Seller: 1, Buyer: 2, Item: o.Item, UnitsPerDay: 10, Days: 5}}}
+	if got := o.CanDeliver(w, w.Company(1)); got != 80 {
+		t.Errorf("%d units, want 80", got)
 	}
 }

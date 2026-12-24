@@ -16,6 +16,7 @@ function Bid({ view, act, o }: { view: RoundView; act: Act; o: Tender }) {
   );
   const cents = Math.round(Number(price) * 100);
   const valid = cents > 0 && cents <= o.max_price;
+  const points = Math.floor(o.points * Math.min(1, cents / o.reference));
   return (
     <>
       <p className="text-xs text-muted">
@@ -28,6 +29,15 @@ function Bid({ view, act, o }: { view: RoundView; act: Act; o: Tender }) {
       <p className={`text-xs ${o.can_deliver < o.units ? "text-warn" : "text-good"}`}>
         {t("tender.canDeliver", { units: number(o.can_deliver) })}
       </p>
+      {valid && (
+        <p className="text-xs text-muted">
+          {t("tender.pointsAt", {
+            points: number(points),
+            all: number(o.points),
+            price: credits(o.reference),
+          })}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="number"
@@ -91,7 +101,15 @@ function Row({ view, act, o }: { view: RoundView; act: Act; o: Tender }) {
               {delivered >= o.units ? t("tender.done") : t("tender.failed")}
             </Badge>
           )}
-          <Badge tone="hot">{t("tender.points", { points: number(o.points) })}</Badge>
+          <Badge tone="hot">
+            {t(o.winner_name ? "tender.points" : "tender.upTo", {
+              points: number(
+                o.winner_name
+                  ? Math.floor(o.points * Math.min(1, (o.price ?? 0) / o.reference))
+                  : o.points,
+              ),
+            })}
+          </Badge>
         </span>
       </div>
       {o.open ? (

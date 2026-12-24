@@ -23,8 +23,8 @@ const (
 	HBMWeight        = 2
 	ProjectPoints    = 250
 	ReputationPoints = 75
-	// TenderPoints go to whoever delivers all tenders of the round, in equal
-	// parts per tender.
+	// TenderPoints go to whoever delivers all tenders of the round at the
+	// world's price or above, in equal parts per tender.
 	TenderPoints  = 100
 	MaxReputation = 100
 )
@@ -233,7 +233,7 @@ func Compute(w *engine.World) Result {
 				s.ProjectPoints += StagePoints(part) * paid / engine.MegaprojectCost(part)
 			}
 		}
-		s.TenderPoints = min(TenderPoints, TenderPoints*c.Tenders/tenderParts(w))
+		s.TenderPoints = min(TenderPoints, TenderPoints*c.TenderBPS/(10_000*tenderParts(w)))
 		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints + s.TenderPoints
 	}
 

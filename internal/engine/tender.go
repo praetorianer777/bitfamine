@@ -44,7 +44,10 @@ type Tender struct {
 	Item  string `json:"item"`
 	Units int64  `json:"units"`
 	// MaxPrice is the highest price per unit a bid may ask.
-	MaxPrice  int64 `json:"max_price"`
+	MaxPrice int64 `json:"max_price"`
+	// Reference is the world's bid at the announcement. An order won at that
+	// price or above brings all its points, a cheaper one its part of them.
+	Reference int64 `json:"reference"`
 	Deposit   int64 `json:"deposit"`
 	Tick      int64 `json:"tick"`
 	BidsUntil int64 `json:"bids_until"`
@@ -61,6 +64,16 @@ type Tender struct {
 
 // Open tells whether the tender still takes bids.
 func (t Tender) Open(w *World) bool { return !t.Closed && t.Winner == 0 && w.Tick < t.BidsUntil }
+
+// PointsBPS is the part of the points an order brings at the price. With all of
+// them at any price, tenders were auctions of points: in rounds 15 and 16 they
+// went for as little as a third of the world's price.
+func (t Tender) PointsBPS(price int64) int64 {
+	if t.Reference <= 0 {
+		return 10_000
+	}
+	return min(10_000, 10_000*price/t.Reference)
+}
 
 // Missing is how many units the winner still has to deliver.
 func (t Tender) Missing() int64 { return t.Units - t.Delivered }
@@ -112,7 +125,7 @@ func announceTenders(w *World, events *[]Event) {
 		items = slices.Delete(items, i, i+1)
 		units := max(1, roundUnits(Demand(w, item)*TenderDemandPercent/100))
 		most := max(MinPrice, WorldBid(w, item)*TenderMaxPercent/100)
-		t := Tender{ID: w.NewID(), Item: item, Units: units, MaxPrice: most, Tick: w.Tick,
+		t := Tender{ID: w.NewID(), Item: item, Units: units, MaxPrice: most, Reference: WorldBid(w, item), Tick: w.Tick,
 			Deposit:   units * most * TenderDepositPercent / 100,
 			BidsUntil: w.Tick + w.TicksPerDay/TenderBidPart, DueTick: w.Tick + TenderDays*w.TicksPerDay}
 		w.Tenders = append(w.Tenders, t)
@@ -269,7 +282,7 @@ func settleTender(w *World, t *Tender, c *Company, events *[]Event) {
 	kind := "tender_delivered"
 	if t.Missing() == 0 {
 		c.Capital += t.Deposit
-		c.Tenders++
+		c.TenderBPS += t.PointsBPS(t.Price)
 		c.Reputation = clampReputation(c.Reputation + TenderReputation)
 	} else {
 		kind = "tender_failed"
@@ -294,12 +307,19 @@ func deposits(w *World, c *Company) int64 {
 
 // CanDeliver estimates how many units the company can have for the tender when
 // it is due: its stock and what its buildings make until then beyond what the
-// others use of it.
+// others use of it, less what its contracts take.
 func (t Tender) CanDeliver(w *World, c *Company) int64 {
 	units := c.Amount(t.Item)
 	for _, o := range w.Market.Orders {
 		if o.CompanyID == c.ID && o.Side == "sell" && o.Item == t.Item {
 			units += o.Amount
+		}
+	}
+	for i := range w.Contracts {
+		k := &w.Contracts[i]
+		if k.Status == ContractActive && k.Terms.Seller == c.ID && k.Terms.Item == t.Item && k.FirstTick <= t.DueTick {
+			from := max(w.Tick/w.TicksPerDay*w.TicksPerDay, k.FirstTick-w.TicksPerDay)
+			units -= k.Terms.UnitsPerDay * min(k.Terms.Days-k.Deliveries, (t.DueTick-from)/w.TicksPerDay)
 		}
 	}
 	var perDay int64

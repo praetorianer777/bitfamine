@@ -508,6 +508,7 @@ type tenderView struct {
 	Mine       bool   `json:"mine"`
 	WinnerName string `json:"winner_name,omitempty"`
 	Points     int64  `json:"points"`
+	// Points is what the order brings at the reference price or above.
 	// Bid is what the world pays now, CanDeliver what the viewer would have
 	// for the order in time if it changed nothing.
 	Bid        int64 `json:"bid"`

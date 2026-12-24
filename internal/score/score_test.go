@@ -159,13 +159,13 @@ func TestSellingBackWhatWasBoughtIsNoMarketShare(t *testing.T) {
 
 func TestDeliveredTendersBringPoints(t *testing.T) {
 	w := world(t, "fab_startup", "broker")
-	w.Companies[0].Tenders = 1
+	w.Companies[0].TenderBPS = 10_000
 	w.EndTick = 4 * w.TicksPerDay
 	if got := byID(Compute(w), 1).TenderPoints; got != 25 || got != PointsPerTender(w) {
 		t.Errorf("the only tender of a short round brings %d points", got)
 	}
 	w.EndTick = 35 * w.TicksPerDay
-	w.Companies[0].Tenders = engine.PlannedTenders(w)
+	w.Companies[0].TenderBPS = 10_000 * engine.PlannedTenders(w)
 	if got := byID(Compute(w), 1); got.TenderPoints != TenderPoints || got.Score < TenderPoints {
 		t.Errorf("all tenders bring %d points", got.TenderPoints)
 	}

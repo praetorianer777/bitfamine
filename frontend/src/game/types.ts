@@ -287,6 +287,8 @@ export type RoundView = {
     item: string;
     units: number;
     max_price: number;
+    /** From this price on the order brings all its points, below only its part. */
+    reference: number;
     deposit: number;
     bids_until: number;
     due_tick: number;
