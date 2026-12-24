@@ -396,9 +396,14 @@ function InstallForm({ b, view, act }: { b: Building; view: RoundView; act: Act 
   const [item, setItem] = useState(modules.find((m) => held(m) > 0) ?? modules[0] ?? "");
   const total = (of?: Record<string, number>) => Object.values(of ?? {}).reduce((a, n) => a + n, 0);
   const waiting = total(b.to_install);
-  const room = b.slots - total(b.installed) - waiting;
+  const free = Math.max(0, b.slots - total(b.installed) - waiting);
+  const room = b.slots - waiting;
   const [wanted, setWanted] = useState("");
-  const amount = Math.min(room, Number.parseInt(wanted, 10) || held(item) || room);
+  const amount = Math.min(
+    room,
+    Number.parseInt(wanted, 10) ||
+      (free > 0 ? Math.min(held(item), free) || free : held(item) || 1),
+  );
   return (
     <>
       {waiting > 0 && (
@@ -440,11 +445,11 @@ function InstallForm({ b, view, act }: { b: Building; view: RoundView; act: Act 
           <Button
             size="sm"
             variant="secondary"
-            title={t("dashboard.installHint")}
+            title={t(free > 0 ? "dashboard.installHint" : "dashboard.installSpareHint")}
             disabled={amount < 1}
             onClick={() => act("install", { building_id: b.id, item, amount })}
           >
-            {t("dashboard.install", { n: number(amount) })}
+            {t(free > 0 ? "dashboard.install" : "dashboard.installSpare", { n: number(amount) })}
           </Button>
         </>
       )}

@@ -247,3 +247,15 @@ func TestFreshSharesCannotBeBoughtBackForADay(t *testing.T) {
 		t.Error("bought back the fresh shares")
 	}
 }
+
+func TestSharesBoughtBackUseUpTheDailyLimit(t *testing.T) {
+	w := newTestWorld(t)
+	c, holder := w.Company(1), w.Company(2)
+	c.Capital, holder.Capital = 1_000_000*Credit, 1_000_000*Credit
+	c.Shares = map[int64]int64{2: 20}
+	buy := func(n int64) Action { return act(2, "buy_shares", Params{"target_id": int64(1), "shares": n}) }
+	w, events := Step(w, []Action{act(1, "buy_back", Params{"shares": int64(8)}), buy(3), buy(2)})
+	if got := reasons(events); len(got) != 1 || got[0] != "share_limit" || w.Company(1).Shares[2] != 14 {
+		t.Errorf("refused %v, holding %d", got, w.Company(1).Shares[2])
+	}
+}

@@ -128,6 +128,11 @@ type ShareLot struct {
 	Tick   int64 `json:"tick"`
 }
 
+// lockTicks is how long bought shares are locked. A purchase happens in the tick
+// after the order, so a full day from there would end one tick after the buyer's
+// day is over: three players of round 16 were refused at the time they had noted.
+func lockTicks(w *World) int64 { return w.TicksPerDay - 1 }
+
 // FreeShares is how many of the holder's shares the company can buy back now.
 // Those bought within the last day are locked. Each purchase locks only its
 // own shares, or an attacker could shield a holding by adding to it daily. On
@@ -139,7 +144,7 @@ func FreeShares(w *World, c *Company, holder int64) int64 {
 		return free
 	}
 	for _, l := range c.Lots {
-		if l.Holder == holder && w.Tick-l.Tick < w.TicksPerDay {
+		if l.Holder == holder && w.Tick-l.Tick < lockTicks(w) {
 			free -= l.Shares
 		}
 	}
@@ -153,8 +158,8 @@ func UnlockTick(w *World, c *Company, holder int64) int64 {
 		return 0
 	}
 	for _, l := range c.Lots {
-		if l.Holder == holder && w.Tick-l.Tick < w.TicksPerDay {
-			return l.Tick + w.TicksPerDay
+		if l.Holder == holder && w.Tick-l.Tick < lockTicks(w) {
+			return l.Tick + lockTicks(w)
 		}
 	}
 	return 0
@@ -267,10 +272,7 @@ func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 		c.StakeCost = map[int64]int64{}
 	}
 	c.StakeCost[target.ID] += cost
-	if c.SharesDay.Day != day || c.SharesDay.Bought == nil {
-		c.SharesDay = SharesDay{Day: day, Bought: map[int64]int64{}}
-	}
-	c.SharesDay.Bought[target.ID] = bought + n
+	c.countShares(w, target.ID, n)
 	out := map[string]any{"target_id": target.ID, "target": target.Name, "buyer": c.Name, "shares": n, "price": cost / n,
 		"cost": cost, "held": target.Shares[c.ID], notifyKey: target.ID, notifyKindKey: "shares_bought_by"}
 	if target.ParentID == 0 && target.Shares[c.ID] >= ControlShares {
@@ -313,6 +315,10 @@ func buyBack(w *World, c *Company, p Params) (map[string]any, error) {
 	seller := w.Company(holder)
 	if seller != nil {
 		seller.Capital += cost
+		// What was bought back uses up the holder's daily limit: buying the same
+		// shares again at once, at the price the buy-back had lowered, was a money
+		// pump in round 16.
+		seller.countShares(w, c.ID, n)
 		if paid, ok := seller.StakeCost[c.ID]; ok {
 			seller.StakeCost[c.ID] = paid - paid*n/c.Shares[holder]
 		}
@@ -373,7 +379,15 @@ func againstParent(c *Company, a Action) bool {
 	return err == nil && id == c.ParentID
 }
 
-// SharesDay counts the shares a company bought today, per target.
+func (c *Company) countShares(w *World, target, n int64) {
+	if day := w.Tick / w.TicksPerDay; c.SharesDay.Day != day || c.SharesDay.Bought == nil {
+		c.SharesDay = SharesDay{Day: day, Bought: map[int64]int64{}}
+	}
+	c.SharesDay.Bought[target] += n
+}
+
+// SharesDay counts the shares a company bought today, or had bought back from
+// it, per target.
 type SharesDay struct {
 	Day    int64           `json:"day"`
 	Bought map[int64]int64 `json:"bought,omitempty"`

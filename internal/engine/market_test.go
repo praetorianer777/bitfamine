@@ -530,3 +530,19 @@ func TestAStandingOrderKeepsModulesThatWaitForAHall(t *testing.T) {
 		t.Errorf("%d stacks kept, want 24", got)
 	}
 }
+
+func TestALooseLimitPaysNoMoreThanTheWorldAsksOfEveryone(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Company(2).Capital = 100_000 * Credit
+	ask := WorldAsk(w, hbm)
+	w.Market.WorldBuckets = map[string]int64{}
+	bid := Order{ID: 1, CompanyID: 2, Item: hbm, Side: "buy", Price: 2 * ask, Amount: 5, PlacedTick: 1, ExpiresAt: 1 << 40}
+	sell := Order{ID: 2, CompanyID: 1, Item: hbm, Side: "sell", Price: 1, Amount: 5, PlacedTick: 2, ExpiresAt: 1 << 40}
+	w.Market.Orders = []Order{bid, sell}
+	before := w.Company(2).Capital
+	var events []Event
+	matchPlayers(w, hbm, &events)
+	if got := w.Company(2).Capital - before; got != 5*ask || w.Company(2).Amount(hbm) != 5 {
+		t.Errorf("%d refunded of %d, want %d", got, 10*ask, 5*ask)
+	}
+}

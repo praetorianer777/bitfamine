@@ -385,7 +385,9 @@ func matchPlayers(w *World, item string, events *[]Event) {
 		if earlier(bid, ask) {
 			resting = bid
 		}
-		price := max(resting.Price, WorldBid(w, item))
+		// With the world sold out, a loose limit on a buy order once paid 390 for
+		// what the world had just asked 343 for.
+		price := max(min(resting.Price, max(ask.Price, WorldAsk(w, item))), WorldBid(w, item))
 		settle(w, item, min(bid.Amount, ask.Amount), price, bid, ask, events)
 		if bid.Amount == 0 {
 			bids = bids[1:]

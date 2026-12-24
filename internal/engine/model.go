@@ -158,8 +158,9 @@ type Company struct {
 	Betrayer bool `json:"betrayer,omitempty"`
 	// GrayLots are gray market purchases whose quality has not shown yet.
 	GrayLots []GrayLot `json:"gray_lots,omitempty"`
-	// Tenders counts the tenders the company won and delivered in full.
-	Tenders int64 `json:"tenders,omitempty"`
+	// TenderBPS adds up, over the tenders the company delivered in full, the
+	// part of the points each brings (Tender.PointsBPS).
+	TenderBPS int64 `json:"tender_bps,omitempty"`
 	// Distrust is how much an NPC corporation distrusts each company that
 	// tried to manipulate it.
 	Distrust map[int64]int64 `json:"distrust,omitempty"`

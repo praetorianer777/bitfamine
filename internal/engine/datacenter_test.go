@@ -28,8 +28,10 @@ func TestHallsTurnInstalledModulesIntoCompute(t *testing.T) {
 	w, events := Step(w, []Action{
 		act(1, "install", Params{"building_id": hall, "item": Module("hbm_stack"), "amount": 10}),
 		act(1, "install", Params{"building_id": hall, "item": Module("rdimm"), "amount": 41}),
-		act(1, "install", Params{"building_id": hall, "item": Module("rdimm"), "amount": 40}),
+		act(1, "install", Params{"building_id": hall, "item": Module("rdimm"), "amount": 60}),
+		act(1, "install", Params{"building_id": hall, "item": Module("rdimm"), "amount": 1}),
 		act(1, "install", Params{"building_id": hall, "item": Module("dimm"), "amount": 1}),
+		act(1, "cancel_install", Params{"building_id": hall}),
 	})
 	if got := reasons(events); len(got) != 2 || got[0] != "no_slots" || got[1] != "invalid_item" {
 		t.Fatalf("rejections %v", got)
@@ -172,5 +174,19 @@ func TestALimitedProducerMakesPartOfItsOutput(t *testing.T) {
 	}
 	if full, half := made(100), made(50); full == 0 || max(half*2-full, full-half*2)*50 > full {
 		t.Errorf("made %d without and %d with a limit of 50 %%", full, half)
+	}
+}
+
+func TestSparesReplaceWornModules(t *testing.T) {
+	w, hall := hallWorld(t)
+	stack := Module("hbm_stack")
+	w.Company(1).Add(stack, 80)
+	w, _ = Step(w, []Action{act(1, "install", Params{"building_id": hall, "item": stack, "amount": 50}),
+		act(1, "install", Params{"building_id": hall, "item": stack, "amount": 20})})
+	w, _ = run(w, 5*tpd, nil)
+	b := w.Company(1).Building(hall)
+	if worn := w.Company(1).Stats.Worn[stack]; worn == 0 || b.Installed[stack] != 50 || b.ToInstall[stack] != 20-worn ||
+		w.Company(1).Amount(stack) != 30-worn {
+		t.Errorf("%d worn, hall %+v, %d in stock", worn, b, w.Company(1).Amount(stack))
 	}
 }
