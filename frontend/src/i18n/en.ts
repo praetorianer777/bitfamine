@@ -301,6 +301,11 @@ export const en = {
     youPay: "You pay",
     alreadySelling: "An offer for this is already open.",
     sellAll: "Sell all",
+    standing: "Always sell",
+    standingOn: "Always selling",
+    standingHint:
+      "Keeps offering everything that contracts and your own buildings do not need, always at the world bid. Click again to stop.",
+    standingOrder: "keeps running",
     marketExplain:
       '"Sell all" offers your whole stock at what the world pays now; the world takes a limited amount per tick, the rest waits as an order.',
   },
@@ -578,6 +583,7 @@ export const en = {
       fire_one: "Let {count} engineer go",
       fire_other: "Let {count} engineers go",
       configure: "Switch {building} to {grade}",
+      standing_order: "Always sell {item}",
       place_order: "{side} {amount} {item} at {price}",
       cancel_order: "Cancel order #{order_id}",
       install: "Install {amount} {item} in {building}",
@@ -693,6 +699,7 @@ export const en = {
       running_costs:
         "Running costs: {amount} (power {power}, maintenance {maintenance}, storage {storage}).",
       overdrawn: "Your account is overdrawn: {capital}.",
+      standing_order_done: "{item}: the surplus is now always sold at the world bid.",
       place_order_done: "Order #{order_id} placed: {side} {amount} {item} at {price}.",
       place_order_waiting:
         "Order #{order_id} placed: {side} {amount} {item} at {price}. {waiting} of them still wait: {reason}.",

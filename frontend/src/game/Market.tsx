@@ -70,6 +70,7 @@ function ItemCard({
   const d = useDescribe();
   const Icon = row.item === "wafer" ? Disc3 : CircuitBoard;
   const selling = view.orders.some((o) => o.item === row.item && o.side === "sell");
+  const standing = view.orders.find((o) => o.item === row.item && o.standing);
   const change = row.last !== null ? row.bid - row.last : 0;
 
   return (
@@ -134,6 +135,19 @@ function ItemCard({
           title={selling ? t("dashboard.alreadySelling") : undefined}
         >
           {t("dashboard.sellAll")}
+        </Button>
+        <Button
+          size="sm"
+          variant={standing ? "hot" : "ghost"}
+          aria-pressed={standing !== undefined}
+          title={t("dashboard.standingHint")}
+          onClick={() =>
+            standing
+              ? act("cancel_order", { order_id: standing.id })
+              : act("place_order", { item: row.item, side: "sell", price: 1, standing: 1 })
+          }
+        >
+          {t(standing ? "dashboard.standingOn" : "dashboard.standing")}
         </Button>
         <Button
           size="sm"
@@ -334,6 +348,9 @@ export function Market({ view, act }: { view: RoundView; act: Act }) {
                   <span className="font-mono">
                     {number(o.amount + (o.waiting ?? 0))} {d.item(o.item)} · {credits(o.price)}
                   </span>
+                  {o.standing && (
+                    <span className="text-xs text-muted">{t("dashboard.standingOrder")}</span>
+                  )}
                   {o.waiting && (
                     <span className="text-xs text-warn">
                       {t("dashboard.orderWaiting", {

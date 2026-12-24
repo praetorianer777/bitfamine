@@ -115,6 +115,9 @@ export type Order = {
   waiting_for?: string;
   placed_tick: number;
   expires_at: number;
+  /** Offers all spare goods at the world's bid, not below floor, until cancelled. */
+  standing?: boolean;
+  floor?: number;
 };
 
 export type Params = Record<string, string | number>;

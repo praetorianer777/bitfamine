@@ -310,6 +310,10 @@ type Order struct {
 	WaitingFor string `json:"waiting_for,omitempty"`
 	PlacedTick int64  `json:"placed_tick"`
 	ExpiresAt  int64  `json:"expires_at"`
+	// Standing marks a sell order that offers whatever the company has to
+	// spare, at the world's bid but not below Floor, until it is cancelled.
+	Standing bool  `json:"standing,omitempty"`
+	Floor    int64 `json:"floor,omitempty"`
 }
 
 type Market struct {

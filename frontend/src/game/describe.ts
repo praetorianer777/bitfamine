@@ -67,6 +67,7 @@ export function useDescribe(buildings: Building[] = []) {
           grade: p.product ? item(`module:${p.product}`) : grade(p.grade),
         });
       case "place_order":
+        if (p.standing) return t("game.actions.standing_order", { item: item(p.item) });
         return t("game.actions.place_order", {
           side: side(p.side),
           amount: num(Number(p.amount)),
@@ -251,6 +252,7 @@ export function useDescribe(buildings: Building[] = []) {
       case "overdrawn":
         return t("game.events.overdrawn", { capital: money(p.capital) });
       case "place_order_done":
+        if (p.standing) return t("game.events.standing_order_done", { item: item(p.item) });
         return t(p.waiting ? "game.events.place_order_waiting" : "game.events.place_order_done", {
           waiting: num(p.waiting),
           reason: reason(String(p.waiting_for ?? "")),

@@ -152,10 +152,10 @@ func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 	v := megaprojectView{Megaproject: c.Megaproject, Stages: engine.MegaprojectStages,
 		Seconds: engine.MegaprojectSeconds(w), Points: score.StagePoints(min(c.Megaproject.Stage+1, engine.MegaprojectStages)), PartnerPercent: engine.PartnerPercent}
 	if v.ReadyAt == 0 && v.Stage < v.Stages {
-		v.Cost = engine.MegaprojectCost(v.Stage+1) - v.Paid
+		v.Cost = max(0, engine.MegaprojectCost(v.Stage+1)-v.Paid)
 	}
-	if next := v.Next(); engine.SharesClosed(w) && next <= v.Stages {
-		v.Finale, v.PartCost = true, engine.MegaprojectCost(next)-v.Paid
+	if next, paid := v.Part(); engine.SharesClosed(w) && next <= v.Stages {
+		v.Finale, v.PartCost = true, engine.MegaprojectCost(next)-paid
 		v.PartPoints = score.StagePoints(next) * v.PartCost / engine.MegaprojectCost(next)
 	}
 	v.Partners = map[string]int64{}
