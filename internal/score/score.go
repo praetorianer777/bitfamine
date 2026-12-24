@@ -16,14 +16,17 @@ import (
 
 const (
 	ValuePoints  = 500
-	MarketPoints = 150
+	MarketPoints = 75
 	// HBMWeight multiplies sales of HBM chips and stacks in the market share:
 	// HBM is what the AI boom wants, but a lone HBM maker must not win the
 	// whole share.
 	HBMWeight        = 2
 	ProjectPoints    = 250
-	ReputationPoints = 100
-	MaxReputation    = 100
+	ReputationPoints = 75
+	// TenderPoints go to whoever delivers all tenders of the round, in equal
+	// parts per tender.
+	TenderPoints  = 100
+	MaxReputation = 100
 )
 
 var hbm = engine.Chip("hbm")
@@ -56,6 +59,7 @@ type Standing struct {
 	MarketPoints     int64    `json:"market_points"`
 	ReputationPoints int64    `json:"reputation_points"`
 	ProjectPoints    int64    `json:"project_points"`
+	TenderPoints     int64    `json:"tender_points"`
 	Titles           []string `json:"titles"`
 }
 
@@ -101,6 +105,14 @@ func StagePoints(stage int64) int64 {
 	}
 	return upTo(stage) - upTo(stage-1)
 }
+
+// minTenderParts keeps a single tender of a short round from deciding it.
+const minTenderParts = 4
+
+func tenderParts(w *engine.World) int64 { return max(minTenderParts, engine.PlannedTenders(w)) }
+
+// PointsPerTender is what delivering one tender brings, rounded down.
+func PointsPerTender(w *engine.World) int64 { return TenderPoints / tenderParts(w) }
 
 // Titles lists the side titles in the order they are awarded.
 func Titles() []string {
@@ -221,7 +233,8 @@ func Compute(w *engine.World) Result {
 				s.ProjectPoints += StagePoints(part) * paid / engine.MegaprojectCost(part)
 			}
 		}
-		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints
+		s.TenderPoints = min(TenderPoints, TenderPoints*c.Tenders/tenderParts(w))
+		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints + s.TenderPoints
 	}
 
 	var awards []Award

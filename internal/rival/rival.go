@@ -302,6 +302,12 @@ func (t *Turn) options() []any {
 		w.Time+engine.MegaprojectSeconds(w) <= t.TotalTicks*w.TickSeconds() {
 		shapes = append(shapes, shape("megaproject", map[string]any{}))
 	}
+	for _, d := range w.Tenders {
+		if _, bid := d.Bids[c.ID]; d.Open(w) && (bid || d.Deposit <= spendable) {
+			shapes = append(shapes, shape("bid_tender", map[string]any{
+				"tender_id": map[string]any{"const": d.ID}, "price": priceRange(engine.MinPrice, d.MaxPrice)}, "tender_id", "price"))
+		}
+	}
 	var campaigns []string
 	for _, item := range engine.SegmentItems {
 		if c.Stats.SoldValue[item] > 0 && engine.RunningCampaign(w, item, c.ID) == nil && engine.CampaignCost(w, item) <= spendable {
@@ -452,6 +458,7 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			Price      float64 `json:"price"`
 			OrderID    int64   `json:"order_id"`
 			CompanyID  int64   `json:"company_id"`
+			TenderID   int64   `json:"tender_id"`
 		} `json:"actions"`
 	}
 	if err := llm.Decode(content, llm.Lenient(t.Schema()), &reply); err != nil {
@@ -503,6 +510,12 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			add("megaproject", engine.Params{})
 		case "campaign":
 			add("campaign", engine.Params{"item": deal.ItemByKey(a.Item)})
+		case "bid_tender":
+			d := t.World.Tender(a.TenderID)
+			if d == nil {
+				continue
+			}
+			add("bid_tender", engine.Params{"tender_id": d.ID, "price": min(max(int64(a.Price*100+0.5), engine.MinPrice), d.MaxPrice)})
 		case "buy_shares":
 			add("buy_shares", engine.Params{"target_id": a.CompanyID, "shares": a.Count})
 		case "hire":
@@ -735,10 +748,12 @@ func rules(archetype string, speed int64) string {
 		cr(engine.PowerCostPerKWDay*speed), percent(engine.MaintenanceBPSPerDay*speed), cr(engine.StorageCostPerUnitDay*speed))
 	fmt.Fprintf(&b, "- Orders trade with other companies first, then with the world market at its quotes. The world buys up to its demand and sells up to its outside supply each day, always at its own quote and in equal shares for all companies, so a lower limit does not sell more. Nothing is sold below the world's bid; its prices drift toward a fair price from demand against supply, so selling more than the world wants lowers them for days, and they recover when supply falls. Sellers pay a %d %% fee. Orders expire after %d days.\n",
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
-	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, up to %d for reputation and up to %d for the stages of your megaproject.\n",
-		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints)
+	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, up to %d for reputation, up to %d for the stages of your megaproject and up to %d for delivered tenders.\n",
+		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints, score.TenderPoints)
 	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; three quarters of it count as company value. A stage takes %d hours, and only finished stages bring points: %d for the first, %d for the second and so on. The partners of each finished stage also buy from you, for the rest of the round and at the world bid, %d %% of an average company's share of the world demand for every item.\n",
 		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.StagePoints(1), score.StagePoints(2), engine.PartnerPercent)
+	fmt.Fprintf(&b, "- From the middle of the round on, corporations put out big orders (tenders). Bids are secret and the cheapest wins half a day later. What the winner has to spare goes to the order at its price until it is complete. Whoever has not delivered everything %d days after the announcement loses the deposit and %d reputation. Bid only for what you can make or buy in time.\n",
+		engine.TenderDays, engine.TenderFailedReputation)
 	return b.String()
 }
 
@@ -899,6 +914,19 @@ func (t *Turn) situation() string {
 		fmt.Fprintf(&b, "- Stage %d of your megaproject is under way.\n", m.Stage+1)
 	} else if m.Stage < engine.MegaprojectStages {
 		fmt.Fprintf(&b, "- Your megaproject has %d finished stages; the next costs %s cr.\n", m.Stage, cr(engine.MegaprojectCost(m.Stage+1)))
+	}
+	for _, d := range w.Tenders {
+		switch {
+		case d.Open(w):
+			mine := "You have not bid."
+			if bid, ok := d.Bids[c.ID]; ok {
+				mine = fmt.Sprintf("You bid %s cr.", cr(bid.Price))
+			}
+			fmt.Fprintf(&b, "- Tender #%d: %d %s, at most %s cr each, deposit %s cr; the world pays %s cr now. You would have %d in time. %s\n",
+				d.ID, d.Units, deal.ItemName(d.Item), cr(d.MaxPrice), cr(d.Deposit), cr(engine.WorldBid(w, d.Item)), d.CanDeliver(w, c), mine)
+		case d.Winner == c.ID && !d.Closed:
+			fmt.Fprintf(&b, "- You won tender #%d and still owe %d %s until day %d.\n", d.ID, d.Missing(), deal.ItemName(d.Item), d.DueTick/w.TicksPerDay+1)
+		}
 	}
 	for _, item := range engine.SegmentItems {
 		if k := engine.RunningCampaign(w, item, c.ID); k != nil {

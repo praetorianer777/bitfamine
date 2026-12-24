@@ -353,3 +353,18 @@ func (t *turn) advertise() {
 	t.do("campaign", engine.Params{"item": best})
 	t.capital -= cost
 }
+
+// tender bids for the big orders the company can fill from its stock and
+// production: a tenth below the world's bid, as all that surplus would otherwise
+// press on the price.
+func (t *turn) tender() {
+	for _, d := range t.w.Tenders {
+		if _, bid := d.Bids[t.c.ID]; bid || !d.Open(t.w) || d.CanDeliver(t.w, t.c) < d.Units ||
+			t.capital-t.reserve() < d.Deposit {
+			continue
+		}
+		price := min(d.MaxPrice, max(engine.MinPrice, engine.WorldBid(t.w, d.Item)*9/10))
+		t.do("bid_tender", engine.Params{"tender_id": d.ID, "price": price})
+		t.capital -= d.Deposit
+	}
+}

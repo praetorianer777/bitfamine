@@ -63,11 +63,11 @@ func GoodsValue(w *World, item string, units int64) int64 {
 }
 
 // Worth splits what the company has: capital with the money held in buy
-// orders, goods (stock and sell orders by GoodsValue, installed modules at
+// orders and tender deposits, goods (stock and sell orders by GoodsValue, installed modules at
 // the world's bid) and buildings, paid research and the megaproject at book value.
 // Debt is not taken off.
 func Worth(w *World, c *Company) (capital, goods, buildings int64) {
-	capital = c.Capital
+	capital = c.Capital + deposits(w, c)
 	stock := maps.Clone(c.Inventory)
 	if stock == nil {
 		stock = map[string]int64{}

@@ -280,6 +280,29 @@ export type RoundView = {
     available: number;
     test_cost: number;
   }[];
+  tenders: {
+    id: number;
+    item: string;
+    units: number;
+    max_price: number;
+    deposit: number;
+    bids_until: number;
+    due_tick: number;
+    open: boolean;
+    closed?: boolean;
+    bidders: number;
+    my_price?: number;
+    /** Whether you won it. */
+    mine: boolean;
+    winner_name?: string;
+    price?: number;
+    delivered?: number;
+    points: number;
+    /** What the world pays now. */
+    bid: number;
+    /** What you would have for it in time if you changed nothing. */
+    can_deliver: number;
+  }[];
   interview?: {
     id: number;
     topic: string;
@@ -372,7 +395,8 @@ export type RoundView = {
     reputation: number;
     company_value: number;
     project: number;
-    max: Record<"value" | "market" | "reputation" | "project", number>;
+    tender: number;
+    max: Record<"value" | "market" | "reputation" | "project" | "tender", number>;
   };
   production: {
     wafers: number;
@@ -442,6 +466,7 @@ export type RoundView = {
     shares_closed: boolean;
     shares_open_tick: number;
     campaign_percent: number;
+    tender_failed_reputation: number;
     campaign_days: number;
     outlook_hours: number;
     consortium_cost: number;
