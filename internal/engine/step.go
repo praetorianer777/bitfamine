@@ -19,6 +19,7 @@ var actions = map[string]handler{
 	"hire":                hire,
 	"fire":                fire,
 	"cancel_hiring":       cancelHiring,
+	"cancel_install":      cancelInstall,
 	"configure":           configure,
 	"place_order":         placeOrder,
 	"cancel_order":        cancelOrder,
@@ -163,6 +164,9 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		if w.Interviewing {
 			requestInterviews(w, &events)
 		}
+	}
+	for i := range w.Companies {
+		installWaiting(w, &w.Companies[i], &events)
 	}
 	resumeOrders(w)
 	for i := range w.Companies {

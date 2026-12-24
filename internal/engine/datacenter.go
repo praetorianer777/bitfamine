@@ -17,9 +17,6 @@ func install(w *World, c *Company, p Params) (map[string]any, error) {
 	if b == nil || b.Kind != "data_hall" {
 		return nil, reject("invalid_building_id")
 	}
-	if b.Constructing && b.Level == 1 {
-		return nil, reject("not_ready")
-	}
 	item, err := choiceParam(p, "item", HallModules)
 	if err != nil {
 		return nil, err
@@ -28,18 +25,69 @@ func install(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.Amount(item) < amount {
-		return nil, reject("not_enough_stock")
+	free := Buildings[b.Kind].Capacity*c.PlannedLevel(b) - b.InstalledModules()
+	for _, n := range b.ToInstall {
+		free -= n
 	}
-	if b.InstalledModules()+amount > b.Slots() {
+	if free <= 0 {
 		return nil, reject("no_slots")
 	}
-	c.Add(item, -amount)
-	if b.Installed == nil {
-		b.Installed = map[string]int64{}
+	if b.ToInstall == nil {
+		b.ToInstall = map[string]int64{}
 	}
-	b.Installed[item] += amount
-	return map[string]any{"building_id": b.ID, "item": item, "amount": amount}, nil
+	b.ToInstall[item] += min(amount, free)
+	payload := map[string]any{"building_id": b.ID, "item": item, "amount": c.fillHall(b, item, c.Amount(item))}
+	if waiting := b.ToInstall[item]; waiting > 0 {
+		payload["waiting"] = waiting
+	}
+	return payload, nil
+}
+
+// fillHall installs waiting modules of the item as far as the available stock
+// and the free slots allow, and returns how many.
+func (c *Company) fillHall(b *Building, item string, available int64) int64 {
+	n := max(0, min(b.ToInstall[item], available, b.Slots()-b.InstalledModules()))
+	if n > 0 {
+		c.Add(item, -n)
+		if b.Installed == nil {
+			b.Installed = map[string]int64{}
+		}
+		b.Installed[item] += n
+		b.ToInstall[item] -= n
+	}
+	if b.ToInstall[item] == 0 {
+		delete(b.ToInstall, item)
+	}
+	return n
+}
+
+// installWaiting fills the halls with modules that have arrived since. What
+// contracts need stays in stock.
+func installWaiting(w *World, c *Company, events *[]Event) {
+	for i := range c.Buildings {
+		b := &c.Buildings[i]
+		for _, item := range HallModules {
+			if b.ToInstall[item] == 0 {
+				continue
+			}
+			if n := c.fillHall(b, item, c.Amount(item)-w.Reserved(c, item)); n > 0 {
+				emit(events, w, "modules_installed", c.ID, map[string]any{"building_id": b.ID, "item": item, "amount": n})
+			}
+		}
+	}
+}
+
+func cancelInstall(_ *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "building_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	b := c.Building(id)
+	if b == nil || len(b.ToInstall) == 0 {
+		return nil, reject("no_install_waiting")
+	}
+	b.ToInstall = nil
+	return map[string]any{"building_id": id}, nil
 }
 
 // runHall adds the compute the hall yields in this tick to the company's.

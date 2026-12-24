@@ -46,6 +46,8 @@ export type Building = {
   refund: number | null;
   /** Modules installed in a data center hall, by item. */
   installed?: Record<string, number>;
+  /** Modules that go in once there is stock and a free slot. */
+  to_install?: Record<string, number>;
   slots: number;
   compute_per_day: number;
   node?: number;
@@ -58,6 +60,8 @@ export type QueuedConstruction = {
   id: number;
   kind: string;
   building_id?: number;
+  /** The queue id of the new building this upgrades. */
+  after?: number;
   grade?: string;
   waiting?: string;
   level: number;
@@ -316,6 +320,11 @@ export type RoundView = {
     seconds: number;
     points: number;
     partner_percent: number;
+    /** Set on the last day: any amount may go into the next stage. */
+    finale?: boolean;
+    part_cost?: number;
+    part_points?: number;
+    paid?: number;
     /** The next stage starts once there is money for it. */
     wanted?: boolean;
     /** What the partners buy a day per item, now and with one more stage. */
@@ -369,6 +378,10 @@ export type RoundView = {
     compute: number;
     compute_today: number;
     compute_bid: number;
+    /** The bid expected in outlook_hours, with its range. */
+    compute_outlook: number;
+    compute_low: number;
+    compute_high: number;
     /** What the world buys a day, and what all halls together make. */
     compute_demand: number;
     compute_supply: number;

@@ -314,6 +314,11 @@ func (t *turn) invest() {
 // megaproject starts the next stage once the company can pay for it twice.
 func (t *turn) megaproject() {
 	m := t.c.Megaproject
+	if spare := t.capital - t.reserve(); engine.SharesClosed(t.w) && m.Next() <= engine.MegaprojectStages && spare > engine.Credit {
+		t.do("megaproject", engine.Params{"amount": spare})
+		t.capital -= spare
+		return
+	}
 	cost := engine.MegaprojectCost(m.Stage + 1)
 	if m.ReadyAt > 0 || m.Stage >= engine.MegaprojectStages || t.capital-t.reserve() < 2*cost {
 		return

@@ -21,12 +21,15 @@ type QueuedConstruction struct {
 	// BuildingID is the building to upgrade; zero means a new building.
 	BuildingID int64  `json:"building_id,omitempty"`
 	Grade      string `json:"grade,omitempty"`
+	// After is the queue id of the new building to upgrade, until that building
+	// starts and has an id of its own.
+	After int64 `json:"after,omitempty"`
 	// Waiting is why the entry did not start when it last could have.
 	Waiting string `json:"waiting,omitempty"`
 }
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
-	"cancel_hiring", "cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
+	"cancel_hiring", "cancel_install", "cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
 	"megaproject", "cancel_megaproject", "pause", "resume",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
@@ -144,6 +147,11 @@ func startQueued(w *World, c *Company, events *[]Event) {
 		switch {
 		case err == nil:
 			c.Queue = slices.Delete(c.Queue, i, i+1)
+			for j := range c.Queue {
+				if c.Queue[j].After == q.ID {
+					c.Queue[j].After, c.Queue[j].BuildingID = 0, payload["building_id"].(int64)
+				}
+			}
 			payload["queue_id"] = q.ID
 			emit(events, w, "construction_started", c.ID, payload)
 		case rejection.Reason == "building_busy":
@@ -158,7 +166,7 @@ func startQueued(w *World, c *Company, events *[]Event) {
 			}
 			return
 		default:
-			c.Queue = slices.Delete(c.Queue, i, i+1)
+			c.dropQueued(i)
 			emit(events, w, "construction_dropped", c.ID, map[string]any{
 				"queue_id": q.ID, "kind": q.Kind, "building_id": q.BuildingID, "reason": rejection.Reason,
 			})
@@ -255,7 +263,46 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 	return orderConstruction(w, c, QueuedConstruction{Kind: kind, Grade: setting})
 }
 
+// upgradeQueued queues the next level of a new building that is itself still
+// in the queue.
+func upgradeQueued(w *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "queue_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(c.Queue, func(q QueuedConstruction) bool { return q.ID == id && q.BuildingID == 0 && q.After == 0 })
+	if i < 0 {
+		return nil, reject("invalid_queue_id")
+	}
+	if len(c.Queue) >= MaxQueuedConstructions {
+		return nil, reject("queue_full")
+	}
+	level := int64(2)
+	for _, q := range c.Queue {
+		if q.After == id {
+			level++
+		}
+	}
+	if level > MaxBuildingLevel {
+		return nil, reject("max_level")
+	}
+	q := QueuedConstruction{ID: w.NewID(), Kind: c.Queue[i].Kind, After: id}
+	c.Queue = append(c.Queue, q)
+	return map[string]any{"queued": true, "queue_id": q.ID, "kind": q.Kind, "after": id}, nil
+}
+
+// dropQueued takes the entry out of the queue, a new building together with
+// its upgrades.
+func (c *Company) dropQueued(i int) {
+	id := c.Queue[i].ID
+	c.Queue = slices.Delete(c.Queue, i, i+1)
+	c.Queue = slices.DeleteFunc(c.Queue, func(q QueuedConstruction) bool { return q.After == id })
+}
+
 func upgrade(w *World, c *Company, p Params) (map[string]any, error) {
+	if _, given := p["queue_id"]; given {
+		return upgradeQueued(w, c, p)
+	}
 	id, err := intParam(p, "building_id", 1, 1<<31)
 	if err != nil {
 		return nil, err
@@ -308,7 +355,7 @@ func cancelQueued(_ *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("invalid_queue_id")
 	}
 	q := c.Queue[i]
-	c.Queue = slices.Delete(c.Queue, i, i+1)
+	c.dropQueued(i)
 	if b := c.Building(q.BuildingID); b != nil {
 		c.dropNextSetting(b)
 	}

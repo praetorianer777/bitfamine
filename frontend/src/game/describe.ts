@@ -93,6 +93,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.cancel_research");
       case "megaproject":
         return t("game.actions.megaproject");
+      case "cancel_install":
+        return t("game.actions.cancel_install");
       case "cancel_hiring":
         return t("game.actions.cancel_hiring");
       case "cancel_megaproject":
@@ -204,7 +206,7 @@ export function useDescribe(buildings: Building[] = []) {
         });
       case "upgrade_done":
         return p.queued
-          ? t("game.events.upgrade_queued", { building: buildingName(p.building_id) })
+          ? t("game.events.upgrade_queued", { building: buildingName(p.building_id, p.kind) })
           : t("game.events.upgrade_done", {
               building: buildingName(p.building_id),
               level: num(p.level),
@@ -577,11 +579,20 @@ export function useDescribe(buildings: Building[] = []) {
           cost: money(p.cost),
         });
       case "install_done":
+        return t(p.waiting ? "game.events.install_waiting" : "game.events.install_done", {
+          amount: num(p.amount),
+          waiting: num(p.waiting),
+          item: item(p.item),
+          building: buildingName(p.building_id),
+        });
+      case "modules_installed":
         return t("game.events.install_done", {
           amount: num(p.amount),
           item: item(p.item),
           building: buildingName(p.building_id),
         });
+      case "cancel_install_done":
+        return t("game.events.cancel_install_done", { building: buildingName(p.building_id) });
       case "compute_sold":
         return t(p.lost ? "game.events.compute_lost" : "game.events.compute_sold", {
           units: num(p.units),
