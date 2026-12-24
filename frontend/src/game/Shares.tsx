@@ -96,6 +96,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
           </>
         )}
       </div>
+      {rules.shares_closed && <p className="mt-3 text-xs text-warn">{t("shares.closed")}</p>}
       {!mine.parent && rivals.length > 0 && (
         <ul className="mt-3 divide-y divide-rule border-t border-rule text-sm">
           {rivals.map((r) => {
@@ -131,7 +132,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                 )}
                 <span className="flex flex-wrap gap-1">
                   {[1, 5, 10]
-                    .filter((n) => n <= left && notice === undefined)
+                    .filter((n) => n <= left && notice === undefined && !rules.shares_closed)
                     .map((n) => (
                       <Button
                         key={n}

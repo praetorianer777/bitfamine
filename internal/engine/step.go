@@ -45,6 +45,7 @@ var actions = map[string]handler{
 	"raise_security":      raiseSecurity,
 	"campaign":            campaign,
 	"megaproject":         megaproject,
+	"cancel_megaproject":  cancelMegaproject,
 	"pause":               pause,
 	"resume":              resume,
 	"plant_rumor":         plantRumor,
@@ -162,6 +163,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 			requestInterviews(w, &events)
 		}
 	}
+	resumeOrders(w)
 	for i := range w.Companies {
 		startWaiting(w, &w.Companies[i], &events)
 	}

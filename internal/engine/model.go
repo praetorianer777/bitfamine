@@ -260,12 +260,16 @@ func (c *Company) Capacity(kind string) int64 {
 // Order is an open exchange order. Its goods (sell) or its money (buy) are held
 // in escrow until it is filled, cancelled or expires.
 type Order struct {
-	ID         int64  `json:"id"`
-	CompanyID  int64  `json:"company_id"`
-	Item       string `json:"item"`
-	Side       string `json:"side"`
-	Price      int64  `json:"price"`
-	Amount     int64  `json:"amount"`
+	ID        int64  `json:"id"`
+	CompanyID int64  `json:"company_id"`
+	Item      string `json:"item"`
+	Side      string `json:"side"`
+	Price     int64  `json:"price"`
+	Amount    int64  `json:"amount"`
+	// Waiting are the units of a buy order the company could not pay for or
+	// store yet, WaitingFor the reason. They join Amount once it can.
+	Waiting    int64  `json:"waiting,omitempty"`
+	WaitingFor string `json:"waiting_for,omitempty"`
 	PlacedTick int64  `json:"placed_tick"`
 	ExpiresAt  int64  `json:"expires_at"`
 }
@@ -328,6 +332,8 @@ type World struct {
 	// Time is the second of round time the state stands at: Tick times
 	// TickSeconds after a tick, later once instant actions were applied.
 	Time int64 `json:"time"`
+	// EndTick is the round's last tick, 0 while the round is not planned to end.
+	EndTick int64 `json:"end_tick,omitempty"`
 	// Speed is the round speed, see Speeds; 0 counts as 1.
 	Speed     int64      `json:"speed,omitempty"`
 	NextID    int64      `json:"next_id"`

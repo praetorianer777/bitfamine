@@ -77,7 +77,7 @@ const (
 
 const (
 	// StartKitValue is what every start kit is worth in the score, cash plus
-	// the buildings at their book value, so no archetype starts ahead.
+	// the buildings at their book value, before the StartBonus.
 	StartKitValue = 15_000 * Credit
 	// BookValuePercent is the share of their building cost that buildings are
 	// worth: nobody pays full price for a used fab.
@@ -140,8 +140,17 @@ var CoreBuildings = map[string][]string{
 	"data_center":      {"data_hall"},
 }
 
+// StartBonus is extra cash for the archetypes that do not start with a fab. All
+// need wafers sooner or later, and by the time the others could pay for a fab
+// the fab startups had twice their value.
+var StartBonus = map[string]int64{
+	"module_assembler": 4_000 * Credit,
+	"broker":           2_000 * Credit,
+	"data_center":      2_000 * Credit,
+}
+
 // StartCapitalFor is the cash an archetype starts with: the kit value less
-// the book value of its start buildings.
+// the book value of its start buildings, plus its bonus.
 func StartCapitalFor(archetype string) int64 {
 	var cost int64
 	for _, b := range StartKits[archetype] {
@@ -149,7 +158,7 @@ func StartCapitalFor(archetype string) int64 {
 			cost += LevelCost(b.Kind, level, archetype)
 		}
 	}
-	return StartKitValue - cost*BookValuePercent/100
+	return StartKitValue - cost*BookValuePercent/100 + StartBonus[archetype]
 }
 
 type BuildingSpec struct {
@@ -213,7 +222,7 @@ func (b *Building) OutputPerDay() int64 {
 
 const (
 	FabStartupFabDiscountPercent = 10
-	OffCoreSurchargePercent      = 50
+	OffCoreSurchargePercent      = 25
 	// AssemblyScrapPercent of the chips an assembly line uses fail; module
 	// assemblers lose none.
 	AssemblyScrapPercent = 15

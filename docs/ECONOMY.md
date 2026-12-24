@@ -70,7 +70,7 @@ fair = reference × (demand / supply) ^ (1 / elasticity)      clamped to [0.25, 
 
 The quoted price moves 2 % of the way to the fair price each game hour, times the round's speed. At 5 % and an elasticity of 0.5 for AI goods, HBM jumped from 83 to 29 cr within a third of a day in a played round, and the final ranking was a lottery. Selling more than the segment wants pushes the fair price down at once. When supply falls back, the price recovers within days, not never. AI goods once had an elasticity of 0.67. In round 7 that took HBM chips from 15 to 66 cr and back within two days, which outweighed every decision about buildings; since then they react like server goods. With companies that hold goods back whenever the outlook rises, the price of HBM chips moves by a factor of about 3 in a round instead of 6.
 
-The world bid and ask are a spread of 5 % around the quoted price, as today. The world still buys only up to its demand per day. What it does not take stays in the order book until it expires.
+The world bid and ask are a spread of 5 % around the quoted price, as today. The world still buys only up to its demand per day. What it does not take stays in the order book until it expires. A buy order for more than the company can pay for or store takes up what it can and keeps the rest waiting (`waiting`, `waiting_for`). Waiting units join as sales bring money in or room frees up, but the running costs of the coming midnight are left untouched.
 
 ### 4.3 Outside supply
 
@@ -88,7 +88,7 @@ The world trades with everyone whose limit its quote satisfies, always at the qu
 
 ## 5. Archetypes
 
-Every building stays available to every company, as CONCEPT.md §4.1 promises ("no locked content"). But each archetype starts with the core of its business, and buildings outside it cost 50 % more. Specializing is the normal way to play; integrating is possible but expensive.
+Every building stays available to every company, as CONCEPT.md §4.1 promises ("no locked content"). But each archetype starts with the core of its business, and buildings outside it cost 25 % more. Specializing is the normal way to play; integrating is possible but expensive.
 
 | Archetype | Starts with | Core buildings (normal price) | Bonus | Business |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ Every building stays available to every company, as CONCEPT.md §4.1 promises ("
 | Broker | office, warehouse level 2 | warehouse, trading desk | fees 0.5 % instead of 2 %, 5 % of what the other companies sell to the world (split among brokers), 6 contract slots instead of 3 | Trades, stores, closes contracts |
 | Data Center | office, warehouse, grid level 2, data center hall | data center hall, grid | two compute contracts at start (not built yet) | Buys modules, sells compute |
 
-Start capital is adjusted so that every start kit is worth the same in the score: 15,000 credits, cash plus the starting buildings at their book value (half their cost). A fab startup starts with about 9,550 credits in cash, a module assembler with 10,500, a broker with 12,575. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
+Start capital is adjusted so that every start kit is worth 15,000 credits in the score, cash plus the starting buildings at their book value (half their cost). Archetypes without a fab get a bonus on top: 4,000 credits for a module assembler, 2,000 for a broker and for a data center (with 5,000 a data center bot more than doubled its value in fast rounds). In round 8 everyone ended up building fabs, but the fab startups had twice the value of the others by the second day and kept it; the surcharge was 50 % then. A fab startup starts with about 9,550 credits in cash, a module assembler with 14,500, a broker with 14,575. The surcharge applies to producers only (fab, test lab, assembly line, hall); support buildings cost everyone the same. NPC corporations build nothing and pay no surcharge.
 
 ### 5.1 New buildings
 
@@ -243,7 +243,7 @@ Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
 ### 9.3 Megaproject
 
-In two played rounds the leaders ended with more than a million credits and nothing to decide from about the middle on. The megaproject (internal/engine/megaproject.go) takes that money: `megaproject` starts the next of five stages. Stage *n* costs *n* × 50,000 cr and takes 36 hours (divided by the round's speed, so it fits between two visits); only one runs at a time. Every finished stage brings 30 points. Half of the cost counts as company value, so the points alone trade value for points, and for the leader, whose value points are capped, money was still worth nothing. So every finished stage also brings partners: for the rest of the round they buy 10 % of an average company's share of the world's demand for every item, at the bid. They do not press on the price, so the project takes nothing from rivals. A stage still under way at the end brings nothing, so a company has to begin early enough.
+In two played rounds the leaders ended with more than a million credits and nothing to decide from about the middle on. The megaproject (internal/engine/megaproject.go) takes that money: `megaproject` starts the next of five stages. Stage *n* costs *n* × 50,000 cr and takes 36 hours (divided by the round's speed, so it fits between two visits); only one runs at a time. Every finished stage brings 30 points. Half of the cost counts as company value, so the points alone trade value for points, and for the leader, whose value points are capped, money was still worth nothing. So every finished stage also brings partners: for the rest of the round they buy 10 % of an average company's share of the world's demand for every item, at the bid. They do not press on the price, so the project takes nothing from rivals. A stage still under way at the end brings nothing, so a company has to begin early enough; the engine refuses one that would not be done in time. A stage the company cannot pay for yet waits for the money, like constructions and research (`cancel_megaproject` drops it).
 
 ### 9.4 Pausing and outlooks
 

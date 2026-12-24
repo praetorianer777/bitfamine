@@ -136,6 +136,12 @@ export const en = {
     quickBuy: "Buy",
     ordersTitle: "Your open orders",
     ordersEmpty: "No open orders.",
+    orderWaiting: "{n} waiting: {reason}",
+    orderShortMoney:
+      "Your money covers {now} now. The other {rest} are ordered once sales bring money in; the costs of the coming midnight stay untouched.",
+    orderShortRoom:
+      "The warehouse has room for {now} now. The other {rest} are ordered once room frees up.",
+    orderShortGoods: "You only have {n} in stock. The order would be refused.",
     order: "#{id} · {side} {amount} {item} at {price}",
     cancel: "Cancel",
     placeTitle: "Place an order",
@@ -248,8 +254,8 @@ export const en = {
       "Move the fab to the advanced node for {cost}? It stops for three days and then yields 30 % more.",
     labOutput: "{wafers} wafers → {chips} {grade} chips per day",
     lineOutput: "{chips} {chip} chips → {n} {product} per day",
-    offCore: "+50 % off-core",
-    offCoreHint: "This building is outside your business and costs you 50 % more.",
+    offCore: "+{percent} % off-core",
+    offCoreHint: "This building is outside your business and costs you {percent} % more.",
     hallOutput: "{installed} of {slots} slots used · {compute} compute a day",
     installWhat: "Which modules to install",
     install: "Install {n}",
@@ -375,13 +381,13 @@ export const en = {
     },
     archetypeInfo: {
       fab_startup:
-        "Starts with a fab and makes wafers. Fabs cost 10 % less, test labs the normal price; an assembly line costs 50 % more.",
+        "Starts with a fab and makes wafers. Fabs cost 10 % less, test labs the normal price; an assembly line costs 25 % more.",
       module_assembler:
-        "Starts with an assembly line and turns bought chips into modules without scrap (others lose 15 % of the chips). Fabs cost 50 % more.",
+        "Starts with an assembly line and 4,000 extra credits and turns bought chips into modules without scrap (others lose 15 % of the chips). Fabs cost 25 % more.",
       broker:
-        "Starts with a large warehouse and more cash, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 % and gets 5 % of everything rivals sell to the world; producers cost 50 % more.",
+        "Starts with a large warehouse and 2,000 extra credits, trades on the exchange and in contracts. Pays 0.5 % trade fees instead of 2 % and gets 5 % of everything rivals sell to the world; producers cost 25 % more.",
       data_center:
-        "Starts with a data center hall, buys server RDIMMs and HBM stacks, installs them and sells compute to the AI market and by contract. Other producers cost 50 % more.",
+        "Starts with a data center hall and 2,000 extra credits, buys server RDIMMs and HBM stacks, installs them and sells compute to the AI market and by contract. Other producers cost 25 % more.",
     },
     buildings: {
       office: "Office",
@@ -453,6 +459,9 @@ export const en = {
       shares_locked: "the shares were bought less than a day ago",
       megaproject_running: "a stage of the megaproject is already under way",
       megaproject_complete: "the megaproject is finished",
+      megaproject_too_late: "the stage would not be finished before the round ends",
+      no_stage_waiting: "no stage is waiting",
+      shares_closed: "on the round's last day nobody buys shares of others",
       share_price_moved: "the share price rose above your limit",
       partner_cannot_prepay: "the partner cannot pay the prepayment",
       invalid: "the value for {field} is invalid",
@@ -476,6 +485,7 @@ export const en = {
       research: "Research",
       cancel_research: "Dropping the research",
       megaproject: "Megaproject",
+      cancel_megaproject: "Dropping the megaproject stage",
       pause: "Pause",
       resume: "Resume",
       campaign: "Campaign",
@@ -522,6 +532,7 @@ export const en = {
       research: "Research: {track}",
       cancel_research: "Drop the waiting research",
       megaproject: "Next stage of the megaproject",
+      cancel_megaproject: "Drop the waiting megaproject stage",
       pause: "Pause {building}",
       resume: "Resume {building}",
       campaign: "Campaign for {item}",
@@ -610,6 +621,10 @@ export const en = {
       brand_bonus: "Brand bonus: {bonus}.",
       megaproject_done: "Stage {stage} of the megaproject begun ({cost}).",
       megaproject_completed: "Stage {stage} of the megaproject is finished.",
+      megaproject_waiting: "Stage {stage} of the megaproject begins once you have {cost}.",
+      megaproject_dropped:
+        "Stage {stage} of the megaproject dropped: it would not be finished in time.",
+      cancel_megaproject_done: "Waiting stage {stage} of the megaproject dropped.",
       pause_done: "{building} paused.",
       resume_done: "{building} runs again.",
       campaign_done:
@@ -646,6 +661,8 @@ export const en = {
         "Running costs: {amount} (power {power}, maintenance {maintenance}, storage {storage}).",
       overdrawn: "Your account is overdrawn: {capital}.",
       place_order_done: "Order #{order_id} placed: {side} {amount} {item} at {price}.",
+      place_order_waiting:
+        "Order #{order_id} placed: {side} {amount} {item} at {price}. {waiting} of them still wait: {reason}.",
       install_done: "Installed {amount} {item} in {building}.",
       compute_sold: "Sold {units} compute to the AI market at {price}.",
       compute_lost:
@@ -1210,6 +1227,12 @@ export const en = {
     title: "Megaproject",
     hint: "For money that would sit idle: every finished stage brings {points} points in the score, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and half of it counts as company value. Unfinished stages bring no points when the round ends.",
     partners: "Partners now take {percent} % on top.",
+    perDay: "Partners buy a day",
+    now: "now",
+    withStage: "with stage {stage}",
+    waiting: "Stage {stage} begins once you have {cost}.",
+    waitHint: "There is not enough money yet. The stage waits and begins once there is.",
+    drop: "Drop",
     start: "Begin stage {stage} · {cost}",
     running: "Stage {stage} is being built.",
     tooLate: "Would not be finished before the round ends.",
@@ -1227,10 +1250,12 @@ export const en = {
   },
   shares: {
     title: "Shares and takeovers",
-    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back for up to 10 % more than they bring you in the score, a day after the purchase at the earliest, or let allies buy. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
+    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back for up to 10 % more than they bring you in the score, a day after the purchase at the earliest, or let allies buy. On the round's last day nobody buys shares of others anymore, and buying back needs no wait. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
     mine: "You hold {own} of your own shares · price {price}",
     subsidiaryOf: "subsidiary of {name}",
     holder: "{name} holds {shares}",
+    closed:
+      "The round's last day is on: nobody buys shares of others anymore. You can buy your own back without the lock.",
     count: "Number",
     locked: "{shares} still locked (can be bought back a day after the purchase)",
     buyBack: "Buy back · {cost}",
@@ -1389,6 +1414,9 @@ export const en = {
     shares_locked: "The shares were bought less than a day ago. You can buy them back after that.",
     megaproject_running: "A stage is already under way.",
     megaproject_complete: "The megaproject is finished.",
+    megaproject_too_late: "The stage would not be finished before the round ends.",
+    no_stage_waiting: "No stage is waiting.",
+    shares_closed: "On the round's last day nobody buys shares of others.",
     share_limit: "You already bought enough shares of this company today.",
     not_enough_shares: "There are not that many free shares.",
     no_outside_shares: "Nobody holds shares of yours.",

@@ -391,6 +391,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   const facts = [formatDuration(option.build_seconds)];
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
   if (option.engineers) facts.push(t("dashboard.engineersShort", { count: option.engineers }));
+  const offCore = { percent: number(view.rules.off_core_percent) };
   const queues = wouldQueue(view) || option.cost > view.company.capital;
   const computeMarket = t("dashboard.computeMarket", {
     demand: number(view.production.compute_demand),
@@ -406,8 +407,8 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
           <p className="font-mono text-sm text-accent">
             {credits(option.cost)}
             {option.off_core && (
-              <span className="ml-2 text-xs text-muted" title={t("dashboard.offCoreHint")}>
-                {t("dashboard.offCore")}
+              <span className="ml-2 text-xs text-muted" title={t("dashboard.offCoreHint", offCore)}>
+                {t("dashboard.offCore", offCore)}
               </span>
             )}
           </p>

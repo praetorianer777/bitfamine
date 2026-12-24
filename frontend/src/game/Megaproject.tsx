@@ -2,7 +2,7 @@ import { Rocket } from "lucide-react";
 import { Badge, Bar, Button, Card } from "../components/ui";
 import { useI18n } from "../i18n";
 import { useRoundClock } from "./clock";
-import { formatCountdown, formatDuration } from "./describe";
+import { formatCountdown, formatDuration, useDescribe } from "./describe";
 import type { Params, RoundView } from "./types";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
@@ -18,6 +18,7 @@ export function Megaproject({
   fetchedAt: number;
 }) {
   const { t, credits, number } = useI18n();
+  const d = useDescribe();
   const clock = useRoundClock(view, fetchedAt);
   const m = view.megaproject;
   const running = m.ready_at !== undefined;
@@ -44,6 +45,30 @@ export function Megaproject({
         {m.stage > 0 &&
           ` ${t("megaproject.partners", { percent: number(m.partner_percent * m.stage) })}`}
       </p>
+      <table className="mt-3 w-full text-xs">
+        <thead className="text-left text-muted">
+          <tr>
+            <th className="font-normal">{t("megaproject.perDay")}</th>
+            <th className="text-right font-normal">{t("megaproject.now")}</th>
+            {m.next_partners && (
+              <th className="text-right font-normal">
+                {t("megaproject.withStage", { stage: number(m.stage + 1) })}
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {[...view.rules.items, "compute"].map((item) => (
+            <tr key={item} className="border-t border-rule">
+              <td className="py-0.5">{d.item(item)}</td>
+              <td className="text-right font-mono">{number(m.partners[item] ?? 0)}</td>
+              {m.next_partners && (
+                <td className="text-right font-mono">{number(m.next_partners[item] ?? 0)}</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <div className="mt-3 space-y-2 text-sm">
         {running ? (
           <>
@@ -55,12 +80,22 @@ export function Megaproject({
                 : t("dashboard.finishing")}
             </p>
           </>
+        ) : m.wanted ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-warn">
+              {t("megaproject.waiting", { stage: number(m.stage + 1), cost: credits(m.cost) })}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => act("cancel_megaproject", {})}>
+              {t("megaproject.drop")}
+            </Button>
+          </div>
         ) : m.cost > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="secondary"
-              disabled={view.company.capital < m.cost || tooLate}
+              disabled={tooLate}
+              title={view.company.capital < m.cost ? t("megaproject.waitHint") : undefined}
               onClick={() => act("megaproject", {})}
             >
               {t("megaproject.start", { stage: number(m.stage + 1), cost: credits(m.cost) })}

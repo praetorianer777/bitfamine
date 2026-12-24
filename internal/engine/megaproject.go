@@ -1,6 +1,9 @@
 package engine
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // The megaproject (docs/ECONOMY.md §9.3) is what late money is for: a company
 // pays for one stage after the other, and every finished stage brings points in
@@ -27,6 +30,8 @@ type Megaproject struct {
 	// when none is.
 	StartedAt int64 `json:"started_at,omitempty"`
 	ReadyAt   int64 `json:"ready_at,omitempty"`
+	// Wanted is set while the next stage waits for the money.
+	Wanted bool `json:"wanted,omitempty"`
 	// Room is what the partners may still buy now per item, in units scaled by
 	// ticks_per_day like the world's buckets.
 	Room map[string]int64 `json:"room,omitempty"`
@@ -55,17 +60,63 @@ func megaproject(w *World, c *Company, _ Params) (map[string]any, error) {
 	if m.ReadyAt > 0 {
 		return nil, reject("megaproject_running")
 	}
-	stage := m.Stage + 1
-	if stage > MegaprojectStages {
+	if m.Stage >= MegaprojectStages {
 		return nil, reject("megaproject_complete")
 	}
+	if megaprojectTooLate(w) {
+		return nil, reject("megaproject_too_late")
+	}
+	payload, err := beginStage(w, c)
+	var rejection *Rejection
+	if errors.As(err, &rejection) && rejection.Reason == "not_enough_capital" {
+		m.Wanted = true
+		return map[string]any{"stage": m.Stage + 1, "cost": MegaprojectCost(m.Stage + 1), "waiting": true}, nil
+	}
+	return payload, err
+}
+
+// megaprojectTooLate tells whether a stage started now would still be under
+// way when the round ends, and so bring nothing.
+func megaprojectTooLate(w *World) bool {
+	return w.EndTick > 0 && w.Time+MegaprojectSeconds(w) > w.EndTick*w.TickSeconds()
+}
+
+// beginStage pays for the next stage and starts it now.
+func beginStage(w *World, c *Company) (map[string]any, error) {
+	m := &c.Megaproject
+	stage := m.Stage + 1
 	cost := MegaprojectCost(stage)
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	c.Stats.Invested += cost
+	m.Wanted = false
 	m.StartedAt, m.ReadyAt = w.Time, w.Time+MegaprojectSeconds(w)
 	return map[string]any{"stage": stage, "cost": cost, "ready_at": m.ReadyAt}, nil
+}
+
+// startMegaproject starts the stage that waits for money once there is enough,
+// and drops it when it would no longer be done in time.
+func startMegaproject(w *World, c *Company, events *[]Event) {
+	if !c.Megaproject.Wanted {
+		return
+	}
+	if megaprojectTooLate(w) {
+		c.Megaproject.Wanted = false
+		emit(events, w, "megaproject_dropped", c.ID, map[string]any{"stage": c.Megaproject.Stage + 1})
+		return
+	}
+	if payload, err := beginStage(w, c); err == nil {
+		emit(events, w, "megaproject_started", c.ID, payload)
+	}
+}
+
+func cancelMegaproject(_ *World, c *Company, _ Params) (map[string]any, error) {
+	if !c.Megaproject.Wanted {
+		return nil, reject("no_stage_waiting")
+	}
+	c.Megaproject.Wanted = false
+	return map[string]any{"stage": c.Megaproject.Stage + 1}, nil
 }
 
 // finishMegaprojects completes the stages due by now.
@@ -82,13 +133,13 @@ func finishMegaprojects(w *World, events *[]Event) {
 	}
 }
 
-// PartnersPerDay is how many units of the item the partners of the company's
-// megaproject buy a day.
-func PartnersPerDay(w *World, c *Company, item string) int64 {
-	if c.IsNPC {
+// PartnersPerDay is how many units of the item the partners of a megaproject
+// with that many finished stages buy a day.
+func PartnersPerDay(w *World, item string, stages int64) int64 {
+	if stages == 0 {
 		return 0
 	}
-	return Demand(w, item) * PartnerPercent * c.Megaproject.Stage / 100 / playerCompanies(w)
+	return Demand(w, item) * PartnerPercent * stages / 100 / playerCompanies(w)
 }
 
 // refillPartners lets the partners want another tick's worth. Like the world
@@ -103,7 +154,7 @@ func refillPartners(w *World) {
 			c.Megaproject.Room = map[string]int64{}
 		}
 		for _, item := range Items {
-			daily := PartnersPerDay(w, c, item)
+			daily := PartnersPerDay(w, item, c.Megaproject.Stage)
 			c.Megaproject.Room[item] = min(daily*w.TicksPerDay/WorldBucketCapDaysDivisor, c.Megaproject.Room[item]+daily)
 		}
 	}

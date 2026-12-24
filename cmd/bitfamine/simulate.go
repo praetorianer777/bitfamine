@@ -39,6 +39,7 @@ func cmdSimulate(_ context.Context, _ config.Settings, args []string) error {
 	// is the tick times its length and constructions finish in between.
 	w := engine.NewWorld(*seed, 24*60 / *tickMinutes)
 	w.Speed = *speed
+	w.EndTick = *days * w.TicksPerDay
 	for i, name := range strings.Split(*bots, ",") {
 		s, ok := bot.Lookup(strings.TrimSpace(name))
 		if !ok {

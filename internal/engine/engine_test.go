@@ -620,7 +620,7 @@ func TestStartKitsAreWorthTheSame(t *testing.T) {
 			}
 		}
 		worth := c.Capital + cost*BookValuePercent/100
-		if worth != StartKitValue || c.Capital <= 0 {
+		if worth != StartKitValue+StartBonus[c.Archetype] || c.Capital <= 0 {
 			t.Errorf("%s: worth %d with capital %d", archetype, worth, c.Capital)
 		}
 	}

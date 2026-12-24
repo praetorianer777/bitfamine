@@ -158,7 +158,7 @@ func ComputeOutlook(w *World, companyID int64) (offered, sold int64) {
 			}
 		}
 		units = max(0, units-w.Reserved(c, Compute))
-		campaign := min(units, PartnersPerDay(w, c, Compute))
+		campaign := min(units, PartnersPerDay(w, Compute, c.Megaproject.Stage))
 		for _, k := range w.Market.Campaigns {
 			if k.CompanyID == c.ID && k.Item == Compute && k.Active(midnight) {
 				campaign = min(units, campaign+CampaignPerDay(w, Compute))
