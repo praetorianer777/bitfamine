@@ -243,11 +243,11 @@ function BuildingCard({
   return (
     <li
       className={cx(
-        "flex flex-col gap-3 rounded-md border bg-paper/70 p-4",
+        "flex min-w-0 flex-col gap-3 rounded-md border bg-paper/70 p-4",
         b.ready && b.idle_reason && !b.paused ? "border-bad/50" : "border-rule",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <Icon className={cx("size-6", b.ready ? "text-accent" : "text-hot")} />
           <div className="space-y-1">
