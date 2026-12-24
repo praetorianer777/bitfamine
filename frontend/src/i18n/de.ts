@@ -687,7 +687,8 @@ export const de: Messages = {
       plant_rumor_hit: "Es stimmt und kostet dein Ziel {damage} Ruf.",
       spy_research:
         "Dein Spion hat Forschung von {target} mitgebracht: {track} ist jetzt auf Stufe {level}.",
-      brand_bonus: "Markenbonus: {bonus}.",
+      world_bonus: "Auf- oder Abschlag für Marke und Ausrichtung: {bonus}.",
+      trade_bonus: "Das Handelshaus bekommt vom Konzern zusätzlich {bonus}.",
       megaproject_paid: "{paid} in Stufe {stage} des Großprojekts eingezahlt.",
       megaproject_pledged:
         "{paid} in Stufe {stage} des Großprojekts eingezahlt; weitere {pledged} folgen, sobald sie verdient sind.",

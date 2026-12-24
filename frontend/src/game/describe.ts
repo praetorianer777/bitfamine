@@ -289,7 +289,7 @@ export function useDescribe(buildings: Building[] = []) {
         if (p.side === "buy") return t("game.events.bought", vars);
         const sold = t("game.events.sold", vars);
         return p.bonus
-          ? `${sold} ${t("game.events.brand_bonus", { bonus: money(p.bonus) })}`
+          ? `${sold} ${t("game.events.world_bonus", { bonus: money(p.bonus) })}`
           : sold;
       }
       case "offer_contract_done":
@@ -314,18 +314,25 @@ export function useDescribe(buildings: Building[] = []) {
           from: typeof p.from === "number" ? (names.get(p.from) ?? `#${p.from}`) : "",
           prepayment: money(p.prepayment),
         });
-      case "contract_delivery":
-        return t(p.refused ? "game.events.contract_refused" : "game.events.contract_delivery", {
-          contract_id: num(p.contract_id),
-          units: num(p.units),
-          due: num(p.due),
-          item: item(p.item),
-          paid: money(p.paid),
-          penalty: money(p.penalty),
-          delivery: num(p.delivery),
-          of: num(p.of),
-          refused: num(p.refused),
-        });
+      case "contract_delivery": {
+        const text = t(
+          p.refused ? "game.events.contract_refused" : "game.events.contract_delivery",
+          {
+            contract_id: num(p.contract_id),
+            units: num(p.units),
+            due: num(p.due),
+            item: item(p.item),
+            paid: money(p.paid),
+            penalty: money(p.penalty),
+            delivery: num(p.delivery),
+            of: num(p.of),
+            refused: num(p.refused),
+          },
+        );
+        return p.bonus
+          ? `${text} ${t("game.events.trade_bonus", { bonus: money(p.bonus) })}`
+          : text;
+      }
       case "contract_broken":
       case "contract_fulfilled":
         return t(

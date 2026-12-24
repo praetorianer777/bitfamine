@@ -107,3 +107,24 @@ func TestATradingHouseMayOweTwoTenders(t *testing.T) {
 		t.Errorf("winners %d, %d and %d", a[0].Winner, a[1].Winner, a[2].Winner)
 	}
 }
+
+func TestCorporationsPayATradingHouseMore(t *testing.T) {
+	paid := func(focus string) int64 {
+		w := newTestWorld(t)
+		w.Company(1).Focus = focus
+		w.Company(2).IsNPC = true
+		w.Company(1).Inventory[Wafer] = 1_000
+		w.Contracts = []Contract{{ID: w.NewID(), Status: ContractActive, Terms: Terms{Seller: 1, Buyer: 2,
+			Item: Wafer, UnitsPerDay: 100, Price: 2_000, Days: 3, BreachAfter: 1}}}
+		w.Company(2).Capital = 1_000_000 * Credit
+		before := w.Company(1).Capital
+		w, _ = run(w, tpd, nil)
+		if w.Contracts[0].Delivered != 100 {
+			t.Fatalf("delivered %d", w.Contracts[0].Delivered)
+		}
+		return w.Company(1).Capital - before
+	}
+	if got := paid(FocusTrade) - paid(""); got != 100*2_000*TradeBonusPercent/100 {
+		t.Errorf("trading house gets %d more", got)
+	}
+}

@@ -676,7 +676,8 @@ export const en = {
         "A planted rumor about you is true and costs you {damage} reputation. Check it in the rumor mill and you may find out who is behind it.",
       plant_rumor_hit: "It is true and costs your target {damage} reputation.",
       spy_research: "Your spy brought research from {target}: {track} is now at level {level}.",
-      brand_bonus: "Brand bonus: {bonus}.",
+      world_bonus: "Extra or deduction for brand and focus: {bonus}.",
+      trade_bonus: "The trading house gets {bonus} more from the corporation.",
       megaproject_paid: "Paid {paid} into stage {stage} of the megaproject.",
       megaproject_pledged:
         "Paid {paid} into stage {stage} of the megaproject; another {pledged} follows as soon as it is earned.",
