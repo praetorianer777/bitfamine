@@ -12,8 +12,8 @@ const (
 	CampaignPercent = 20
 	// CampaignDays is how long a campaign runs at speed 1.
 	CampaignDays = 3
-	// CampaignCostPercent of what the customers can buy at the bid is what a
-	// campaign costs.
+	// CampaignCostPercent of what the customers can buy at the expected bid is
+	// what a campaign costs.
 	CampaignCostPercent = 60
 )
 
@@ -41,9 +41,10 @@ func CampaignLength(w *World) int64 {
 // CampaignPerDay is how many units the customers of a campaign buy a day.
 func CampaignPerDay(w *World, item string) int64 { return Demand(w, item) * CampaignPercent / 100 }
 
-// CampaignCost is what a campaign for the item costs now.
+// CampaignCost is what a campaign for the item costs now. It goes by the
+// outlook: at today's bid, a campaign before an announced rise is a bargain.
 func CampaignCost(w *World, item string) int64 {
-	return max(Credit, CampaignPerDay(w, item)*CampaignLength(w)*WorldBid(w, item)*CampaignCostPercent/100)
+	return max(Credit, CampaignPerDay(w, item)*CampaignLength(w)*PriceOutlook(w, item).Bid*CampaignCostPercent/100)
 }
 
 // RunningCampaign is the company's campaign running for the item, or nil.

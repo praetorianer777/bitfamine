@@ -87,6 +87,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
               >
                 {t("shares.buyBack", { cost: credits(mine.costs[backShares - 1] ?? 0) })}
               </Button>
+              {free > 0 && (
+                <span className="text-xs text-muted">
+                  {t("shares.counts", { value: credits(mine.counts?.[backShares - 1] ?? 0) })}
+                </span>
+              )}
             </div>
           </>
         )}

@@ -36,7 +36,13 @@ export function Megaproject({
       }
     >
       <p className="text-xs text-muted">
-        {t("megaproject.hint", { points: number(m.points), stages: number(m.stages) })}
+        {t("megaproject.hint", {
+          points: number(m.points),
+          stages: number(m.stages),
+          percent: number(m.partner_percent),
+        })}
+        {m.stage > 0 &&
+          ` ${t("megaproject.partners", { percent: number(m.partner_percent * m.stage) })}`}
       </p>
       <div className="mt-3 space-y-2 text-sm">
         {running ? (

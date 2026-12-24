@@ -39,6 +39,7 @@ var actions = map[string]handler{
 	"poach":               poach,
 	"spy":                 spy,
 	"research":            research,
+	"cancel_research":     cancelResearch,
 	"sue":                 sue,
 	"suit_statement":      suitStatement,
 	"raise_security":      raiseSecurity,
@@ -162,7 +163,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		}
 	}
 	for i := range w.Companies {
-		startQueued(w, &w.Companies[i], &events)
+		startWaiting(w, &w.Companies[i], &events)
 	}
 	return w, events, -1
 }
@@ -248,7 +249,7 @@ func perform(w *World, action Action, events *[]Event) error {
 	if notify {
 		emit(events, w, kind, other, maps.Clone(payload))
 	}
-	startQueued(w, c, events)
+	startWaiting(w, c, events)
 	return nil
 }
 

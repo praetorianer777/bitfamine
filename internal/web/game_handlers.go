@@ -43,6 +43,7 @@ var actionFields = map[string][]string{
 	"pause":               {"building_id"},
 	"resume":              {"building_id"},
 	"research":            {"track"},
+	"cancel_research":     {},
 	"sue":                 {"defendant_id", "kind"},
 	"suit_statement":      {"lawsuit_id", "text"},
 	"answer_interview":    {"interview_id", "text"},

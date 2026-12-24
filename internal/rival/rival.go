@@ -725,8 +725,8 @@ func rules(archetype string, speed int64) string {
 	fmt.Fprintf(&b, "- Research runs one program at a time, up to level %d. The first level costs %s cr and each further one twice as much; half of what you pay counts as company value. Per level, process raises output by %d %%, efficiency lowers salaries, power and maintenance by %d %%, brand makes the world pay %s %% more for what you sell to it, and planning shortens constructions by %d %% and adds a construction site at levels 3 and 5.\n",
 		engine.MaxResearchLevel, cr(engine.ResearchCost(1)), engine.ProcessPercentPerLevel, engine.EfficiencyPercentPerLevel,
 		percent(engine.BrandBPSPerLevel), engine.PlanningPercentPerLevel)
-	fmt.Fprintf(&b, "- A campaign wins you customers who buy one item from you only, a day %d %% of the world's demand for it, for %d days. It pays when you have more of the item than the world takes from you, and is wasted otherwise.\n",
-		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed))
+	fmt.Fprintf(&b, "- A campaign wins you customers who buy one item from you only, a day %d %% of the world's demand for it, for %d days. It pays when you have more of the item than the world takes from you, and is wasted otherwise. It costs %d %% of what they can buy at the expected price.\n",
+		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed), engine.CampaignCostPercent)
 	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay at least %d %% more than that, and more the more of its shares others already hold, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
 		engine.TakeoverPremium)
 	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
@@ -737,8 +737,8 @@ func rules(archetype string, speed int64) string {
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
 	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, up to %d for reputation and up to %d for the stages of your megaproject.\n",
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints)
-	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; half of it counts as company value. A stage takes %d hours, and only finished stages bring points, %d each. It is for money you cannot use otherwise.\n",
-		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.ProjectPoints/engine.MegaprojectStages)
+	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; half of it counts as company value. A stage takes %d hours, and only finished stages bring points, %d each. The partners of each finished stage also buy from you, for the rest of the round and at the world bid, %d %% of an average company's share of the world demand for every item.\n",
+		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.ProjectPoints/engine.MegaprojectStages, engine.PartnerPercent)
 	return b.String()
 }
 

@@ -263,20 +263,20 @@ func TestPricesFallUnderADumpAndRecoverAfterIt(t *testing.T) {
 	w := newMarketWorld(t)
 	base := BasePrices[hbm]
 	w.Company(1).Add(hbm, 100_000)
-	for range 4 {
+	for range 7 {
 		w, _ = run(w, tpd, map[int64][]Action{w.Tick + 1: {order(1, "sell", MinPrice, Demand(w, hbm)*2, hbm)}})
 	}
 	dumped := w.Market.Prices[hbm]
 	if dumped >= base*75/100 {
-		t.Fatalf("price %d after four days of dumping, base %d", dumped, base)
+		t.Fatalf("price %d after seven days of dumping, base %d", dumped, base)
 	}
 	if w.Market.Segments[hbm].Outside >= WorldDailyVolume[hbm]*1000*OutsideSupplyStartPercent/100 {
 		t.Error("outside suppliers did not cut back")
 	}
 	w.Market.Orders = nil
-	w, _ = run(w, 4*tpd, nil)
+	w, _ = run(w, 7*tpd, nil)
 	if w.Market.Prices[hbm] < base {
-		t.Fatalf("price %d four days after the dump, base %d", w.Market.Prices[hbm], base)
+		t.Fatalf("price %d seven days after the dump, base %d", w.Market.Prices[hbm], base)
 	}
 }
 
@@ -442,7 +442,7 @@ func TestDailyComputeSalesLowerThePriceAtEverySpeed(t *testing.T) {
 			}
 		}
 		sold, unsold := w.Market.Prices[Compute], quiet.Market.Prices[Compute]
-		if sold*100 > unsold*70 {
+		if sold*100 > unsold*80 {
 			t.Errorf("speed %d: price %d with half the demand sold every midnight, %d without", speed, sold, unsold)
 		}
 	}

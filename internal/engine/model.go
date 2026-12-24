@@ -145,6 +145,8 @@ type Company struct {
 	Stats   Stats `json:"stats"`
 	// Queue holds the constructions that start when a slot frees, in order.
 	Queue []QueuedConstruction `json:"queue,omitempty"`
+	// WantedResearch is the program that starts once the company can pay for it.
+	WantedResearch string `json:"wanted_research,omitempty"`
 }
 
 // NPCEconomy ties an NPC corporation to the world outside the game: the money
@@ -391,6 +393,7 @@ func (w *World) Clone() *World {
 		c.Stats.Worn = cloneMap(c.Stats.Worn)
 		c.Distrust = maps.Clone(c.Distrust)
 		c.Research = maps.Clone(c.Research)
+		c.Megaproject.Room = maps.Clone(c.Megaproject.Room)
 		if c.Project != nil {
 			project := *c.Project
 			c.Project = &project

@@ -88,6 +88,14 @@ func BuyBackCost(w *World, c *Company, n int64) int64 {
 	return cost
 }
 
+// BuyBackCounts is what n shares bought back for cost add to the company's
+// value in the score. The other holders bear their part of the cost, so it is
+// more than n percent of the value.
+func BuyBackCounts(w *World, c *Company, n, cost int64) int64 {
+	value, own := ShareValue(w, c), c.OwnShares()
+	return max(0, value-cost)*(own+n)/TotalShares - value*own/TotalShares + cost
+}
+
 // NoticeEnds is the tick from which the holder may buy more shares of the
 // company, 0 when no notice runs.
 func NoticeEnds(w *World, c *Company, holder int64) int64 {

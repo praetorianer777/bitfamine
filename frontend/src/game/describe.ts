@@ -89,6 +89,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.research", {
           track: label(`research.tracks.${p.track}.name`, String(p.track)),
         });
+      case "cancel_research":
+        return t("game.actions.cancel_research");
       case "megaproject":
         return t("game.actions.megaproject");
       case "pause":
@@ -275,7 +277,7 @@ export function useDescribe(buildings: Building[] = []) {
           prepayment: money(p.prepayment),
         });
       case "contract_delivery":
-        return t("game.events.contract_delivery", {
+        return t(p.refused ? "game.events.contract_refused" : "game.events.contract_delivery", {
           contract_id: num(p.contract_id),
           units: num(p.units),
           due: num(p.due),
@@ -284,6 +286,7 @@ export function useDescribe(buildings: Building[] = []) {
           penalty: money(p.penalty),
           delivery: num(p.delivery),
           of: num(p.of),
+          refused: num(p.refused),
         });
       case "contract_broken":
       case "contract_fulfilled":
@@ -473,8 +476,13 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.answer_interview_done");
       case "spy_caught":
         return t("game.events.spy_caught", { spy: String(p.spy ?? "") });
+      case "cancel_research_done":
+        return t("game.events.cancel_research_done", {
+          track: label(`research.tracks.${p.track}.name`, String(p.track)),
+        });
       case "research_done":
-        return t("game.events.research_done", {
+      case "research_started":
+        return t(p.waiting ? "game.events.research_waiting" : "game.events.research_done", {
           track: label(`research.tracks.${p.track}.name`, String(p.track)),
           level: num(p.level),
           cost: money(p.cost),

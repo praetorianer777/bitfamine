@@ -130,11 +130,14 @@ type megaprojectView struct {
 	Cost    int64 `json:"cost"`
 	Seconds int64 `json:"seconds"`
 	Points  int64 `json:"points"`
+	// PartnerPercent of an average share of the world's demand is what the
+	// partners of each finished stage buy on top.
+	PartnerPercent int64 `json:"partner_percent"`
 }
 
 func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 	v := megaprojectView{Megaproject: c.Megaproject, Stages: engine.MegaprojectStages,
-		Seconds: engine.MegaprojectSeconds(w), Points: score.ProjectPoints / engine.MegaprojectStages}
+		Seconds: engine.MegaprojectSeconds(w), Points: score.ProjectPoints / engine.MegaprojectStages, PartnerPercent: engine.PartnerPercent}
 	if v.ReadyAt == 0 && v.Stage < v.Stages {
 		v.Cost = engine.MegaprojectCost(v.Stage + 1)
 	}
@@ -145,6 +148,8 @@ func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 type researchView struct {
 	Tracks  []researchTrack         `json:"tracks"`
 	Project *engine.ResearchProject `json:"project"`
+	// Waiting is the program that starts once the company can pay for it.
+	Waiting string `json:"waiting,omitempty"`
 }
 
 type researchTrack struct {
@@ -156,7 +161,7 @@ type researchTrack struct {
 }
 
 func researchOf(w *engine.World, c *engine.Company) researchView {
-	view := researchView{Project: c.Project}
+	view := researchView{Project: c.Project, Waiting: c.WantedResearch}
 	for _, track := range engine.ResearchTracks {
 		row := researchTrack{Track: track, Level: c.Research[track]}
 		if next := row.Level + 1; next <= engine.MaxResearchLevel {
@@ -373,7 +378,7 @@ type shareView struct {
 	// Costs are what the first 1, 2, 3… shares cost the viewer: to buy from a
 	// rival up to the daily limit, or to buy back its own.
 	Costs []int64 `json:"costs"`
-	// Counts are what those shares of a rival would count in the score at once.
+	// Counts are what those shares would add to the buyer's score value at once.
 	Counts []int64 `json:"counts,omitempty"`
 	// Stake is what the viewer's holding counts now.
 	Stake int64 `json:"stake,omitempty"`
@@ -392,7 +397,9 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 			Holders: map[int64]int64{}, Free: map[int64]int64{}, Costs: []int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
 		if c.ID == companyID {
 			for n := int64(1); n <= engine.FreeShares(w, c, engine.BuyBackHolder(w, c)); n++ {
-				v.Costs = append(v.Costs, engine.BuyBackCost(w, c, n))
+				cost := engine.BuyBackCost(w, c, n)
+				v.Costs = append(v.Costs, cost)
+				v.Counts = append(v.Counts, engine.BuyBackCounts(w, c, n, cost))
 			}
 		} else if me != nil {
 			value, held := engine.ShareValue(w, c), c.Shares[me.ID]

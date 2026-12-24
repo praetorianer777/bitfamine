@@ -21,7 +21,7 @@ export function Research({
 }) {
   const { t, label, credits } = useI18n();
   const clock = useRoundClock(view, fetchedAt);
-  const { tracks, project } = view.research;
+  const { tracks, project, waiting } = view.research;
   return (
     <Card title={t("research.title")} icon={<Microscope className="size-4" />}>
       <p className="text-xs text-muted">{t("research.hint")}</p>
@@ -58,12 +58,22 @@ export function Research({
                       : t("dashboard.finishing")}
                   </p>
                 </div>
+              ) : waiting === r.track ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-warn">
+                    {t("research.waiting", { cost: credits(r.cost) })}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={() => act("cancel_research", {})}>
+                    {t("research.drop")}
+                  </Button>
+                </div>
               ) : r.cost > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={project !== null || view.company.capital < r.cost}
+                    disabled={project !== null}
+                    title={view.company.capital < r.cost ? t("research.waitHint") : undefined}
                     onClick={() => act("research", { track: r.track })}
                   >
                     {t("research.start", { level: r.level + 1, cost: credits(r.cost) })}
