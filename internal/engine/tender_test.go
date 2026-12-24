@@ -119,3 +119,33 @@ func TestAStepLeavesTheBidsOfTheStateBefore(t *testing.T) {
 		t.Error("the step changed the state it was given")
 	}
 }
+
+func TestWhoOwesAnOrderWinsNoSecondOne(t *testing.T) {
+	w, o := tenderWorld(t)
+	second := *o
+	second.ID, second.Item = w.NewID(), Chip("hbm")
+	w.Tenders = append(w.Tenders, second)
+	capital := w.Company(1).Capital
+	w, _ = Step(w, []Action{bid(1, o, 100), bid(1, &second, 100), bid(2, &second, 200)})
+	w, events := run(w, 9, nil)
+	if a, b := w.Tenders[0], w.Tenders[1]; a.Winner != 1 || b.Winner != 2 || b.Price != 200 {
+		t.Errorf("winners %d and %d at %d", a.Winner, b.Winner, b.Price)
+	}
+	if lost := kindsOf(events, "tender_lost"); len(lost) != 1 || lost[0].Payload["busy"] != true {
+		t.Errorf("lost %+v", lost)
+	}
+	if got := w.Company(1).Capital; got > capital-o.Deposit+Credit || got < capital-o.Deposit-10*Credit {
+		t.Errorf("only one deposit should be held, %d left of %d", got, capital)
+	}
+}
+
+func TestAnUnawardedTenderReturnsTheDeposits(t *testing.T) {
+	w, o := tenderWorld(t)
+	w.Tenders = append([]Tender{{ID: w.NewID(), Item: Chip("hbm"), Units: 10, Winner: 1, BidsUntil: w.Tick, DueTick: w.Tick + 30}}, w.Tenders...)
+	capital := w.Company(1).Capital
+	w, _ = Step(w, []Action{bid(1, &w.Tenders[1], 100)})
+	w, events := run(w, 9, nil)
+	if got := w.Company(1).Capital; len(kindsOf(events, "tender_empty")) != 1 || got < capital-10*Credit {
+		t.Errorf("tender %+v, %d left of %d", o, got, capital)
+	}
+}

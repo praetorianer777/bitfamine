@@ -217,11 +217,21 @@ func runTenders(w *World, events *[]Event) {
 	}
 }
 
+// owesTender tells whether the company still has to deliver on a tender.
+func (w *World) owesTender(companyID int64) bool {
+	return slices.ContainsFunc(w.Tenders, func(t Tender) bool { return t.Winner == companyID && !t.Closed })
+}
+
 // award gives the order to the cheapest bid, the earliest among equals, and
-// the other bidders their deposits back. It reports whether there was one.
+// the other bidders their deposits back. It reports whether anyone won. Who still
+// owes an order gets no second one: in round 15 one company won the first four
+// tenders, and nobody had to choose which goods to bid on.
 func award(w *World, t *Tender, events *[]Event) bool {
 	bidders := slices.Sorted(maps.Keys(t.Bids))
 	for _, id := range bidders {
+		if w.owesTender(id) {
+			continue
+		}
 		bid, best := t.Bids[id], t.Bids[t.Winner]
 		if t.Winner == 0 || bid.Price < best.Price || bid.Price == best.Price && bid.Tick < best.Tick {
 			t.Winner, t.Price = id, bid.Price
@@ -229,6 +239,9 @@ func award(w *World, t *Tender, events *[]Event) bool {
 	}
 	if t.Winner == 0 {
 		t.Closed = true
+		for _, id := range bidders {
+			w.Company(id).Capital += t.Deposit
+		}
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "tender_empty", Public: true,
 			Payload: map[string]any{"tender_id": t.ID, "item": t.Item, "units": t.Units}})
 		return false
@@ -241,7 +254,7 @@ func award(w *World, t *Tender, events *[]Event) bool {
 		}
 		w.Company(id).Capital += t.Deposit
 		emit(events, w, "tender_lost", id, map[string]any{"tender_id": t.ID, "item": t.Item, "units": t.Units,
-			"name": winner.Name, "price": t.Price, "deposit": t.Deposit})
+			"name": winner.Name, "price": t.Price, "deposit": t.Deposit, "busy": w.owesTender(id)})
 	}
 	*events = append(*events, Event{Tick: w.eventTick(), Kind: "tender_awarded", CompanyID: t.Winner, Public: true,
 		Payload: map[string]any{"tender_id": t.ID, "name": winner.Name, "item": t.Item, "units": t.Units, "price": t.Price,

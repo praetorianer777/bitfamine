@@ -402,8 +402,10 @@ type shareView struct {
 	Own     int64           `json:"own"`
 	Holders map[int64]int64 `json:"holders"`
 	// Free is how many of a holder's shares are not locked against buying back.
-	Free   map[int64]int64 `json:"free"`
-	Parent int64           `json:"parent,omitempty"`
+	Free map[int64]int64 `json:"free"`
+	// Unlocks maps holders to the tick their next locked shares come free.
+	Unlocks map[int64]int64 `json:"unlocks"`
+	Parent  int64           `json:"parent,omitempty"`
 	// Paid is what the viewer paid for the shares it holds of this company.
 	Paid int64 `json:"paid,omitempty"`
 	// BoughtToday is how many shares of this company the viewer bought today.
@@ -430,7 +432,7 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 			continue
 		}
 		v := shareView{ID: c.ID, Name: c.Name, Price: engine.ShareCost(w, c, 1), Own: c.OwnShares(),
-			Holders: map[int64]int64{}, Free: map[int64]int64{}, Costs: []int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
+			Holders: map[int64]int64{}, Free: map[int64]int64{}, Unlocks: map[int64]int64{}, Costs: []int64{}, Parent: c.ParentID, Notices: map[int64]int64{}}
 		if c.ID == companyID {
 			for n := int64(1); n <= engine.FreeShares(w, c, engine.BuyBackHolder(w, c)); n++ {
 				cost := engine.BuyBackCost(w, c, n)
@@ -448,6 +450,9 @@ func shareViews(w *engine.World, companyID int64) []shareView {
 		}
 		for id, n := range c.Shares {
 			v.Holders[id], v.Free[id] = n, engine.FreeShares(w, c, id)
+			if tick := engine.UnlockTick(w, c, id); tick > 0 {
+				v.Unlocks[id] = tick
+			}
 			if end := engine.NoticeEnds(w, c, id); end > 0 {
 				v.Notices[id] = end
 			}

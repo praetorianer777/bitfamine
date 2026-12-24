@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Badge, Button, Card } from "../components/ui";
 import { useI18n } from "../i18n";
 import type { Params, RoundView } from "./types";
+import { useWhen } from "./when";
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
@@ -11,6 +12,7 @@ const limit = (cost: number) => Math.max(1, Math.floor(cost * 1.1));
 
 export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const { t, credits, number } = useI18n();
+  const when = useWhen(view);
   const me = view.company.id;
   const { rules } = view;
   const names = new Map(view.shares.map((s) => [s.id, s.name]));
@@ -54,7 +56,10 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                   {t("shares.holder", { name: names.get(Number(id)) ?? "?", shares: number(n) })}
                   {(mine.free[id] ?? 0) < n && (
                     <span className="ml-2">
-                      {t("shares.locked", { shares: number(n - (mine.free[id] ?? 0)) })}
+                      {t("shares.locked", {
+                        shares: number(n - (mine.free[id] ?? 0)),
+                        when: when(mine.unlocks[id] ?? 0),
+                      })}
                     </span>
                   )}
                   {mine.notices[id] !== undefined && (

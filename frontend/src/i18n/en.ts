@@ -635,6 +635,8 @@ export const en = {
       tender_won:
         "Tender won: {units} × {item} at {price} each. What you have to spare goes there now.",
       tender_lost: "Lost the tender for {item}: {name} bid {price}. Deposit returned.",
+      tender_busy:
+        "The tender for {item} went to {name} at {price}: you still owe an order. Deposit returned.",
       tender_delivered: "Big order complete: {units} × {item}. Deposit {deposit} returned.",
       tender_failed:
         "Big order failed: {delivered} of {units} × {item} delivered, deposit {deposit} lost.",
@@ -1197,7 +1199,7 @@ export const en = {
   },
   tender: {
     title: "Tenders",
-    hint: "Corporations put out big orders. Bids are secret and the lowest wins. Then everything you have to spare of the goods goes there at the price you bid, without pressing on the world price. Whoever has not delivered all of it in time loses the deposit and {reputation} reputation.",
+    hint: "Corporations put out big orders. Bids are secret and the lowest wins, the earlier one at the same price. Who still owes an order gets no second one; the next in line does. Then everything you have to spare of the goods goes there at the price you bid, without pressing on the world price. Whoever has not delivered all of it in time loses the deposit and {reputation} reputation.",
     none: "No tender right now. They start in the middle of the round and then come every night.",
     order: "{units} × {item}",
     points: "{points} points",
@@ -1346,7 +1348,7 @@ export const en = {
   },
   shares: {
     title: "Shares and takeovers",
-    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back for up to 10 % more than they bring you in the score, a day after the purchase at the earliest, or let allies buy. On the round's last day nobody buys shares of others anymore, and buying back needs no wait. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
+    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back for up to 10 % more than they bring you in the score; if they have risen a lot, you share the gain. That works a day after the purchase at the earliest, or let allies buy. On the round's last day nobody buys shares of others anymore, and buying back needs no wait. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
     mine: "You hold {own} of your own shares · price {price}",
     subsidiaryOf: "subsidiary of {name}",
     holder: "{name} holds {shares}",
@@ -1354,7 +1356,7 @@ export const en = {
     closed:
       "The round's last day is on: nobody buys shares of others anymore. You can buy your own back without the lock.",
     count: "Number",
-    locked: "{shares} still locked (can be bought back a day after the purchase)",
+    locked: "{shares} still locked, the next can be bought back from {when}",
     buyBack: "Buy back · {cost}",
     rival: "price {price} · you hold {held} · free {own}",
     counts: "counts {value} at once",

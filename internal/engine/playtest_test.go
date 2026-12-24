@@ -281,15 +281,24 @@ func TestTheBuildQueueLeavesTheRunningCosts(t *testing.T) {
 	}
 }
 
-func TestABuyBackPaysNoMoreThanHalfAgain(t *testing.T) {
+func TestABuyBackSharesTheGainWithTheHolder(t *testing.T) {
 	w := newTestWorld(t)
 	c, holder := w.Company(1), w.Company(2)
 	c.Capital = 1_000_000 * Credit
 	c.Shares = map[int64]int64{2: 10}
 	free := BuyBackCost(w, c, 4)
 	holder.StakeCost = map[int64]int64{1: 1_000 * Credit}
-	if got := BuyBackCost(w, c, 4); got != 600*Credit || got >= free {
+	if got := BuyBackCost(w, c, 4); got <= 600*Credit || got > free*6/10 {
 		t.Errorf("4 shares bought for 100 cr each cost %d, without a limit %d", got, free)
+	}
+	c.Capital *= 2
+	if got := BuyBackCost(w, c, 4); got <= free*6/10 {
+		t.Errorf("the price %d does not follow the value", got)
+	}
+	w.Company(2).StakeCost[1] = 10 * free / 4 * 8 / 10
+	c.Capital /= 2
+	if got := BuyBackCost(w, c, 4); got != free {
+		t.Errorf("without much gain the price is %d, want %d", got, free)
 	}
 }
 

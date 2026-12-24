@@ -752,7 +752,7 @@ func rules(archetype string, speed int64) string {
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints, score.TenderPoints)
 	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; three quarters of it count as company value. A stage takes %d hours, and only finished stages bring points: %d for the first, %d for the second and so on. The partners of each finished stage also buy from you, for the rest of the round and at the world bid, %d %% of an average company's share of the world demand for every item.\n",
 		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.StagePoints(1), score.StagePoints(2), engine.PartnerPercent)
-	fmt.Fprintf(&b, "- From the middle of the round on, corporations put out big orders (tenders). Bids are secret and the cheapest wins half a day later. What the winner has to spare goes to the order at its price until it is complete. Whoever has not delivered everything %d days after the announcement loses the deposit and %d reputation. Bid only for what you can make or buy in time.\n",
+	fmt.Fprintf(&b, "- From the middle of the round on, corporations put out big orders (tenders). Bids are secret and the cheapest wins half a day later, but nobody who still owes an order. What the winner has to spare goes to the order at its price until it is complete. Whoever has not delivered everything %d days after the announcement loses the deposit and %d reputation. Bid only for what you can make or buy in time.\n",
 		engine.TenderDays, engine.TenderFailedReputation)
 	return b.String()
 }
