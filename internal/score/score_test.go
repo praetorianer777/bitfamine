@@ -161,7 +161,7 @@ func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
 	w := world(t, "fab_startup", "broker")
 	w.Companies[0].Megaproject = engine.Megaproject{Stage: 2, ReadyAt: 1}
 	r := Compute(w)
-	if got := byID(r, 1).ProjectPoints; got != ProjectPoints*2/engine.MegaprojectStages {
+	if got := byID(r, 1).ProjectPoints; got != StagePoints(1)+StagePoints(2) || got >= StagePoints(4) {
 		t.Errorf("%d points for two stages", got)
 	}
 	if ValuePoints+MarketPoints+ProjectPoints+ReputationPoints != 1_000 {

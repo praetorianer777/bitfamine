@@ -18,6 +18,7 @@ var actions = map[string]handler{
 	"upgrade":             upgrade,
 	"hire":                hire,
 	"fire":                fire,
+	"cancel_hiring":       cancelHiring,
 	"configure":           configure,
 	"place_order":         placeOrder,
 	"cancel_order":        cancelOrder,
@@ -294,14 +295,62 @@ func hire(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.Engineers+count > c.Capacity("office") {
+	if c.Engineers+c.WantedEngineers+count > c.plannedOffice() {
 		return nil, reject("no_office_space")
 	}
-	if err := pay(c, count*HireCost); err != nil {
-		return nil, err
+	c.WantedEngineers += count
+	hired := c.hireWanted()
+	payload := map[string]any{"count": hired, "engineers": c.Engineers}
+	if c.WantedEngineers > 0 {
+		payload["waiting"] = c.WantedEngineers
 	}
-	c.Engineers += count
-	return map[string]any{"count": count, "engineers": c.Engineers}, nil
+	return payload, nil
+}
+
+// plannedOffice is the room for engineers once every office under way and in
+// the queue is built.
+func (c *Company) plannedOffice() int64 {
+	var levels int64
+	for _, b := range c.Buildings {
+		if b.Kind == "office" {
+			levels += b.Level
+		}
+	}
+	for _, q := range c.Queue {
+		if q.Kind == "office" {
+			levels++
+		}
+	}
+	return levels * Buildings["office"].Capacity
+}
+
+// hireWanted hires as many of the wanted engineers as there is room and money
+// for, and returns how many.
+func (c *Company) hireWanted() int64 {
+	n := max(0, min(c.WantedEngineers, c.Capacity("office")-c.Engineers, c.Capital/HireCost))
+	c.Capital -= n * HireCost
+	c.Engineers += n
+	c.WantedEngineers -= n
+	return n
+}
+
+// startHiring hires those who wait for a finished office or for money.
+func startHiring(w *World, c *Company, events *[]Event) {
+	if c.WantedEngineers == 0 {
+		return
+	}
+	if n := c.hireWanted(); n > 0 {
+		emit(events, w, "engineers_hired", c.ID, map[string]any{"count": n, "engineers": c.Engineers})
+	}
+}
+
+func cancelHiring(_ *World, c *Company, _ Params) (map[string]any, error) {
+	if c.WantedEngineers == 0 {
+		return nil, reject("no_hiring_waiting")
+	}
+	count := c.WantedEngineers
+	c.WantedEngineers = 0
+	return map[string]any{"count": count}, nil
 }
 
 func fire(w *World, c *Company, p Params) (map[string]any, error) {
@@ -313,6 +362,7 @@ func fire(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("invalid_count")
 	}
 	c.Engineers -= count
+	c.WantedEngineers = 0
 	return map[string]any{"count": count, "engineers": c.Engineers}, nil
 }
 
@@ -421,7 +471,15 @@ func produce(w *World, c *Company, events *[]Event) {
 		spec := Buildings[b.Kind]
 		needPower := spec.PowerKW * b.Level
 		needEngineers := spec.Engineers * b.Level
-		var reason string
+		var reason, short string
+		running := false
+		share := int64(1000)
+		if needPower > power {
+			share, short = max(0, power)*1000/needPower, "no_power"
+		}
+		if staffed := max(0, engineers) * 1000 / needEngineers; staffed < share {
+			share, short = staffed, "no_engineers"
+		}
 		switch {
 		case b.Paused:
 			reason = "paused"
@@ -430,13 +488,13 @@ func produce(w *World, c *Company, events *[]Event) {
 			reason = "no_modules"
 		case w.Time < b.DownUntil:
 			reason = "retooling"
-		case needPower > power:
-			reason = "no_power"
-		case needEngineers > engineers:
-			reason = "no_engineers"
+		case share == 0:
+			reason = short
 		default:
-			power -= needPower
-			engineers -= needEngineers
+			running = true
+			b.setShare(w, c, short, share, events)
+			power -= needPower * share / 1000
+			engineers -= min(needEngineers, engineers)
 			switch b.Kind {
 			case "fab":
 				reason = runFab(w, c, b)
@@ -448,8 +506,11 @@ func produce(w *World, c *Company, events *[]Event) {
 				reason = runAssembly(w, c, b)
 			}
 			if reason == "" {
-				c.PowerUsed += needPower
+				c.PowerUsed += needPower * share / 1000
 			}
+		}
+		if !running {
+			b.ShortOf, b.Share = "", 0
 		}
 		if reason != b.IdleReason {
 			b.IdleReason = reason
@@ -468,13 +529,27 @@ func produce(w *World, c *Company, events *[]Event) {
 	}
 }
 
+// setShare notes that the building runs only in part, and reports when that
+// begins or its cause changes.
+func (b *Building) setShare(w *World, c *Company, short string, share int64, events *[]Event) {
+	if short == "" {
+		share = 0
+	}
+	if short != "" && short != b.ShortOf {
+		emit(events, w, "building_slowed", c.ID, map[string]any{
+			"building_id": b.ID, "kind": b.Kind, "reason": short, "percent": share / 10,
+		})
+	}
+	b.ShortOf, b.Share = short, share
+}
+
 // takeDailyQuota advances the building's accumulator and returns the whole units
 // due this tick. Most ticks owe zero units; callers keep the previous idle reason
 // then, or it would flap between running and idle every few ticks. A building
 // that finished during the tick counts only the seconds since.
 func takeDailyQuota(w *World, c *Company, b *Building) int64 {
 	seconds := max(0, min(w.TickSeconds(), w.Time-max(b.ReadyAt, b.DownUntil)))
-	b.Progress += c.OutputPerDay(b) * w.SpeedFactor() * seconds
+	b.Progress += b.Running(c.OutputPerDay(b)) * w.SpeedFactor() * seconds
 	due := b.Progress / DaySeconds
 	b.Progress %= DaySeconds
 	return due

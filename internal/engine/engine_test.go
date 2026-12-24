@@ -434,8 +434,22 @@ func TestPowerLimitsProduction(t *testing.T) {
 func TestEngineersLimitProduction(t *testing.T) {
 	w := readyCompany(newTestWorld(t), 1, "fab", "fab")
 	w, _ = Step(w, []Action{act(1, "fire", Params{"count": 2})})
+	c := w.Company(1)
+	before := c.Amount(Wafer)
+	w, _ = run(w, int(tpd), nil)
+	c = w.Company(1)
+	if full, half := c.Buildings[len(c.Buildings)-2], c.Buildings[len(c.Buildings)-1]; full.ShortOf != "" || half.ShortOf != "no_engineers" || half.Share != 500 {
+		t.Fatalf("full %+v, half %+v", full, half)
+	}
+	if got, want := c.Amount(Wafer)-before, Buildings["fab"].OutputPerDay*3/2; got < want-1 || got > want+1 {
+		t.Errorf("made %d wafers, want %d", got, want)
+	}
+	w.Company(1).Engineers = 0
 	w, _ = run(w, 1, nil)
-	want := map[string][]string{"fab": {"", "no_engineers"}}
+	if b := w.Company(1).Buildings[len(w.Company(1).Buildings)-1]; b.ShortOf != "" || b.Share != 0 {
+		t.Errorf("standing still, but short %q at %d", b.ShortOf, b.Share)
+	}
+	want := map[string][]string{"fab": {"no_engineers", "no_engineers"}}
 	if got := idleByKind(w.Company(1)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("idle %v", got)
 	}
@@ -468,13 +482,13 @@ func TestFiringEveryoneIsAllowedOnce(t *testing.T) {
 	}
 }
 
-// Fabs that lack engineers do not draw power, so the test lab gets it back.
+// Paused fabs do not draw power, so the test lab gets it back.
 func TestIdleFabsFreeTheirPower(t *testing.T) {
 	w := readyCompany(newTestWorld(t), 1, "fab", "fab", "test_lab")
 	w, _ = run(w, 1, nil)
 	lab := firstOfKind(t, w.Company(1), "test_lab").ID
 	w.Company(1).Add(Wafer, 1_000)
-	w, _ = Step(w, []Action{act(1, "fire", Params{"count": 4})})
+	w, _ = Step(w, []Action{act(1, "pause", Params{"building_id": firstOfKind(t, w.Company(1), "fab").ID})})
 	if reason := w.Company(1).Building(lab).IdleReason; reason != "" {
 		t.Fatalf("lab idle: %q", reason)
 	}

@@ -388,7 +388,7 @@ type stake struct {
 // below the notice: a takeover is a fight the model has no plan for.
 func (t *Turn) stakes() []stake {
 	w, c := t.World, t.Company
-	if c.ParentID != 0 || engine.SharesClosed(w) {
+	if c.ParentID != 0 || engine.SharesClosed(w) || w.Tick < engine.SharesOpenTick(w) {
 		return nil
 	}
 	var out []stake
@@ -729,7 +729,7 @@ func rules(archetype string, speed int64) string {
 		engine.CampaignPercent, max(1, (engine.CampaignDays+speed-1)/speed), engine.CampaignCostPercent)
 	fmt.Fprintf(&b, "- Each share of another company counts as 1 %% of that company's value at the end. You pay at least %d %% more than that, and more the more of its shares others already hold, so buy only from companies that will grow a lot, with money you cannot use otherwise.\n",
 		engine.TakeoverPremium)
-	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. Buildings without enough power or engineers stand idle.\n",
+	fmt.Fprintf(&b, "- Hiring costs %s cr per engineer; each engineer earns %s cr a day, paid at midnight. A building without enough power or engineers makes only the part it has them for.\n",
 		cr(engine.HireCost), cr(engine.SalaryPerDay*speed))
 	fmt.Fprintf(&b, "- Also at midnight: power at %s cr per kW that running fabs and labs draw over the day (idle ones and spare grid capacity are free), maintenance of %s %% of each finished building's level cost a day, idle or not, and %s cr per unit a day stored above the warehouse capacity.\n",
 		cr(engine.PowerCostPerKWDay*speed), percent(engine.MaintenanceBPSPerDay*speed), cr(engine.StorageCostPerUnitDay*speed))
@@ -737,8 +737,8 @@ func rules(archetype string, speed int64) string {
 		engine.TradeFeeBPS/100, engine.OrderLifetimeDays)
 	fmt.Fprintf(&b, "- At the end of the round you get up to %d points for company value (capital, goods and installed modules at the world bid and half of what your buildings cost) compared with the best company, up to %d for your share of all sales of chips, modules and compute by value, where HBM chips and stacks count %d times, up to %d for reputation and up to %d for the stages of your megaproject.\n",
 		score.ValuePoints, score.MarketPoints, score.HBMWeight, score.ReputationPoints, score.ProjectPoints)
-	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; half of it counts as company value. A stage takes %d hours, and only finished stages bring points, %d each. The partners of each finished stage also buy from you, for the rest of the round and at the world bid, %d %% of an average company's share of the world demand for every item.\n",
-		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.ProjectPoints/engine.MegaprojectStages, engine.PartnerPercent)
+	fmt.Fprintf(&b, "- The megaproject has %d stages, one after the other. Stage 1 costs %s cr, stage 2 twice as much, stage 3 three times as much and so on; half of it counts as company value. A stage takes %d hours, and only finished stages bring points: %d for the first, %d for the second and so on. The partners of each finished stage also buy from you, for the rest of the round and at the world bid, %d %% of an average company's share of the world demand for every item.\n",
+		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.StagePoints(1), score.StagePoints(2), engine.PartnerPercent)
 	return b.String()
 }
 
@@ -993,7 +993,7 @@ func (t *Turn) situation() string {
 	}
 	staff := t.planned(func(s engine.BuildingSpec, l int64) int64 { return s.Engineers * l })
 	if c.Engineers < staff && t.spendable() >= engine.HireCost {
-		b.WriteString("- You have fewer engineers than your fabs and labs need, so some stand idle: hire.\n")
+		b.WriteString("- You have fewer engineers than your buildings need, so some run only in part: hire.\n")
 	}
 	return b.String()
 }

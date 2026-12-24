@@ -93,6 +93,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.cancel_research");
       case "megaproject":
         return t("game.actions.megaproject");
+      case "cancel_hiring":
+        return t("game.actions.cancel_hiring");
       case "cancel_megaproject":
         return t("game.actions.cancel_megaproject");
       case "pause":
@@ -208,6 +210,21 @@ export function useDescribe(buildings: Building[] = []) {
               level: num(p.level),
             });
       case "hire_done":
+        return t(p.waiting ? "game.events.hire_waiting" : "game.events.hire_done", {
+          count: num(p.count),
+          engineers: num(p.engineers),
+          waiting: num(p.waiting),
+        });
+      case "engineers_hired":
+        return t("game.events.hire_done", { count: num(p.count), engineers: num(p.engineers) });
+      case "cancel_hiring_done":
+        return t("game.events.cancel_hiring_done", { count: num(p.count) });
+      case "building_slowed":
+        return t("game.events.building_slowed", {
+          building: buildingName(p.building_id, p.kind),
+          percent: num(p.percent),
+          reason: idle(p.reason),
+        });
       case "fire_done":
         return t(`game.events.${e.kind}`, { count: num(p.count), engineers: num(p.engineers) });
       case "configure_done":

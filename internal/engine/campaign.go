@@ -31,6 +31,10 @@ type Campaign struct {
 
 func (k Campaign) Active(tick int64) bool { return k.StartTick <= tick && tick < k.EndTick }
 
+// Spent tells whether a compute campaign has had its last sale. Until the next
+// tick it still counts as active for that midnight.
+func (k Campaign) Spent(tick int64) bool { return k.Item == Compute && k.EndTick <= tick+1 }
+
 // CampaignLength is how many days a campaign runs, at least one because
 // compute is sold only at midnight.
 func CampaignLength(w *World) int64 {
@@ -85,7 +89,7 @@ func campaign(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if RunningCampaign(w, item, c.ID) != nil {
+	if k := RunningCampaign(w, item, c.ID); k != nil && !k.Spent(w.Tick) {
 		return nil, reject("campaign_running")
 	}
 	cost := CampaignCost(w, item)

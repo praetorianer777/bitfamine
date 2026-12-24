@@ -81,7 +81,7 @@ func sellable(w *World, item string) int64 {
 // flow is what the building makes of the item a day at full output, negative
 // if it uses it.
 func (c *Company) flow(b *Building, item string) int64 {
-	units := c.OutputPerDay(b)
+	units := b.Running(c.OutputPerDay(b))
 	switch {
 	case b.Kind == "fab" && item == Wafer:
 		return units
@@ -94,7 +94,7 @@ func (c *Company) flow(b *Building, item string) int64 {
 	case b.Kind == "assembly_line" && item == Recipes[b.Setting].Chip:
 		return -units * Recipes[b.Setting].Chips
 	case b.Kind == "data_hall" && item == Compute:
-		return c.ComputePerDay(b)
+		return b.Running(c.ComputePerDay(b))
 	}
 	return 0
 }
@@ -154,7 +154,7 @@ func ComputeOutlook(w *World, companyID int64) (offered, sold int64) {
 		units := c.Compute
 		for j := range c.Buildings {
 			if b := &c.Buildings[j]; b.Kind == "data_hall" && b.Operational() && b.IdleReason == "" && !b.Paused {
-				units += c.ComputePerDay(b) * w.SpeedFactor() * (midnight - w.Tick) / w.TicksPerDay
+				units += b.Running(c.ComputePerDay(b)) * w.SpeedFactor() * (midnight - w.Tick) / w.TicksPerDay
 			}
 		}
 		units = max(0, units-w.Reserved(c, Compute))

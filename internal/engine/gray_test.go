@@ -80,12 +80,19 @@ func TestRelabeledGoodsCauseAScandal(t *testing.T) {
 	}
 }
 
-func TestAGrayOrderTakesWhatIsLeft(t *testing.T) {
+func TestAGrayLotIsSharedByTwo(t *testing.T) {
 	w := newMarketWorld(t)
 	w.Gray = []GrayListing{{ID: 900, Item: hbm, Units: 40, Price: 100, Quality: "genuine", ExpiresAt: 10}}
 	stock := w.Company(1).Amount(hbm)
 	w, _, err := Apply(w, act(1, "buy_gray", Params{"listing_id": 900, "units": 250}), w.Time)
-	if err != nil || w.Company(1).Amount(hbm) != stock+40 {
+	if err != nil || w.Company(1).Amount(hbm) != stock+20 {
 		t.Fatalf("%v, stock %d", err, w.Company(1).Amount(hbm))
+	}
+	if _, _, err = Apply(w, act(1, "buy_gray", Params{"listing_id": 900, "units": 1}), w.Time); err == nil || err.Error() != "gray_share_taken" {
+		t.Errorf("a second helping: %v", err)
+	}
+	w, _, err = Apply(w, act(2, "buy_gray", Params{"listing_id": 900, "units": 250}), w.Time)
+	if err != nil || w.Gray[0].Units != 0 {
+		t.Errorf("%v, %d units left", err, w.Gray[0].Units)
 	}
 }

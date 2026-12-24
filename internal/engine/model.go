@@ -29,6 +29,10 @@ type Building struct {
 	// NextSetting replaces Setting once the construction that allows it is done.
 	NextSetting string `json:"next_setting,omitempty"`
 	IdleReason  string `json:"idle_reason,omitempty"`
+	// ShortOf is no_power or no_engineers while the building runs only in part
+	// for lack of them, and Share the permille of its output it then makes.
+	ShortOf string `json:"short_of,omitempty"`
+	Share   int64  `json:"share,omitempty"`
 	// Paused stops a producer until its owner resumes it.
 	Paused bool `json:"paused,omitempty"`
 	// ChipCredit is the thousandths of a chip an assembly line took from
@@ -75,6 +79,15 @@ func (b *Building) ComputePerDay() int64 {
 		n += v * ComputePerModule[item]
 	}
 	return n
+}
+
+// Running is the part of n units a day the building makes with the power and
+// staff it gets.
+func (b *Building) Running(n int64) int64 {
+	if b.ShortOf == "" {
+		return n
+	}
+	return n * b.Share / 1000
 }
 
 func (b *Building) Operational() bool { return !b.Constructing }
@@ -145,6 +158,8 @@ type Company struct {
 	Stats   Stats `json:"stats"`
 	// Queue holds the constructions that start when a slot frees, in order.
 	Queue []QueuedConstruction `json:"queue,omitempty"`
+	// WantedEngineers are engineers to hire once there is room and money.
+	WantedEngineers int64 `json:"wanted_engineers,omitempty"`
 	// WantedResearch is the program that starts once the company can pay for it.
 	WantedResearch string `json:"wanted_research,omitempty"`
 }
@@ -266,8 +281,9 @@ type Order struct {
 	Side      string `json:"side"`
 	Price     int64  `json:"price"`
 	Amount    int64  `json:"amount"`
-	// Waiting are the units of a buy order the company could not pay for or
-	// store yet, WaitingFor the reason. They join Amount once it can.
+	// Waiting are the units the company could not pay for or store yet, or for a
+	// sell order did not have yet, and WaitingFor is the reason. They join
+	// Amount once it can.
 	Waiting    int64  `json:"waiting,omitempty"`
 	WaitingFor string `json:"waiting_for,omitempty"`
 	PlacedTick int64  `json:"placed_tick"`
@@ -444,6 +460,7 @@ func (w *World) Clone() *World {
 	clone.Gray = slices.Clone(w.Gray)
 	for i, l := range clone.Gray {
 		clone.Gray[i].Tested = slices.Clone(l.Tested)
+		clone.Gray[i].Bought = maps.Clone(l.Bought)
 	}
 	clone.Interviews = slices.Clone(w.Interviews)
 	for i, iv := range clone.Interviews {

@@ -275,7 +275,7 @@ export function Hints({
     });
   }
   const reasons = new Set(
-    view.buildings.filter((b) => b.ready && b.idle_reason).map((b) => b.idle_reason),
+    view.buildings.filter((b) => b.ready).flatMap((b) => [b.idle_reason, b.short_of]),
   );
   if (reasons.has("no_power")) {
     hints.push({
@@ -285,9 +285,13 @@ export function Hints({
       button: buildButton("grid"),
     });
   }
-  if (reasons.has("no_engineers")) {
-    const missing = Math.max(1, view.load.engineers_needed - view.company.engineers);
-    const room = view.load.office - view.company.engineers;
+  const staff = view.company.engineers + view.load.hiring;
+  if (
+    reasons.has("no_engineers") &&
+    (view.load.hiring === 0 || view.load.engineers_needed > staff)
+  ) {
+    const missing = Math.max(1, view.load.engineers_needed - staff);
+    const room = view.load.office - staff;
     hints.push({
       key: "engineers",
       tone: "bad",
