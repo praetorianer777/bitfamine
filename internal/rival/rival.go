@@ -242,7 +242,7 @@ func (t *Turn) options() []any {
 	if t.constructing() < c.MaxSites() {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
-			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
+			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && (kind != "fab" || c.Archetype != "data_center") && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
 				kinds = append(kinds, kind)
 			}
 		}
@@ -717,9 +717,9 @@ func rules(archetype string, speed int64) string {
 	} else if _, player := engine.StartKits[archetype]; player {
 		fmt.Fprintf(&b, "- Every producer costs you %d %% more; the costs above include it.\n", engine.OffCoreSurchargePercent)
 	}
-	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %s %% of the installed modules wear out every midnight. Compute cannot be stored: at midnight it goes to your compute contracts, the rest to the AI market at its bid as far as the market wants it, and what is left is lost.\n",
+	fmt.Fprintf(&b, "- A data center hall holds %d modules per level. An installed server RDIMM yields %d compute a day, an HBM stack %d; %s %% of the installed modules wear out every midnight. Compute cannot be stored: what tonight's compute contracts do not need goes to the AI market %d times a day at its bid, half of its demand from data centers first, as far as the market wants it, and what is left is lost.\n",
 		engine.Buildings["data_hall"].Capacity, engine.ComputePerModule[engine.Module("rdimm")],
-		engine.ComputePerModule[engine.Module("hbm_stack")], percent(engine.WearBPSPerDay*speed))
+		engine.ComputePerModule[engine.Module("hbm_stack")], percent(engine.WearBPSPerDay*speed), engine.ComputeSalesPerDay)
 	fmt.Fprintf(&b, "- Each level up adds the output of a new building for %d %% of its price, but takes %d.%d times as long as the level before. At most %d constructions run at once; more wait in a build queue of %d and start, paid then, when a slot frees.\n",
 		engine.UpgradeCostPercent, engine.BuildTimeGrowthPercent/100, engine.BuildTimeGrowthPercent%100/10, engine.MaxConcurrentConstructions, engine.MaxQueuedConstructions)
 	fmt.Fprintf(&b, "- Research runs one program at a time, up to level %d. The first level costs %s cr and each further one twice as much; half of what you pay counts as company value. Per level, process raises output by %d %%, efficiency lowers salaries, power and maintenance by %d %%, brand makes the world pay %s %% more for what you sell to it, and planning shortens constructions by %d %% and adds a construction site at levels 3 and 5.\n",

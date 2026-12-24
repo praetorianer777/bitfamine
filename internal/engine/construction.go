@@ -21,6 +21,9 @@ type QueuedConstruction struct {
 	// BuildingID is the building to upgrade; zero means a new building.
 	BuildingID int64  `json:"building_id,omitempty"`
 	Grade      string `json:"grade,omitempty"`
+	// Next is the grade or product the building switches to once a higher
+	// level allows it.
+	Next string `json:"next,omitempty"`
 	// After is the queue id of the new building to upgrade, until that building
 	// starts and has an id of its own.
 	After int64 `json:"after,omitempty"`
@@ -30,7 +33,7 @@ type QueuedConstruction struct {
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
 	"cancel_hiring", "cancel_install", "cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
-	"megaproject", "cancel_megaproject", "pause", "resume",
+	"megaproject", "cancel_megaproject", "pause", "resume", "limit_output", "buy_back",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
 // IsInstant reports whether a player's action of this kind takes effect when
@@ -196,7 +199,7 @@ func begin(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 	}
 	c.Stats.Invested += cost
 	if b == nil {
-		c.Buildings = append(c.Buildings, Building{ID: w.NewID(), Kind: q.Kind, Setting: q.Grade})
+		c.Buildings = append(c.Buildings, Building{ID: w.NewID(), Kind: q.Kind, Setting: q.Grade, NextSetting: q.Next})
 		b = &c.Buildings[len(c.Buildings)-1]
 	}
 	b.Level = level
@@ -237,7 +240,7 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	setting := ""
+	setting, next := "", ""
 	switch kind {
 	case "test_lab":
 		setting = "commodity"
@@ -247,7 +250,7 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 			}
 		}
 		if MinTestLabLevel[setting] > 1 {
-			return nil, reject("level_too_low")
+			setting, next = "commodity", setting
 		}
 	case "assembly_line":
 		setting = "dimm"
@@ -257,10 +260,10 @@ func build(w *World, c *Company, p Params) (map[string]any, error) {
 			}
 		}
 		if Recipes[setting].MinLevel > 1 {
-			return nil, reject("level_too_low")
+			setting, next = "dimm", setting
 		}
 	}
-	return orderConstruction(w, c, QueuedConstruction{Kind: kind, Grade: setting})
+	return orderConstruction(w, c, QueuedConstruction{Kind: kind, Grade: setting, Next: next})
 }
 
 // upgradeQueued queues the next level of a new building that is itself still

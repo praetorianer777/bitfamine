@@ -184,6 +184,11 @@ export const de: Messages = {
     office: "Büro",
     runningPart: "läuft zu {percent} %",
     hiringWaits: "{n} Einstellungen warten auf ein fertiges Büro oder auf Geld.",
+    limit: "Leistung",
+    limitTo: "{percent} % Leistung",
+    limitHint:
+      "Drosselt die Anlage. So bleibt ein Teil der Ware für den Verkauf übrig; der Strombedarf sinkt mit.",
+    fromLevel: "{name} (ab Stufe {level})",
     installWaits: "{n} Module warten auf Ware oder einen freien Platz.",
     installHint:
       "Was noch fehlt, wird eingebaut, sobald du es hast und ein Platz frei ist – vor deinen wartenden Verkaufsorders.",
@@ -290,7 +295,7 @@ export const de: Messages = {
     pauseHint:
       "Pausiert verbraucht das Gebäude keine Ware, keinen Strom und keine Engineers. Die Wartung läuft weiter.",
     computeUnsold:
-      "Um Mitternacht hast du etwa {offered} Recheneinheiten; {lost} davon nimmt dir voraussichtlich niemand ab, sie verfallen.",
+      "Bis Mitternacht hast du etwa {offered} Recheneinheiten zu verkaufen; {lost} davon nimmt dir voraussichtlich niemand ab, sie verfallen.",
     outlook: "in {hours} h etwa {price} ({percent} %), je nach Verkäufen {low} bis {high}",
     outlookRise: "{item} dürfte steigen: von {bid} auf etwa {outlook} in {hours} h",
     outlookFall: "{item} dürfte fallen: von {bid} auf etwa {outlook} in {hours} h",
@@ -393,7 +398,7 @@ export const de: Messages = {
       assembly_line:
         "Baut {output} Module am Tag aus Chips: DIMMs, RDIMMs und ab Stufe 2 HBM-Stacks. Platinen und Interposer kauft es selbst zu.",
       data_hall:
-        "Hat {capacity} Plätze für Server-RDIMMs (2 Rechenleistung am Tag) und HBM-Stacks (12). Rechenleistung geht um Mitternacht an Verträge und den KI-Markt; {wear} % der Module verschleißen täglich.",
+        "Hat {capacity} Plätze für Server-RDIMMs (2 Rechenleistung am Tag) und HBM-Stacks (12). Der KI-Markt kauft Rechenleistung viermal am Tag, die Hälfte davon zuerst bei Rechenzentren; was Verträge brauchen, bleibt bis Mitternacht. {wear} % der Module verschleißen täglich.",
     },
     archetypeInfo: {
       fab_startup:
@@ -508,6 +513,7 @@ export const de: Messages = {
       megaproject: "Großprojekt",
       cancel_megaproject: "Streichen der Projektstufe",
       cancel_hiring: "Streichen der Einstellungen",
+      limit_output: "Drosseln",
       cancel_install: "Streichen wartender Module",
       pause: "Pausieren",
       resume: "Weiterlaufen",
@@ -557,6 +563,7 @@ export const de: Messages = {
       megaproject: "Nächste Stufe des Großprojekts",
       cancel_megaproject: "Wartende Projektstufe streichen",
       cancel_hiring: "Wartende Einstellungen streichen",
+      limit_output: "{building} auf {percent} % drosseln",
       cancel_install: "Wartende Module streichen",
       pause: "{building} pausieren",
       resume: "{building} weiterlaufen lassen",
@@ -701,6 +708,7 @@ export const de: Messages = {
       cancel_order_done: "Order #{order_id} storniert.",
       install_waiting:
         "{amount} {item} in {building} eingebaut, {waiting} warten auf Ware oder einen freien Platz.",
+      limit_output_done: "{building} läuft höchstens mit {percent} %.",
       cancel_install_done: "Wartende Module für {building} gestrichen.",
       install_done: "{amount} {item} in {building} eingebaut.",
       compute_sold: "{units} Rechenleistung an den KI-Markt verkauft, zu {price}.",

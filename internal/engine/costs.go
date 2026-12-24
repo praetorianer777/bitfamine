@@ -16,7 +16,7 @@ func (c *Company) PowerDraw() int64 {
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
 		if IsProducer(b.Kind) && b.Operational() && b.IdleReason == "" {
-			sum += Buildings[b.Kind].PowerKW * b.Level
+			sum += b.PowerNeed()
 		}
 	}
 	return sum

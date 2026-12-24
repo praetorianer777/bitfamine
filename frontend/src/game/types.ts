@@ -33,6 +33,8 @@ export type Building = {
   short_of?: string;
   share?: number;
   paused?: boolean;
+  /** Percent of its output the owner lets it make; unset for all of it. */
+  limit?: number;
   ready: boolean;
   seconds_left: number;
   producer: boolean;

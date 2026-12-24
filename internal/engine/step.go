@@ -20,6 +20,7 @@ var actions = map[string]handler{
 	"fire":                fire,
 	"cancel_hiring":       cancelHiring,
 	"cancel_install":      cancelInstall,
+	"limit_output":        limitOutput,
 	"configure":           configure,
 	"place_order":         placeOrder,
 	"cancel_order":        cancelOrder,
@@ -151,6 +152,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		fadeDistrust(w)
 		deliverContracts(w, &events)
 		settleCompute(w, &events)
+		wearModules(w, &events)
 		payBrokers(w, &events)
 		payDay(w, &events)
 		payDividends(w, &events)
@@ -164,6 +166,8 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		if w.Interviewing {
 			requestInterviews(w, &events)
 		}
+	} else if computeSaleDue(w) {
+		settleCompute(w, &events)
 	}
 	for i := range w.Companies {
 		installWaiting(w, &w.Companies[i], &events)
@@ -443,6 +447,25 @@ func pause(_ *World, c *Company, p Params) (map[string]any, error) { return setP
 
 func resume(_ *World, c *Company, p Params) (map[string]any, error) { return setPaused(c, p, false) }
 
+// limitOutput lets a producer make only part of its output, so that goods can
+// be split between a line and the exchange.
+func limitOutput(_ *World, c *Company, p Params) (map[string]any, error) {
+	id, err := intParam(p, "building_id", 1, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	b := c.Building(id)
+	if b == nil || !IsProducer(b.Kind) {
+		return nil, reject("invalid_building_id")
+	}
+	percent, err := intParam(p, "percent", 1, 100)
+	if err != nil {
+		return nil, err
+	}
+	b.Limit = percent % 100
+	return map[string]any{"building_id": b.ID, "percent": percent}, nil
+}
+
 func setPaused(c *Company, p Params, paused bool) (map[string]any, error) {
 	id, err := intParam(p, "building_id", 1, 1<<31)
 	if err != nil {
@@ -473,7 +496,7 @@ func produce(w *World, c *Company, events *[]Event) {
 			continue
 		}
 		spec := Buildings[b.Kind]
-		needPower := spec.PowerKW * b.Level
+		needPower := b.PowerNeed()
 		needEngineers := spec.Engineers * b.Level
 		var reason, short string
 		running := false

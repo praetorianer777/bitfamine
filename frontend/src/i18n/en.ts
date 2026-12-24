@@ -179,6 +179,11 @@ export const en = {
     office: "Office",
     runningPart: "runs at {percent} %",
     hiringWaits: "{n} hires wait for a finished office or for money.",
+    limit: "Output",
+    limitTo: "{percent} % output",
+    limitHint:
+      "Throttles the building, so that part of the goods is left to sell; it draws less power too.",
+    fromLevel: "{name} (from level {level})",
     installWaits: "{n} modules wait for stock or a free slot.",
     installHint:
       "What is missing goes in once you have it and a slot is free, ahead of your waiting sell orders.",
@@ -285,7 +290,7 @@ export const en = {
     resume: "Resume",
     pauseHint: "A paused building uses no goods, power or engineers. Its maintenance goes on.",
     computeUnsold:
-      "At midnight you will have about {offered} compute units; nobody is likely to take {lost} of them, and they are lost.",
+      "Until midnight you will have about {offered} compute units to sell; nobody is likely to take {lost} of them, and they are lost.",
     outlook: "in {hours} h about {price} ({percent} %), {low} to {high} depending on sales",
     outlookRise: "{item} is likely to rise: from {bid} to about {outlook} in {hours} h",
     outlookFall: "{item} is likely to fall: from {bid} to about {outlook} in {hours} h",
@@ -387,7 +392,7 @@ export const en = {
       assembly_line:
         "Assembles {output} modules a day from chips: DIMMs, RDIMMs and, from level 2, HBM stacks. It buys the PCBs and interposers itself.",
       data_hall:
-        "Has {capacity} slots for server RDIMMs (2 compute a day) and HBM stacks (12). Compute goes to contracts and the AI market at midnight; {wear} % of the modules wear out every day.",
+        "Has {capacity} slots for server RDIMMs (2 compute a day) and HBM stacks (12). The AI market buys compute four times a day, half of it from data centers first; what contracts need stays until midnight. {wear} % of the modules wear out every day.",
     },
     archetypeInfo: {
       fab_startup:
@@ -502,6 +507,7 @@ export const en = {
       megaproject: "Megaproject",
       cancel_megaproject: "Dropping the megaproject stage",
       cancel_hiring: "Dropping the hires",
+      limit_output: "Throttling",
       cancel_install: "Dropping waiting modules",
       pause: "Pause",
       resume: "Resume",
@@ -551,6 +557,7 @@ export const en = {
       megaproject: "Next stage of the megaproject",
       cancel_megaproject: "Drop the waiting megaproject stage",
       cancel_hiring: "Drop the waiting hires",
+      limit_output: "Limit {building} to {percent} %",
       cancel_install: "Drop waiting modules",
       pause: "Pause {building}",
       resume: "Resume {building}",
@@ -688,6 +695,7 @@ export const en = {
         "Order #{order_id} placed: {side} {amount} {item} at {price}. {waiting} of them still wait: {reason}.",
       install_waiting:
         "Installed {amount} {item} in {building}; {waiting} wait for stock or a free slot.",
+      limit_output_done: "{building} runs at {percent} % at most.",
       cancel_install_done: "Waiting modules for {building} dropped.",
       install_done: "Installed {amount} {item} in {building}.",
       compute_sold: "Sold {units} compute to the AI market at {price}.",

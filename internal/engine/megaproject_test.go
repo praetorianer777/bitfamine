@@ -76,10 +76,14 @@ func TestTheComputeOutlookMatchesTheSale(t *testing.T) {
 	offered, sold := ComputeOutlook(w, 1)
 	w, events := run(w, int(tpd-w.Tick), nil)
 	e := kindsOf(events, "compute_sold")
-	if len(e) != 1 {
+	if len(e) != ComputeSalesPerDay {
 		t.Fatalf("%d sales", len(e))
 	}
-	units, lost := e[0].Payload["units"].(int64), e[0].Payload["lost"].(int64)
+	var units, lost int64
+	for _, sale := range e {
+		units += sale.Payload["units"].(int64)
+		lost += sale.Payload["lost"].(int64)
+	}
 	if near := func(a, b int64) bool { return max(a-b, b-a)*50 <= max(b, 1) }; !near(offered, units+lost) || !near(sold, units) {
 		t.Errorf("outlook %d of %d, sold %d of %d", sold, offered, units, units+lost)
 	}

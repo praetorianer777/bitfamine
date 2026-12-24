@@ -2,25 +2,27 @@ package engine
 
 import "testing"
 
-func TestAComputeCampaignCoversTheNextSale(t *testing.T) {
+func TestAComputeCampaignCoversADayOfSales(t *testing.T) {
 	for _, late := range []int64{0, 40} {
 		w := newTestWorld(t)
 		w.Speed = 5
 		w, _ = run(w, int(tpd+late), nil)
 		w.Company(1).Capital = 1_000_000 * Credit
-		w.Company(1).Compute = Demand(w, Compute) * 3
 		if _, err := campaign(w, w.Company(1), Params{"item": Compute}); err != nil {
 			t.Fatal(err)
 		}
-		for day := range 2 {
-			w, _ = run(w, int(tpd-w.Tick%tpd)-1, nil)
-			w.Company(1).Compute = Demand(w, Compute) * 3
+		covered := 0
+		for range tpd * 2 {
+			demand := Demand(w, Compute)
+			w.Company(1).Compute = demand * 3
 			next, _ := Step(w, nil)
-			sold := next.Company(1).Stats.Sold[Compute] - w.Company(1).Stats.Sold[Compute]
-			if covered := sold > Demand(w, Compute)*110/100; covered != (day == 0) {
-				t.Errorf("bought %d ticks after midnight: sale %d of %d, demand %d", late, day+1, sold, Demand(w, Compute))
+			if sold := next.Company(1).Stats.Sold[Compute] - w.Company(1).Stats.Sold[Compute]; sold*ComputeSalesPerDay > demand*110/100 {
+				covered++
 			}
 			w = next
+		}
+		if covered < ComputeSalesPerDay || covered > ComputeSalesPerDay+1 {
+			t.Errorf("bought %d ticks after midnight: covers %d sales", late, covered)
 		}
 	}
 }

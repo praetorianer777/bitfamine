@@ -24,8 +24,8 @@ type Campaign struct {
 	StartTick int64  `json:"start_tick"`
 	EndTick   int64  `json:"end_tick"`
 	// Room is what the customers may still buy now, in units scaled by
-	// ticks_per_day like the world's buckets. Compute, sold once a day, does
-	// without: see CampaignPerDay.
+	// ticks_per_day like the world's buckets. Compute, sold a few times a day,
+	// does without: see CampaignPerDay.
 	Room int64 `json:"room,omitempty"`
 }
 
@@ -99,9 +99,9 @@ func campaign(w *World, c *Company, p Params) (map[string]any, error) {
 	days := CampaignLength(w)
 	end := w.Tick + days*w.TicksPerDay
 	if item == Compute {
-		// It covers the next sales, one a day. A campaign bought right after
-		// midnight would otherwise end just before the first of them.
-		end = (w.Tick/w.TicksPerDay+days)*w.TicksPerDay + 1
+		// The sale that falls on the last tick belongs to it as well, or it
+		// would cover one sale less than a whole day has.
+		end++
 	}
 	k := Campaign{CompanyID: c.ID, Item: item, StartTick: w.Tick, EndTick: end}
 	w.Market.Campaigns = append(slices.DeleteFunc(w.Market.Campaigns,

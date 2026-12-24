@@ -83,7 +83,7 @@ The world trades with everyone whose limit its quote satisfies, always at the qu
 - **Trend:** consumer demand stays flat, server grows 0.5 % a day, AI grows 2 % a day and compute 3 %. No segment grows beyond four times its start volume.
 - **Cycle:** each segment follows a slow wave of ±20 % with a period of 12 to 20 days and a random phase from the round seed. Booms and busts do not hit all segments at once.
 - **Events** from the world event catalog (#15) shift the demand or outside supply of one segment by at most ±30 % for a few days. The LLM writes the story, and the engine picks the numbers within these bounds.
-- All of this runs at the **round's speed**, like production: at speed 5 a day brings five days of trend, of the cycle, of price reaction and of the outside suppliers' answer. Only compute, which is sold once a day at any speed, keeps its three-day average, so that every sale still counts at the next midnight.
+- All of this runs at the **round's speed**, like production: at speed 5 a day brings five days of trend, of the cycle, of price reaction and of the outside suppliers' answer. Only compute, which is sold four times a day at any speed, keeps its three-day average, so that every sale still counts at the next one.
 - The **Courier** reports the trend, so players can read the market before it turns.
 
 ## 5. Archetypes
@@ -114,7 +114,7 @@ A data center hall holds modules that are installed in it. Installed modules lea
 - one installed server RDIMM yields 2 compute units a day (1 left a full hall of RDIMMs below its power bill)
 - one installed HBM stack yields 12 compute units a day
 
-Installed modules wear out: 1.5 % fail per day, times the round's speed, and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. At every midnight a company's compute of the day goes first to its compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players); the AI segment takes the rest at its bid, up to its daily demand, and what it does not take is lost. Installed modules count toward company value at the world bid; compute sales count toward the market share.
+Installed modules wear out: 1.5 % fail per day, times the round's speed, and need replacing. This makes the data center a steady buyer of the modules that other players make. Compute cannot be stored and is not traded on the exchange. Compute contracts (with the AI corporations, which rent up to 400 and 200 units a day, or with players) are delivered at midnight, and what they need is held back. The AI segment buys the rest four times a day at its bid, each time up to a quarter of its daily demand, half of it from data centers first; what it does not take is lost. With one sale a day a data center had no money for the first days, and in rounds 11 and 12 the halls of the other companies crowded it out: it came last both times. A hall draws power by the slots in use. Installed modules count toward company value at the world bid; compute sales count toward the market share.
 
 ## 6. Running costs
 
@@ -249,11 +249,12 @@ In two played rounds the leaders ended with more than a million credits and noth
 
 - A producer with too little power or too few engineers runs at the part it has them for (`short_of`, `share`) and stands still only without any. `hire` counts offices still being built or queued: engineers without room or pay yet wait (`cancel_hiring` drops them).
 - `install` for more modules than are in stock, or for a hall still being built, waits for them (`to_install`, dropped with `cancel_install`). `upgrade` with a `queue_id` queues further levels of a building that is itself still queued.
+- `limit_output` lets a producer make only part of its output, at that part of the power. A running line takes all the chips it can, and four of five players of round 12 paused and resumed lines every turn to have some left to sell.
 - `pause` and `resume` stop and restart a producer. While paused it uses no goods, power or engineers; maintenance goes on. Without it players fired engineers to stop a lab that turned wafers into cheaper chips.
 - Every price shows where it will be in 24 hours (less in faster rounds, at least 8) halfway between two cases: companies go on selling what they sold in the last such period, or they sell what they make and hold in stock. The range spans both cases and 50 % of the world's demand beyond them. The first version kept the averaged supply fixed; in round 6 that said 214 for HBM stacks and 357 came, because nobody was selling anymore. The second one went by the latest sales alone; in round 7 everyone held HBM chips back because of the outlook, it promised 78 to 82, and then all sold and 49 came. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
 - A lab or line can be set to what only the level under way or in the queue allows. It switches when that level is done; cancelling the construction drops the choice.
 - Constructions and research without the money for them wait and start when a sale has paid.
-- Halls warn before midnight when the world will not take all of the day's compute.
+- Halls warn when the world will not take all of the compute made until midnight.
 
 ## 10. Score
 
