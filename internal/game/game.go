@@ -1229,9 +1229,13 @@ func EventsFor(ctx context.Context, q db.Querier, roundID, companyID int64, incl
 	if includePublic {
 		visibility = "(public = 1 OR company_id = ?)"
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id, tick, kind, company_id, payload_json, public
-		FROM game_event WHERE round_id = ? AND `+visibility+` ORDER BY id DESC LIMIT ?`,
-		roundID, companyID, limit)
+	feed := func(kinds string, limit int) string {
+		return fmt.Sprintf(`SELECT * FROM (SELECT id, tick, kind, company_id, payload_json, public
+			FROM game_event WHERE round_id = ? AND %s AND kind %s 'order_filled' ORDER BY id DESC LIMIT %d)`,
+			visibility, kinds, limit)
+	}
+	rows, err := q.QueryContext(ctx, feed("<>", limit)+" UNION ALL "+feed("=", (limit+1)/2)+" ORDER BY id DESC",
+		roundID, companyID, roundID, companyID)
 	if err != nil {
 		return nil, err
 	}

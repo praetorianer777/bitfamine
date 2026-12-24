@@ -464,7 +464,7 @@ func grayViews(w *engine.World, companyID int64) []grayView {
 			continue
 		}
 		v := grayView{ID: l.ID, Item: l.Item, Units: l.Units, Price: l.Price, ExpiresAt: l.ExpiresAt,
-			Available: l.Available(companyID), TestCost: l.TestCost(w.Company(companyID))}
+			Available: l.Available(w, companyID), TestCost: l.TestCost(w.Company(companyID))}
 		if l.TestedBy(companyID) {
 			v.Quality, v.BadBPS = l.Quality, l.BadBPS
 		}

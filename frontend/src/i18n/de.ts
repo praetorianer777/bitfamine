@@ -147,7 +147,7 @@ export const de: Messages = {
     orderShortRoom:
       "Im Lager ist jetzt Platz für {now}. Die übrigen {rest} werden bestellt, sobald Platz frei wird.",
     orderShortGoods:
-      "Du hast nur {n} auf Lager. Der Rest wird angeboten, sobald du die Ware hast; was Verträge brauchen, bleibt liegen. Deine eigenen Anlagen bekommen davon so lange nichts.",
+      "Du hast nur {n} auf Lager. Der Rest wird angeboten, sobald neue Ware da ist. Deine Anlagen und Verträge bedienen sich vorher.",
     order: "#{id} · {side} {amount} {item} zu {price}",
     cancel: "Stornieren",
     placeTitle: "Order aufgeben",
@@ -469,7 +469,7 @@ export const de: Messages = {
       megaproject_complete: "das Großprojekt ist fertig",
       megaproject_too_late: "die Stufe würde bis zum Rundenende nicht mehr fertig",
       no_hiring_waiting: "es wartet keine Einstellung",
-      gray_share_taken: "mehr als die Hälfte eines Postens bekommt keine Firma",
+      gray_share_taken: "dein Teil ist weg oder für einen Tester reserviert",
       shares_not_open: "der Handel mit Anteilen anderer hat noch nicht begonnen",
       no_stage_waiting: "es wartet keine Stufe",
       shares_closed: "am letzten Tag der Runde kauft niemand mehr Anteile anderer",
@@ -1173,7 +1173,7 @@ export const de: Messages = {
   },
   gray: {
     title: "Graumarkt",
-    hint: "Anonyme Händler, Ware weit unter Weltmarktpreis. Manche Posten sind defekt oder umgelabelt; ein Test zeigt es vorher. Mehr als die Hälfte eines Postens bekommt keine Firma. Umgelabelte Ware kann einen öffentlichen Skandal auslösen.",
+    hint: "Anonyme Händler, Ware weit unter Weltmarktpreis. Manche Posten sind defekt oder umgelabelt; ein Test zeigt es vorher. Mehr als die Hälfte eines Postens bekommt keine Firma; wer testet, dem bleibt sein Teil 8 Stunden lang reserviert. Umgelabelte Ware kann einen öffentlichen Skandal auslösen.",
     none: "Gerade nichts im Angebot. Jede Nacht kommt neue Ware.",
     listing: "{units} × {item} zu je {price}",
     unknown: "Qualität unbekannt",
@@ -1181,6 +1181,7 @@ export const de: Messages = {
     test: "Testen · {cost}",
     units: "Stückzahl",
     buy: "Kaufen · {cost}",
+    taken: "dein Teil ist weg oder für einen Tester reserviert",
     scandalHeadline: "Graumarkt-Skandal bei {name}",
     scandalText: "{units} × {item} von {name} waren in Wahrheit umgelabelte {real}.",
   },
@@ -1263,7 +1264,7 @@ export const de: Messages = {
   },
   megaproject: {
     title: "Großprojekt",
-    hint: "Für Geld, das sonst liegen bleibt: Die nächste Stufe bringt {points} Punkte in der Wertung, jede weitere mehr als die vorige, bis zu {stages} Stufen. Außerdem kaufen dir neue Partner für den Rest der Runde von jeder Ware zusätzlich {percent} % eines durchschnittlichen Anteils an der Weltnachfrage ab, zum Weltpreis und ohne ihn zu drücken. Jede kostet mehr als die vorige, die Hälfte davon zählt als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
+    hint: "Für Geld, das sonst liegen bleibt: Die nächste Stufe bringt {points} Punkte in der Wertung, jede weitere mehr als die vorige, bis zu {stages} Stufen. Außerdem kaufen dir neue Partner für den Rest der Runde von jeder Ware zusätzlich {percent} % eines durchschnittlichen Anteils an der Weltnachfrage ab, zum Weltpreis und ohne ihn zu drücken. Jede kostet mehr als die vorige, zwei Drittel davon zählen als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
     partners: "Zurzeit nehmen dir Partner {percent} % zusätzlich ab.",
     perDay: "Partner kaufen am Tag",
     now: "jetzt",
@@ -1456,7 +1457,7 @@ export const de: Messages = {
     megaproject_complete: "Das Großprojekt ist fertig.",
     megaproject_too_late: "Die Stufe würde bis zum Rundenende nicht mehr fertig.",
     no_hiring_waiting: "Es wartet keine Einstellung.",
-    gray_share_taken: "Mehr als die Hälfte eines Postens bekommt keine Firma.",
+    gray_share_taken: "Dein Teil ist weg oder für einen Tester reserviert.",
     shares_not_open: "Der Handel mit Anteilen anderer hat noch nicht begonnen.",
     no_stage_waiting: "Es wartet keine Stufe.",
     shares_closed: "Am letzten Tag der Runde kauft niemand mehr Anteile anderer.",

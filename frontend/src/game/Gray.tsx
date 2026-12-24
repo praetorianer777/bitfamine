@@ -32,7 +32,7 @@ function Listing({ view, act, l }: { view: RoundView; act: Act; l: RoundView["gr
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {!l.quality && (
+        {!l.quality && l.available > 0 && (
           <Button size="sm" variant="ghost" onClick={() => act("test_gray", { listing_id: l.id })}>
             {t("gray.test", { cost: credits(l.test_cost) })}
           </Button>
@@ -46,6 +46,7 @@ function Listing({ view, act, l }: { view: RoundView; act: Act; l: RoundView["gr
           aria-label={t("gray.units")}
           className="w-24 rounded-md border border-rule bg-panel px-2 py-1 text-sm"
         />
+        {l.available === 0 && <span className="text-xs text-warn">{t("gray.taken")}</span>}
         <Button
           size="sm"
           variant="secondary"

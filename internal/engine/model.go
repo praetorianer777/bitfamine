@@ -461,6 +461,7 @@ func (w *World) Clone() *World {
 	for i, l := range clone.Gray {
 		clone.Gray[i].Tested = slices.Clone(l.Tested)
 		clone.Gray[i].Bought = maps.Clone(l.Bought)
+		clone.Gray[i].TestedAt = maps.Clone(l.TestedAt)
 	}
 	clone.Interviews = slices.Clone(w.Interviews)
 	for i, iv := range clone.Interviews {

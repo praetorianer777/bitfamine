@@ -16,12 +16,12 @@ import (
 
 const (
 	ValuePoints  = 500
-	MarketPoints = 250
+	MarketPoints = 150
 	// HBMWeight multiplies sales of HBM chips and stacks in the market share:
 	// HBM is what the AI boom wants, but a lone HBM maker must not win the
 	// whole share.
 	HBMWeight        = 2
-	ProjectPoints    = 150
+	ProjectPoints    = 250
 	ReputationPoints = 100
 	MaxReputation    = 100
 )
@@ -96,7 +96,10 @@ var titles = []title{
 // grow with the stage like its cost: with equal points the last stages cost
 // everyone but the leader more points of value than they brought.
 func StagePoints(stage int64) int64 {
-	return ProjectPoints * 2 * stage / (engine.MegaprojectStages * (engine.MegaprojectStages + 1))
+	upTo := func(n int64) int64 {
+		return ProjectPoints * n * (n + 1) / (engine.MegaprojectStages * (engine.MegaprojectStages + 1))
+	}
+	return upTo(stage) - upTo(stage-1)
 }
 
 // Titles lists the side titles in the order they are awarded.
