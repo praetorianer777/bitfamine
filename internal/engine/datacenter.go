@@ -118,47 +118,97 @@ func ComputeSupply(w *World) int64 {
 	return sum
 }
 
-// settleCompute sells the compute that no contract took to the AI segment and
-// wears out installed modules. It runs after the contract deliveries.
-func settleCompute(w *World, events *[]Event) {
-	demand := Demand(w, Compute)
-	var offered, seen int64
-	// What the customers of a company's campaign and the partners of its
-	// megaproject take comes on top.
-	own, partners := make([]int64, len(w.Companies)), make([]int64, len(w.Companies))
-	for i := range w.Companies {
-		c := &w.Companies[i]
-		if RunningCampaign(w, Compute, c.ID) != nil {
-			own[i] = CampaignPerDay(w, Compute)
+// ComputeSalesPerDay is how often a day the world buys compute. When it paid
+// only at midnight, a data center had no money for the first days of a round
+// while fabs were paid around the clock.
+const ComputeSalesPerDay = 4
+
+// computeSaleDue tells whether the world buys compute in this tick. The last
+// sale of a day falls on midnight.
+func computeSaleDue(w *World) bool {
+	return w.Tick*ComputeSalesPerDay/w.TicksPerDay != (w.Tick-1)*ComputeSalesPerDay/w.TicksPerDay
+}
+
+// shareCompute splits a demand for compute among the companies' offers, in
+// proportion to them. Half of it goes to data centers first: compute is all
+// they live on, and in rounds 11 and 12 the other companies' halls crowded
+// them out.
+func shareCompute(w *World, offers []int64, demand int64) []int64 {
+	taken := make([]int64, len(offers))
+	share := func(part int64, all bool) int64 {
+		var offered, seen int64
+		left := make([]int64, len(offers))
+		for i, n := range offers {
+			if all || w.Companies[i].Archetype == "data_center" {
+				left[i] = n - taken[i]
+				offered += left[i]
+			}
 		}
-		partners[i] = PartnersPerDay(w, Compute, c.Megaproject.Stage)
-		own[i] = min(max(0, c.Compute), own[i]+partners[i])
-		offered += max(0, c.Compute) - own[i]
-	}
-	taken := min(offered, demand)
-	for i := range w.Companies {
-		c := &w.Companies[i]
-		if c.Compute > 0 {
+		if offered == 0 {
+			return 0
+		}
+		buys := min(offered, part)
+		for i, n := range left {
 			// The difference of the running totals, so that rounding loses no
 			// unit of the demand.
-			units, rest := own[i], c.Compute-own[i]
-			if rest > 0 {
-				units += taken*(seen+rest)/offered - taken*seen/offered
-				seen += rest
-			}
-			if units > 0 {
-				value := units * WorldBid(w, Compute)
-				paid := value + c.brandBonus(value)
-				c.Capital += paid
-				c.Stats.Revenue += paid
-				count(&c.Stats.Sold, Compute, units)
-				count(&c.Stats.SoldValue, Compute, value)
-				soldToWorld(w, Compute, max(0, units-partners[i]))
-			}
-			emit(events, w, "compute_sold", c.ID, map[string]any{
-				"units": units, "lost": c.Compute - units, "price": WorldBid(w, Compute)})
-			c.Compute = 0
+			taken[i] += buys*(seen+n)/offered - buys*seen/offered
+			seen += n
 		}
+		return buys
+	}
+	demand -= share(demand/2, false)
+	share(demand, true)
+	return taken
+}
+
+// settleCompute sells the compute that no contract needs to the AI segment. At
+// midnight it runs after the contract deliveries.
+func settleCompute(w *World, events *[]Event) {
+	n := len(w.Companies)
+	// What the customers of a company's campaign and the partners of its
+	// megaproject take comes on top.
+	own, partners, offers := make([]int64, n), make([]int64, n), make([]int64, n)
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		sellable := c.Compute
+		if w.Tick%w.TicksPerDay != 0 && (w.EndTick == 0 || w.Tick < w.EndTick) {
+			sellable -= w.Reserved(c, Compute)
+		}
+		sellable = max(0, sellable)
+		if RunningCampaign(w, Compute, c.ID) != nil {
+			own[i] = CampaignPerDay(w, Compute) / ComputeSalesPerDay
+		}
+		partners[i] = PartnersPerDay(w, Compute, c.Megaproject.Stage) / ComputeSalesPerDay
+		own[i] = min(sellable, own[i]+partners[i])
+		offers[i] = sellable - own[i]
+	}
+	taken := shareCompute(w, offers, Demand(w, Compute)/ComputeSalesPerDay)
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		offered := own[i] + offers[i]
+		if offered == 0 {
+			continue
+		}
+		units := own[i] + taken[i]
+		if units > 0 {
+			value := units * WorldBid(w, Compute)
+			paid := value + c.brandBonus(value)
+			c.Capital += paid
+			c.Stats.Revenue += paid
+			count(&c.Stats.Sold, Compute, units)
+			count(&c.Stats.SoldValue, Compute, value)
+			soldToWorld(w, Compute, max(0, units-partners[i]))
+		}
+		emit(events, w, "compute_sold", c.ID, map[string]any{
+			"units": units, "lost": offered - units, "price": WorldBid(w, Compute)})
+		c.Compute -= offered
+	}
+}
+
+// wearModules takes the modules that failed today out of the halls.
+func wearModules(w *World, events *[]Event) {
+	for i := range w.Companies {
+		c := &w.Companies[i]
 		for j := range c.Buildings {
 			b := &c.Buildings[j]
 			worn := map[string]any{}

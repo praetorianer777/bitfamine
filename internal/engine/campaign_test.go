@@ -48,12 +48,12 @@ func TestACampaignForComputeSellsTheSurplus(t *testing.T) {
 	if _, err := campaign(w, w.Company(1), Params{"item": Compute}); err != nil {
 		t.Fatal(err)
 	}
-	demand := Demand(w, Compute)
+	demand := Demand(w, Compute) / ComputeSalesPerDay
 	w.Company(1).Compute, w.Company(2).Compute = demand, demand
 	var events []Event
 	settleCompute(w, &events)
 	first, second := w.Company(1).Stats.Sold[Compute], w.Company(2).Stats.Sold[Compute]
-	if first+second != demand+CampaignPerDay(w, Compute) || first <= second {
+	if first+second != demand+CampaignPerDay(w, Compute)/ComputeSalesPerDay || first <= second {
 		t.Errorf("sold %d with and %d without a campaign, demand %d", first, second, demand)
 	}
 }

@@ -184,7 +184,7 @@ func TestConstructionTakesTimeAndThenProduces(t *testing.T) {
 func TestRejectionsAreReportedNotRaised(t *testing.T) {
 	w, events := Step(newTestWorld(t), []Action{
 		act(1, "build", Params{"kind": "casino"}),
-		act(1, "build", Params{"kind": "test_lab", "grade": "hbm"}),
+		act(1, "build", Params{"kind": "test_lab", "grade": "nope"}),
 		act(1, "hire", Params{"count": 999}),
 		act(1, "hire", Params{"count": "5"}),
 		act(1, "hire", Params{"count": true}),
@@ -193,7 +193,7 @@ func TestRejectionsAreReportedNotRaised(t *testing.T) {
 		act(1, "teleport", Params{}),
 	})
 	want := []string{
-		"invalid_kind", "level_too_low", "invalid_count", "invalid_count", "invalid_count",
+		"invalid_kind", "invalid_grade", "invalid_count", "invalid_count", "invalid_count",
 		"invalid_count", "invalid_building_id", "unknown_action",
 	}
 	if got := reasons(events); !slices.Equal(got, want) {
@@ -610,9 +610,9 @@ func TestHBMStacksNeedLineLevelTwo(t *testing.T) {
 	if got := reasons(events); !slices.Equal(got, []string{"level_too_low"}) {
 		t.Fatalf("reasons %v", got)
 	}
-	_, events = Step(w, []Action{act(2, "build", Params{"kind": "assembly_line", "product": "hbm_stack"})})
-	if got := reasons(events); !slices.Equal(got, []string{"level_too_low"}) {
-		t.Fatalf("build reasons %v", got)
+	built, _ := Step(w, []Action{act(2, "build", Params{"kind": "assembly_line", "product": "hbm_stack"})})
+	if b := built.Company(2).Buildings[len(built.Company(2).Buildings)-1]; b.Kind != "assembly_line" || b.Setting != "dimm" || b.NextSetting != "hbm_stack" {
+		t.Fatalf("new line %+v", b)
 	}
 	w, events = Step(w, []Action{act(2, "configure", Params{"building_id": line, "product": "rdimm"})})
 	if got := kinds(events, 2); len(got) == 0 || got[0] != "configure_done" || firstOfKind(t, w.Company(2), "assembly_line").Setting != "rdimm" {

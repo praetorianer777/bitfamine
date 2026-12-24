@@ -84,7 +84,8 @@ func TestComputeGoesToContractsFirst(t *testing.T) {
 
 func TestShortComputeDemandIsSharedInProportion(t *testing.T) {
 	w := newTestWorld(t)
-	demand := Demand(w, Compute)
+	demand := Demand(w, Compute) / ComputeSalesPerDay
+	w.Company(1).Archetype, w.Company(2).Archetype = "broker", "broker"
 	w.Company(1).Compute, w.Company(2).Compute = demand, 3*demand
 	var events []Event
 	settleCompute(w, &events)
@@ -120,5 +121,56 @@ func TestWearFollowsTheRoundSpeed(t *testing.T) {
 		if b.ID == hall && b.Installed[Module("rdimm")] != 47 {
 			t.Errorf("%d of 50 modules left after a day at speed 5, want 47", b.Installed[Module("rdimm")])
 		}
+	}
+}
+
+func TestHalfOfTheComputeDemandGoesToDataCentersFirst(t *testing.T) {
+	w := newTestWorld(t)
+	demand := Demand(w, Compute) / ComputeSalesPerDay
+	w.Company(1).Archetype, w.Company(2).Archetype = "data_center", "broker"
+	w.Company(1).Compute, w.Company(2).Compute = demand/2, 9*demand
+	var events []Event
+	settleCompute(w, &events)
+	first, second := w.Company(1).Stats.Sold[Compute], w.Company(2).Stats.Sold[Compute]
+	if first != demand/2 || first+second != demand {
+		t.Errorf("sold %d and %d of a demand of %d", first, second, demand)
+	}
+}
+
+func TestComputeForContractsIsHeldBackUntilMidnight(t *testing.T) {
+	w := newTestWorld(t)
+	w, _ = run(w, 5, nil)
+	w.Contracts = []Contract{{ID: 1, Status: ContractActive, FirstTick: 1,
+		Terms: Terms{Seller: 1, Buyer: 2, Item: Compute, UnitsPerDay: 30, Days: 3, Price: Credit}}}
+	w.Company(1).Compute = 50
+	var events []Event
+	settleCompute(w, &events)
+	if c := w.Company(1); c.Compute != 30 || c.Stats.Sold[Compute] != 20 {
+		t.Errorf("%d left, %d sold", c.Compute, c.Stats.Sold[Compute])
+	}
+}
+
+func TestAHallDrawsPowerByItsSlotsInUse(t *testing.T) {
+	b := Building{Kind: "data_hall", Level: 2, Installed: map[string]int64{Module("hbm_stack"): 10}}
+	if got := b.PowerNeed(); got != 600 {
+		t.Errorf("10 of 100 slots draw %d kW", got)
+	}
+}
+
+func TestALimitedProducerMakesPartOfItsOutput(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 2, "test_lab")
+	lab := firstOfKind(t, w.Company(2), "test_lab").ID
+	w.Company(2).Add(Wafer, 1_000)
+	made := func(percent int64) int64 {
+		w, events := Step(w.Clone(), []Action{act(2, "limit_output", Params{"building_id": lab, "percent": percent})})
+		if got := reasons(events); len(got) > 0 {
+			t.Fatalf("refused: %v", got)
+		}
+		before := w.Company(2).Amount(Chip("commodity"))
+		w, _ = run(w, int(tpd), nil)
+		return w.Company(2).Amount(Chip("commodity")) - before
+	}
+	if full, half := made(100), made(50); full == 0 || max(half*2-full, full-half*2)*50 > full {
+		t.Errorf("made %d without and %d with a limit of 50 %%", full, half)
 	}
 }

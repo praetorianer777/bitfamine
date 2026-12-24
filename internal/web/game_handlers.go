@@ -44,6 +44,7 @@ var actionFields = map[string][]string{
 	"megaproject":         {"amount"},
 	"cancel_megaproject":  {},
 	"pause":               {"building_id"},
+	"limit_output":        {"building_id", "percent"},
 	"resume":              {"building_id"},
 	"research":            {"track"},
 	"cancel_research":     {},

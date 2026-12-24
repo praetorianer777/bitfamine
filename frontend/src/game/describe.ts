@@ -99,6 +99,11 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.cancel_hiring");
       case "cancel_megaproject":
         return t("game.actions.cancel_megaproject");
+      case "limit_output":
+        return t("game.actions.limit_output", {
+          building: buildingName(p.building_id),
+          percent: num(p.percent),
+        });
       case "pause":
       case "resume":
         return t(`game.actions.${kind}`, { building: buildingName(p.building_id) });
@@ -528,6 +533,11 @@ export function useDescribe(buildings: Building[] = []) {
         return t(`game.events.${e.kind}`, { stage: num(p.stage) });
       case "megaproject_completed":
         return t("game.events.megaproject_completed", { stage: num(p.stage) });
+      case "limit_output_done":
+        return t("game.events.limit_output_done", {
+          building: buildingName(p.building_id),
+          percent: num(p.percent),
+        });
       case "pause_done":
       case "resume_done":
         return t(`game.events.${e.kind}`, { building: buildingName(p.building_id) });

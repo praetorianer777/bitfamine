@@ -39,7 +39,7 @@ func PriceOutlook(w *World, item string) Outlook {
 	s := w.Market.Segments[item]
 	lately := s.Recent
 	if item == Compute {
-		// It is sold once a day, which says nothing about the last hours.
+		// It is sold a few times a day, which says little about the last hours.
 		lately = s.Players
 	}
 	margin := demandMilli(w, item) * OutlookSpreadPercent / 100
@@ -143,12 +143,13 @@ func warnOfPrices(w *World, events *[]Event) {
 	}
 }
 
-// ComputeOutlook is how much compute the company will have to sell at the
+// ComputeOutlook is how much compute the company will have to sell until the
 // coming midnight, after its contracts, and how much of it the world will
 // take, if all halls keep running as they do now.
 func ComputeOutlook(w *World, companyID int64) (offered, sold int64) {
 	midnight := (w.Tick/w.TicksPerDay + 1) * w.TicksPerDay
-	var all, mine, own int64
+	sales := ComputeSalesPerDay - w.Tick%w.TicksPerDay*ComputeSalesPerDay/w.TicksPerDay
+	own, offers, me := make([]int64, len(w.Companies)), make([]int64, len(w.Companies)), -1
 	for i := range w.Companies {
 		c := &w.Companies[i]
 		units := c.Compute
@@ -158,23 +159,21 @@ func ComputeOutlook(w *World, companyID int64) (offered, sold int64) {
 			}
 		}
 		units = max(0, units-w.Reserved(c, Compute))
-		campaign := min(units, PartnersPerDay(w, Compute, c.Megaproject.Stage))
+		more := PartnersPerDay(w, Compute, c.Megaproject.Stage)
 		for _, k := range w.Market.Campaigns {
 			if k.CompanyID == c.ID && k.Item == Compute && k.Active(midnight) {
-				campaign = min(units, campaign+CampaignPerDay(w, Compute))
+				more += CampaignPerDay(w, Compute)
 			}
 		}
-		all += units - campaign
+		own[i] = min(units, more*sales/ComputeSalesPerDay)
+		offers[i] = units - own[i]
 		if c.ID == companyID {
-			mine, own = units, campaign
+			me = i
 		}
 	}
-	if mine == 0 {
+	if me < 0 {
 		return 0, 0
 	}
-	sold = own
-	if all > 0 {
-		sold += min(all, Demand(w, Compute)) * (mine - own) / all
-	}
-	return mine, sold
+	taken := shareCompute(w, offers, Demand(w, Compute)*sales/ComputeSalesPerDay)
+	return own[me] + offers[me], own[me] + taken[me]
 }

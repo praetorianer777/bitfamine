@@ -149,8 +149,8 @@ func ratioPow(num, den, p, q int64) int64 {
 }
 
 // supplyWindow is over how many ticks the player supply of the item is averaged.
-// Compute is sold only once a day at any speed: in a shorter window the sale
-// would be forgotten by the next midnight and never lower the price.
+// Compute is sold only a few times a day at any speed: in a shorter window a
+// sale would be forgotten by the next one and never lower the price.
 func supplyWindow(w *World, item string) int64 {
 	window := SupplyWindowDays * w.TicksPerDay
 	if item == Compute {

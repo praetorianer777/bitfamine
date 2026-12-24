@@ -304,6 +304,23 @@ function BuildingCard({
             {t(b.paused ? "dashboard.resume" : "dashboard.pause")}
           </Button>
         )}
+        {b.producer && b.ready && (
+          <Select
+            value={String(b.limit ?? 100)}
+            onChange={(e) =>
+              act("limit_output", { building_id: b.id, percent: Number(e.target.value) })
+            }
+            aria-label={t("dashboard.limit")}
+            title={t("dashboard.limitHint")}
+            className="w-auto py-1 text-sm"
+          >
+            {[...new Set([100, 75, 50, 25, b.limit ?? 100])].map((p) => (
+              <option key={p} value={p}>
+                {t("dashboard.limitTo", { percent: p })}
+              </option>
+            ))}
+          </Select>
+        )}
         {b.kind === "data_hall" && <InstallForm b={b} view={view} act={act} />}
         {b.kind === "fab" && b.ready && b.node_cost > 0 && b.idle_reason !== "retooling" && (
           <Button
@@ -440,8 +457,10 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   const d = useDescribe();
   const [grade, setGrade] = useState("server");
   const [product, setProduct] = useState("dimm");
-  const grades = view.rules.grades.filter((g) => (view.rules.min_test_lab_level[g] ?? 1) <= 1);
-  const products = view.rules.products.filter((p) => (view.rules.recipes[p]?.min_level ?? 1) <= 1);
+  const grades = view.rules.grades;
+  const products = view.rules.products;
+  const withLevel = (name: string, level = 1) =>
+    level > 1 ? t("dashboard.fromLevel", { name, level }) : name;
   const Icon = buildingIcons[option.kind] ?? Building2;
   const facts = [formatDuration(option.build_seconds)];
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
@@ -488,7 +507,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         >
           {grades.map((g) => (
             <option key={g} value={g}>
-              {d.grade(g)}
+              {withLevel(d.grade(g), view.rules.min_test_lab_level[g])}
             </option>
           ))}
         </Select>
@@ -502,7 +521,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
         >
           {products.map((p) => (
             <option key={p} value={p}>
-              {d.item(`module:${p}`)}
+              {withLevel(d.item(`module:${p}`), view.rules.recipes[p]?.min_level)}
             </option>
           ))}
         </Select>

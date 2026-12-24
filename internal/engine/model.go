@@ -35,6 +35,9 @@ type Building struct {
 	Share   int64  `json:"share,omitempty"`
 	// Paused stops a producer until its owner resumes it.
 	Paused bool `json:"paused,omitempty"`
+	// Limit is the percent of its output an owner lets a producer make, 0 for
+	// all of it.
+	Limit int64 `json:"limit,omitempty"`
 	// ChipCredit is the thousandths of a chip an assembly line took from
 	// stock beyond what its modules used, as it takes whole chips only.
 	ChipCredit int64 `json:"chip_credit,omitempty"`
@@ -84,9 +87,25 @@ func (b *Building) ComputePerDay() int64 {
 	return n
 }
 
-// Running is the part of n units a day the building makes with the power and
-// staff it gets.
+// PowerNeed is the kW the building draws when it runs: a hall's by the slots in
+// use, and any producer's by the output its owner allows.
+func (b *Building) PowerNeed() int64 {
+	need := Buildings[b.Kind].PowerKW * b.Level
+	if slots := b.Slots(); slots > 0 {
+		need = ceilDiv(need*b.InstalledModules(), slots)
+	}
+	if b.Limit > 0 {
+		need = ceilDiv(need*b.Limit, 100)
+	}
+	return need
+}
+
+// Running is the part of n units a day the building makes with the limit its
+// owner set and the power and staff it gets.
 func (b *Building) Running(n int64) int64 {
+	if b.Limit > 0 {
+		n = n * b.Limit / 100
+	}
 	if b.ShortOf == "" {
 		return n
 	}

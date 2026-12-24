@@ -288,7 +288,7 @@ var BasePrices = map[string]int64{
 
 const (
 	MaxOpenOrders     = 20
-	OrderLifetimeDays = 3
+	OrderLifetimeDays = 7
 	MaxOrderPrice     = 1_000_000 * Credit
 	MaxOrderAmount    = 1_000_000
 
