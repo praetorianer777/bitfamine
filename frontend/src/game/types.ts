@@ -304,6 +304,7 @@ export type RoundView = {
     cost: number;
     seconds: number;
     points: number;
+    partner_percent: number;
   };
   world_events: {
     id: number;
@@ -326,6 +327,8 @@ export type RoundView = {
     /** cost and seconds are for the next level, 0 at the top. */
     tracks: { track: string; level: number; cost: number; seconds: number }[];
     project: { track: string; level: number; started_at: number; ready_at: number } | null;
+    /** The program that starts once there is money for it. */
+    waiting?: string;
   };
   /** The company's score as if the round ended now. */
   standing: {

@@ -116,7 +116,7 @@ export const de: Messages = {
     upgradeQueued: "Stufe {level} vormerken · {cost}",
     buildQueued: "In die Bauliste",
     queueHint:
-      "Alle Baustellen sind belegt: Das wartet in der Bauliste und wird erst beim Start bezahlt.",
+      "Gerade ist kein Bauplatz frei oder das Geld reicht noch nicht: Der Auftrag kommt in die Bauliste und wird erst bezahlt, wenn der Bau beginnt.",
     queueWaiting: "wartet: {reason}",
     unqueue: "Entfernen",
     build: "Bauen",
@@ -440,6 +440,7 @@ export const de: Messages = {
       self_trade: "sie würde gegen deine eigene Order handeln",
       building_busy: "das Gebäude ist im Bau",
       research_running: "es läuft schon ein anderes Forschungsprogramm",
+      no_research_waiting: "es wartet keine Forschung",
       research_complete: "dieses Programm hat die höchste Stufe",
       nothing_to_steal: "diese Firma ist dir in keinem Programm voraus",
       one_theft_a_day: "du kannst nur einen Spion am Tag auf Forschung ansetzen",
@@ -480,6 +481,7 @@ export const de: Messages = {
       suit_statement: "Stellungnahme",
       spy: "Spionage",
       research: "Forschung",
+      cancel_research: "Streichen der Forschung",
       megaproject: "Großprojekt",
       pause: "Pausieren",
       resume: "Weiterlaufen",
@@ -525,6 +527,7 @@ export const de: Messages = {
       suit_statement: "Stellungnahme einreichen",
       spy: "Spion schicken: {mission}",
       research: "Forschung: {track}",
+      cancel_research: "Wartende Forschung streichen",
       megaproject: "Nächste Stufe des Großprojekts",
       pause: "{building} pausieren",
       resume: "{building} weiterlaufen lassen",
@@ -607,6 +610,9 @@ export const de: Messages = {
       spy_caught:
         "Deine Sicherheit hat einen Spion von {spy} erwischt. Das ist ein Beweis für eine Klage.",
       research_done: "Forschung begonnen: {track}, Stufe {level} ({cost}).",
+      research_waiting:
+        "Forschung vorgemerkt: {track}, Stufe {level}. Sie beginnt, sobald {cost} da sind.",
+      cancel_research_done: "Vorgemerkte Forschung gestrichen: {track}.",
       research_completed: "Forschung fertig: {track} ist jetzt auf Stufe {level}.",
       rumor_hurts:
         "Ein gestreutes Gerücht über dich stimmt und kostet dich {damage} Ruf. Prüfe es in der Gerüchteküche, vielleicht findest du heraus, wer dahintersteckt.",
@@ -683,9 +689,11 @@ export const de: Messages = {
       withdraw_offer_done: "Angebot #{offer_id} zurückgezogen.",
       contract_delivery:
         "Vertrag #{contract_id}, Lieferung {delivery}/{of}: {units} von {due} {item}, bezahlt {paid}, Strafe {penalty}.",
+      contract_refused:
+        "Vertrag #{contract_id}, Lieferung {delivery}/{of}: {units} von {due} {item}, bezahlt {paid}. Für {refused} hatte der Käufer keinen Platz im Lager.",
       contract_fulfilled: "Vertrag #{contract_id} erfüllt: {delivered} Einheiten geliefert.",
       contract_fulfilled_no_reputation:
-        "Vertrag #{contract_id} erfüllt: {delivered} Einheiten geliefert. Zählt für den Ruf nicht (zu kleiner Vertrag oder zuletzt schon einer mit diesem Partner).",
+        "Vertrag #{contract_id} erfüllt: {delivered} Einheiten geliefert. Zählt für den Ruf nicht (zu wenig Ware geliefert oder abgenommen, oder zuletzt schon ein Vertrag mit diesem Partner).",
       contract_broken:
         "Vertrag #{contract_id} gebrochen: Ausstiegsgebühr {exit_fee}, Rückzahlung {refund}.",
       contract_cancelled:
@@ -697,6 +705,9 @@ export const de: Messages = {
     title: "Forschung",
     hint: "Immer ein Programm zur Zeit. Jede Stufe kostet doppelt so viel wie die vorige und gilt bis zum Ende der Runde. Die Hälfte der Kosten zählt als Firmenwert. Rivalen können deinen Vorsprung per Spion stehlen; Sicherheit schützt dich.",
     start: "Stufe {level} · {cost}",
+    waiting: "Wartet auf {cost}",
+    waitHint: "Dafür fehlt noch Geld. Die Forschung beginnt, sobald es da ist.",
+    drop: "Streichen",
     complete: "Höchste Stufe erreicht.",
     tracks: {
       process: {
@@ -1222,7 +1233,8 @@ export const de: Messages = {
   },
   megaproject: {
     title: "Großprojekt",
-    hint: "Für Geld, das sonst liegen bleibt: Jede fertige Stufe bringt {points} Punkte in der Wertung, bis zu {stages} Stufen. Jede kostet mehr als die vorige, die Hälfte davon zählt als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
+    hint: "Für Geld, das sonst liegen bleibt: Jede fertige Stufe bringt {points} Punkte in der Wertung, bis zu {stages} Stufen. Außerdem kaufen dir neue Partner für den Rest der Runde von jeder Ware zusätzlich {percent} % eines durchschnittlichen Anteils an der Weltnachfrage ab, zum Weltpreis und ohne ihn zu drücken. Jede kostet mehr als die vorige, die Hälfte davon zählt als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
+    partners: "Zurzeit nehmen dir Partner {percent} % zusätzlich ab.",
     start: "Stufe {stage} beginnen · {cost}",
     running: "Stufe {stage} ist im Bau.",
     tooLate: "Wird bis zum Rundenende nicht mehr fertig.",
@@ -1231,7 +1243,7 @@ export const de: Messages = {
   },
   campaign: {
     title: "Kampagnen",
-    hint: "Eine Kampagne bringt dir {days} Tage lang eigene Kunden für eine Ware: jeden Tag {percent} % der Weltnachfrage, zusätzlich zu deinem Anteil am Markt und nur für dich. Sie lohnt sich, wenn du mehr davon hast, als die Welt dir abnimmt. Hast du nichts zu verkaufen, ist das Geld weg.",
+    hint: "Eine Kampagne bringt dir {days} Tage lang eigene Kunden für eine Ware: jeden Tag {percent} % der Weltnachfrage, zusätzlich zu deinem Anteil am Markt und nur für dich. Sie lohnt sich, wenn du mehr davon hast, als die Welt dir abnimmt. Der Preis richtet sich nach dem Kurs, den der Ausblick erwartet. Hast du nichts zu verkaufen, ist das Geld weg.",
     start: "Starten · {cost}",
     running: "läuft bis Tag {day}",
     units: "{units} am Tag",
@@ -1240,7 +1252,7 @@ export const de: Messages = {
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile mit 10 % Aufschlag zurückkaufen, frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile zurückkaufen, bis zu 10 % teurer, als sie dir in der Wertung einbringen, frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",

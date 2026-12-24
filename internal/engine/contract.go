@@ -92,6 +92,8 @@ type Contract struct {
 	// at signing. 0 in contracts signed before it was kept.
 	SellerThreshold int64 `json:"seller_threshold,omitempty"`
 	BuyerThreshold  int64 `json:"buyer_threshold,omitempty"`
+	// Refused tells that the buyer had no room for goods that were due.
+	Refused bool `json:"refused,omitempty"`
 }
 
 const (
@@ -412,7 +414,12 @@ func (k *Contract) threshold(w *World, party *Company) int64 {
 
 // earnsReputation tells whether fulfilling k raises the party's reputation.
 func earnsReputation(w *World, k *Contract, party *Company) bool {
-	if k.Terms.Value() < k.threshold(w, party) {
+	// What counts is what changed hands: a buyer with a full warehouse takes
+	// nothing and pays no penalty, so the terms alone prove no deal.
+	if k.Delivered*k.Terms.Price < k.threshold(w, party) {
+		return false
+	}
+	if party.ID == k.Terms.Buyer && k.Refused {
 		return false
 	}
 	for i := range w.Contracts {
@@ -516,6 +523,7 @@ func deliverContracts(w *World, events *[]Event) {
 		penalty := missing * t.PenaltyPerUnit
 		seller.Capital -= penalty
 		buyer.Capital += penalty
+		k.Refused = k.Refused || units < available
 		k.Deliveries++
 		k.Delivered += units
 		k.Penalties += penalty
@@ -529,7 +537,7 @@ func deliverContracts(w *World, events *[]Event) {
 		count(&seller.Stats.SoldValue, t.Item, value)
 		count(&buyer.Stats.BoughtValue, t.Item, value)
 		payload := map[string]any{"contract_id": k.ID, "item": t.Item, "units": units, "due": t.UnitsPerDay,
-			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days}
+			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days, "refused": available - units}
 		emit(events, w, "contract_delivery", seller.ID, payload)
 		emit(events, w, "contract_delivery", buyer.ID, payload)
 		switch {

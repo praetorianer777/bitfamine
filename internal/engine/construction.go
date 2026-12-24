@@ -26,7 +26,7 @@ type QueuedConstruction struct {
 }
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
-	"cancel_construction", "cancel_queued", "raise_security", "research", "campaign",
+	"cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
 	"megaproject", "pause", "resume",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
@@ -66,7 +66,7 @@ func advance(w *World, at int64, events *[]Event) {
 		if r := nextResearch(w, at); r != nil && (b == nil || r.Project.ReadyAt <= b.ReadyAt) {
 			w.Time = max(w.Time, r.Project.ReadyAt)
 			finishResearch(w, r, events)
-			startQueued(w, r, events)
+			startWaiting(w, r, events)
 			continue
 		}
 		if b == nil {
@@ -78,7 +78,7 @@ func advance(w *World, at int64, events *[]Event) {
 		emit(events, w, "building_completed", c.ID, map[string]any{
 			"building_id": b.ID, "kind": b.Kind, "level": b.Level, "at": b.ReadyAt,
 		})
-		startQueued(w, c, events)
+		startWaiting(w, c, events)
 	}
 	w.Time = max(w.Time, at)
 }
@@ -119,6 +119,13 @@ func (c *Company) QueuedUpgrades(buildingID int64) int64 {
 		}
 	}
 	return n
+}
+
+// startWaiting starts what the company wants to do as soon as it can:
+// constructions first, then research.
+func startWaiting(w *World, c *Company, events *[]Event) {
+	startQueued(w, c, events)
+	startResearch(w, c, events)
 }
 
 // startQueued starts queued constructions while slots are free. An entry short
@@ -190,19 +197,29 @@ func begin(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 	return map[string]any{"building_id": b.ID, "kind": b.Kind, "level": level, "ready_at": b.ReadyAt}, nil
 }
 
-// orderConstruction starts a construction now if a slot is free and nothing is queued
-// before it, and queues it otherwise.
+// orderConstruction starts a construction now if a slot is free, nothing is queued
+// before it and the company can pay, and queues it otherwise. Sales pay at the
+// next tick, so an order has to be able to wait for the money.
 func orderConstruction(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 	busy := q.BuildingID != 0 && c.Building(q.BuildingID).Constructing
 	if len(c.Queue) == 0 && !busy && c.Constructions() < c.MaxSites() {
-		return begin(w, c, q)
+		payload, err := begin(w, c, q)
+		var rejection *Rejection
+		if !errors.As(err, &rejection) || rejection.Reason != "not_enough_capital" {
+			return payload, err
+		}
+		q.Waiting = rejection.Reason
 	}
 	if len(c.Queue) >= MaxQueuedConstructions {
 		return nil, reject("queue_full")
 	}
 	q.ID = w.NewID()
 	c.Queue = append(c.Queue, q)
-	return map[string]any{"queued": true, "queue_id": q.ID, "kind": q.Kind, "building_id": q.BuildingID}, nil
+	payload := map[string]any{"queued": true, "queue_id": q.ID, "kind": q.Kind, "building_id": q.BuildingID}
+	if q.Waiting != "" {
+		payload["waiting"] = q.Waiting
+	}
+	return payload, nil
 }
 
 func build(w *World, c *Company, p Params) (map[string]any, error) {

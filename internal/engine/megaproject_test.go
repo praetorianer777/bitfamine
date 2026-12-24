@@ -87,8 +87,8 @@ func TestTheComputeOutlookMatchesTheSale(t *testing.T) {
 
 func TestASmallContractDoesNotBlockReputationForABigOne(t *testing.T) {
 	w := newTestWorld(t)
-	small := Contract{ID: 1, Status: ContractFulfilled, Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 1, Days: 1, Price: 1}}
-	big := Contract{ID: 2, Status: ContractActive, Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 1_000, Days: 5, Price: 2_000}}
+	small := Contract{ID: 1, Status: ContractFulfilled, Delivered: 1, Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 1, Days: 1, Price: 1}}
+	big := Contract{ID: 2, Status: ContractActive, Delivered: 5_000, Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 1_000, Days: 5, Price: 2_000}}
 	w.Contracts = []Contract{small, big}
 	if !earnsReputation(w, &w.Contracts[1], w.Company(1)) {
 		t.Error("a contract that earned nothing blocked the next one")

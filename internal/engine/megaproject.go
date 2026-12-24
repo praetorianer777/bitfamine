@@ -1,17 +1,22 @@
 package engine
 
+import "slices"
+
 // The megaproject (docs/ECONOMY.md §9.3) is what late money is for: a company
 // pays for one stage after the other, and every finished stage brings points in
-// the final score. Half of what it cost counts as company value, so each stage
-// trades value for points, and the later ones cost more. Stages take time, so a
-// company has to begin while its money could still earn more elsewhere.
+// the final score and partners, who buy part of the company's goods from then
+// on. Half of what it cost counts as company value. The points alone would only
+// trade value for points; the partners make an early start pay.
 
 const (
 	MegaprojectStages = 5
 	// MegaprojectBaseCost times the stage is what a stage costs.
 	MegaprojectBaseCost = 50_000 * Credit
 	// MegaprojectSecondsPerStage is how long a stage takes at speed 1.
-	MegaprojectSecondsPerStage = 2 * DaySeconds
+	MegaprojectSecondsPerStage = 3 * DaySeconds / 2
+	// PartnerPercent of an average company's share of the world's demand is
+	// what the partners of each finished stage buy, of every item.
+	PartnerPercent = 10
 )
 
 // Megaproject is how far a company's megaproject is.
@@ -22,6 +27,9 @@ type Megaproject struct {
 	// when none is.
 	StartedAt int64 `json:"started_at,omitempty"`
 	ReadyAt   int64 `json:"ready_at,omitempty"`
+	// Room is what the partners may still buy now per item, in units scaled by
+	// ticks_per_day like the world's buckets.
+	Room map[string]int64 `json:"room,omitempty"`
 }
 
 // MegaprojectCost is what the stage costs.
@@ -67,9 +75,50 @@ func finishMegaprojects(w *World, events *[]Event) {
 		if c.Megaproject.ReadyAt == 0 || c.Megaproject.ReadyAt > w.Time {
 			continue
 		}
-		c.Megaproject = Megaproject{Stage: c.Megaproject.Stage + 1}
+		c.Megaproject = Megaproject{Stage: c.Megaproject.Stage + 1, Room: c.Megaproject.Room}
 		emit(events, w, "megaproject_completed", c.ID, map[string]any{"stage": c.Megaproject.Stage})
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "megaproject_stage", CompanyID: c.ID, Public: true,
 			Payload: map[string]any{"name": c.Name, "stage": c.Megaproject.Stage, "of": int64(MegaprojectStages)}})
 	}
+}
+
+// PartnersPerDay is how many units of the item the partners of the company's
+// megaproject buy a day.
+func PartnersPerDay(w *World, c *Company, item string) int64 {
+	if c.IsNPC {
+		return 0
+	}
+	return Demand(w, item) * PartnerPercent * c.Megaproject.Stage / 100 / playerCompanies(w)
+}
+
+// refillPartners lets the partners want another tick's worth. Like the world
+// they save up only so much.
+func refillPartners(w *World) {
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.Megaproject.Stage == 0 {
+			continue
+		}
+		if c.Megaproject.Room == nil {
+			c.Megaproject.Room = map[string]int64{}
+		}
+		for _, item := range Items {
+			daily := PartnersPerDay(w, c, item)
+			c.Megaproject.Room[item] = min(daily*w.TicksPerDay/WorldBucketCapDaysDivisor, c.Megaproject.Room[item]+daily)
+		}
+	}
+}
+
+// sellToPartners fills sell orders from the partners of their company's
+// megaproject and returns the orders with units left. The sales do not press
+// on the price: partners are demand the market never saw.
+func sellToPartners(w *World, item string, price int64, orders []*Order, events *[]Event) []*Order {
+	return slices.DeleteFunc(orders, func(o *Order) bool {
+		room := w.Company(o.CompanyID).Megaproject.Room
+		if n := min(o.Amount, room[item]/w.TicksPerDay); n > 0 {
+			settle(w, item, n, price, nil, o, events)
+			room[item] -= n * w.TicksPerDay
+		}
+		return o.Amount == 0
+	})
 }

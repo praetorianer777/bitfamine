@@ -111,7 +111,8 @@ export const en = {
     cancelConfirm: "Cancel the construction of {building}? You get {refund} back.",
     upgradeQueued: "Queue level {level} · {cost}",
     buildQueued: "Add to build queue",
-    queueHint: "All sites are busy: this waits in the build queue and is paid when it starts.",
+    queueHint:
+      "No site is free or the money is short: this waits in the build queue and is paid when it starts.",
     queueWaiting: "waits: {reason}",
     unqueue: "Remove",
     build: "Build",
@@ -432,6 +433,7 @@ export const en = {
       self_trade: "it would trade against your own order",
       building_busy: "the building is under construction",
       research_running: "another research program is still running",
+      no_research_waiting: "no research is waiting",
       research_complete: "this program is at its top level",
       nothing_to_steal: "this company is not ahead of you in any program",
       one_theft_a_day: "you can send only one spy a day after research",
@@ -472,6 +474,7 @@ export const en = {
       suit_statement: "Statement",
       spy: "Espionage",
       research: "Research",
+      cancel_research: "Dropping the research",
       megaproject: "Megaproject",
       pause: "Pause",
       resume: "Resume",
@@ -517,6 +520,7 @@ export const en = {
       suit_statement: "Submit a statement",
       spy: "Send a spy: {mission}",
       research: "Research: {track}",
+      cancel_research: "Drop the waiting research",
       megaproject: "Next stage of the megaproject",
       pause: "Pause {building}",
       resume: "Resume {building}",
@@ -596,6 +600,8 @@ export const en = {
       spy_was_caught: "The spy was caught – that is evidence against you now.",
       spy_caught: "Your security caught a spy sent by {spy}. That is evidence for a lawsuit.",
       research_done: "Research started: {track}, level {level} ({cost}).",
+      research_waiting: "Research planned: {track}, level {level}. It starts once you have {cost}.",
+      cancel_research_done: "Planned research dropped: {track}.",
       research_completed: "Research finished: {track} is now at level {level}.",
       rumor_hurts:
         "A planted rumor about you is true and costs you {damage} reputation. Check it in the rumor mill and you may find out who is behind it.",
@@ -670,9 +676,11 @@ export const en = {
       withdraw_offer_done: "Offer #{offer_id} withdrawn.",
       contract_delivery:
         "Contract #{contract_id}, delivery {delivery}/{of}: {units} of {due} {item}, paid {paid}, penalty {penalty}.",
+      contract_refused:
+        "Contract #{contract_id}, delivery {delivery}/{of}: {units} of {due} {item}, paid {paid}. The buyer had no storage for {refused}.",
       contract_fulfilled: "Contract #{contract_id} fulfilled: {delivered} units delivered.",
       contract_fulfilled_no_reputation:
-        "Contract #{contract_id} fulfilled: {delivered} units delivered. Earns no reputation (contract too small, or a recent one with this partner already did).",
+        "Contract #{contract_id} fulfilled: {delivered} units delivered. Earns no reputation (too little delivered or taken, or a recent contract with this partner already did).",
       contract_broken: "Contract #{contract_id} broken: exit fee {exit_fee}, refund {refund}.",
       contract_cancelled: "Contract #{contract_id} was cancelled: exit fee {exit_fee} to you.",
       cancel_contract_done: "Contract #{contract_id} cancelled: exit fee {exit_fee}.",
@@ -682,6 +690,9 @@ export const en = {
     title: "Research",
     hint: "One program at a time. Each level costs twice as much as the last and holds for the rest of the round. Half of what you pay counts as company value. Rivals can steal your lead with a spy; security protects you.",
     start: "Level {level} · {cost}",
+    waiting: "Waits for {cost}",
+    waitHint: "You are short of money. The research starts as soon as you have it.",
+    drop: "Drop",
     complete: "Top level reached.",
     tracks: {
       process: {
@@ -1197,7 +1208,8 @@ export const en = {
   },
   megaproject: {
     title: "Megaproject",
-    hint: "For money that would sit idle: every finished stage brings {points} points in the score, up to {stages} stages. Each costs more than the last, and half of it counts as company value. Unfinished stages bring no points when the round ends.",
+    hint: "For money that would sit idle: every finished stage brings {points} points in the score, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and half of it counts as company value. Unfinished stages bring no points when the round ends.",
+    partners: "Partners now take {percent} % on top.",
     start: "Begin stage {stage} · {cost}",
     running: "Stage {stage} is being built.",
     tooLate: "Would not be finished before the round ends.",
@@ -1206,7 +1218,7 @@ export const en = {
   },
   campaign: {
     title: "Campaigns",
-    hint: "A campaign wins you customers of your own for one item for {days} days: {percent} % of the world's demand a day, on top of your share of the market and for you alone. It pays when you have more than the world takes from you. With nothing to sell the money is gone.",
+    hint: "A campaign wins you customers of your own for one item for {days} days: {percent} % of the world's demand a day, on top of your share of the market and for you alone. It pays when you have more than the world takes from you. The price follows the bid the outlook expects. With nothing to sell the money is gone.",
     start: "Start · {cost}",
     running: "runs until day {day}",
     units: "{units} a day",
@@ -1215,7 +1227,7 @@ export const en = {
   },
   shares: {
     title: "Shares and takeovers",
-    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back at a 10 % premium, a day after the purchase at the earliest, or let allies buy. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
+    hint: "Every company has 100 shares. Whoever holds {control} takes it over: it plays on as a subsidiary, pays a dividend every day and may not act against its parent. At most {max} shares per company and day; the price is above their worth and rises with every share, and the money goes to the target. From {notice} shares on the holding becomes public, and the buyer has to wait {days} days. Defense: buy shares back for up to 10 % more than they bring you in the score, a day after the purchase at the earliest, or let allies buy. Each share you hold counts as 1 % of that company's value in the score. Right after buying, shares count less than they cost, and the more of them are sold already the less: it pays only if the company grows.",
     mine: "You hold {own} of your own shares · price {price}",
     subsidiaryOf: "subsidiary of {name}",
     holder: "{name} holds {shares}",

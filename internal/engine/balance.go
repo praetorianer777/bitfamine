@@ -355,11 +355,11 @@ var PriceExponent = map[string][2]int64{
 	Wafer:               {1, 1},
 	Chip("commodity"):   {2, 3},
 	Chip("server"):      {1, 1},
-	Chip("hbm"):         {3, 2},
+	Chip("hbm"):         {1, 1},
 	Module("dimm"):      {2, 3},
 	Module("rdimm"):     {1, 1},
-	Module("hbm_stack"): {3, 2},
-	Compute:             {3, 2},
+	Module("hbm_stack"): {1, 1},
+	Compute:             {1, 1},
 }
 
 // WorldDailyVolume is each segment's demand per day at round start, for

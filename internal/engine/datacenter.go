@@ -75,13 +75,16 @@ func ComputeSupply(w *World) int64 {
 func settleCompute(w *World, events *[]Event) {
 	demand := Demand(w, Compute)
 	var offered, seen int64
-	// What the customers of a company's campaign take comes on top.
-	own := make([]int64, len(w.Companies))
+	// What the customers of a company's campaign and the partners of its
+	// megaproject take comes on top.
+	own, partners := make([]int64, len(w.Companies)), make([]int64, len(w.Companies))
 	for i := range w.Companies {
 		c := &w.Companies[i]
 		if RunningCampaign(w, Compute, c.ID) != nil {
-			own[i] = min(max(0, c.Compute), CampaignPerDay(w, Compute))
+			own[i] = CampaignPerDay(w, Compute)
 		}
+		partners[i] = PartnersPerDay(w, c, Compute)
+		own[i] = min(max(0, c.Compute), own[i]+partners[i])
 		offered += max(0, c.Compute) - own[i]
 	}
 	taken := min(offered, demand)
@@ -102,7 +105,7 @@ func settleCompute(w *World, events *[]Event) {
 				c.Stats.Revenue += paid
 				count(&c.Stats.Sold, Compute, units)
 				count(&c.Stats.SoldValue, Compute, value)
-				soldToWorld(w, Compute, units)
+				soldToWorld(w, Compute, max(0, units-partners[i]))
 			}
 			emit(events, w, "compute_sold", c.ID, map[string]any{
 				"units": units, "lost": c.Compute - units, "price": WorldBid(w, Compute)})

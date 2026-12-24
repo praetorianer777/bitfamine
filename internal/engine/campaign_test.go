@@ -60,11 +60,11 @@ func TestACampaignForComputeSellsTheSurplus(t *testing.T) {
 
 func TestAShortCampaignPaysForAWholeDay(t *testing.T) {
 	w := newTestWorld(t)
-	slow := CampaignCost(w, Wafer)
+	slow := CampaignCost(w, Wafer) * 100 / PriceOutlook(w, Wafer).Bid
 	w.Speed = 5
 	// A day is the shortest campaign: at speed 5 it brings five days of
 	// demand where three would do.
-	if fast := CampaignCost(w, Wafer); fast < slow*160/100 || fast > slow*170/100 || CampaignLength(w) != 1 {
+	if fast := CampaignCost(w, Wafer) * 100 / PriceOutlook(w, Wafer).Bid; fast < slow*160/100 || fast > slow*170/100 || CampaignLength(w) != 1 {
 		t.Errorf("%d at speed 1, %d at speed 5 for %d days", slow, fast, CampaignLength(w))
 	}
 }

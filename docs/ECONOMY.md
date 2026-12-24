@@ -54,8 +54,8 @@ The world has three customer segments. Each has a demand in units per day for it
 |---|---|---|---|---|
 | Consumer (PCs, phones) | Consumer DIMM | 1,500 | 27 cr | high (1.5) |
 | Server (cloud, enterprise) | Server RDIMM | 800 | 68 cr | medium (1.0) |
-| AI (training clusters) | HBM stack | 120 | 280 cr | low (0.67) |
-| AI compute | Compute unit-days | 3,000 | 9 cr | low (0.67) |
+| AI (training clusters) | HBM stack | 120 | 280 cr | medium (1.0) |
+| AI compute | Compute unit-days | 3,000 | 9 cr | medium (1.0) |
 | Industrial (chips) | Chips, per grade | as WorldDailyVolume today | as BasePrices today | high (1.5) |
 
 The base demand of a segment scales with the number of companies in the round (×1 at 6 companies, linear), so small and large rounds behave alike.
@@ -68,7 +68,7 @@ Each segment keeps a rolling supply: what players and NPCs sold into it over the
 fair = reference × (demand / supply) ^ (1 / elasticity)      clamped to [0.25, 4] × reference
 ```
 
-The quoted price moves 2 % of the way to the fair price each game hour, times the round's speed. At 5 % and an elasticity of 0.5 for AI goods, HBM jumped from 83 to 29 cr within a third of a day in a played round, and the final ranking was a lottery. Selling more than the segment wants pushes the fair price down at once. When supply falls back, the price recovers within days, not never. Inelastic segments (AI) swing harder, which is what a shortage game wants.
+The quoted price moves 2 % of the way to the fair price each game hour, times the round's speed. At 5 % and an elasticity of 0.5 for AI goods, HBM jumped from 83 to 29 cr within a third of a day in a played round, and the final ranking was a lottery. Selling more than the segment wants pushes the fair price down at once. When supply falls back, the price recovers within days, not never. AI goods once had an elasticity of 0.67. In round 7 that took HBM chips from 15 to 66 cr and back within two days, which outweighed every decision about buildings; since then they react like server goods. With companies that hold goods back whenever the outlook rises, the price of HBM chips moves by a factor of about 3 in a round instead of 6.
 
 The world bid and ask are a spread of 5 % around the quoted price, as today. The world still buys only up to its demand per day. What it does not take stays in the order book until it expires.
 
@@ -175,7 +175,7 @@ At every midnight, before salaries, the engine goes through each active contract
    - The seller pays the `exit_fee`.
    - The seller refunds the prepayment for the deliveries not yet made.
    - The seller loses 3 reputation points.
-5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the contract was worth at least 2,000 credits (more above a company value of 50,000, at most 10,000; what counts is the company value at signing if that is lower) and no other contract between the two brought it reputation in the last 3 days.
+5. After the last delivery the contract is **fulfilled**. A party gains 1 reputation point if the goods that changed hands were worth at least 2,000 credits (more above a company value of 50,000, at most 10,000; what counts is the company value at signing if that is lower) and no other contract between the two brought it reputation in the last 3 days. A buyer that had no room for goods that were due gains none.
 
 What a company owes at the coming midnight is held back from its own test labs and assembly lines.
 
@@ -236,20 +236,21 @@ A spy sent after research copies one level of the program in which the target is
 
 In a played round the leaders held a third of their value in cash late on: the world's demand was full and nothing worth buying was left. Two things take that money:
 
-- **Campaign** (internal/engine/campaign.go): `campaign {item}` wins the company customers of its own. For 3 days (divided by the round's speed, at least one day) they buy, from it alone, 20 % of the world's demand for the item a day, compute included, on top of its share of everyone else's demand. It costs 60 % of what they can buy at the bid. It pays for a company with more goods than the world takes from it and is wasted otherwise. A first version raised the demand for all sellers; since the world splits its demand evenly, no player ever held enough of a market for that to pay.
+- **Campaign** (internal/engine/campaign.go): `campaign {item}` wins the company customers of its own. For 3 days (divided by the round's speed, at least one day) they buy, from it alone, 20 % of the world's demand for the item a day, compute included, on top of its share of everyone else's demand. It costs 60 % of what they can buy at the bid the outlook expects; at today's bid, a campaign before an announced rise was a bargain. It pays for a company with more goods than the world takes from it and is wasted otherwise. A first version raised the demand for all sellers; since the world splits its demand evenly, no player ever held enough of a market for that to pay.
 - **Stakes:** shares of other companies (CONCEPT.md §4.5) count in the score at their part of the company's value. Right after buying, a stake counts less than it cost: about 80 % while the target holds all its shares, under 60 % once others hold a third. So a stake pays only when the company grows.
 
 Bots run campaigns; LLM players do too, and buy stakes below the public notice.
 
 ### 9.3 Megaproject
 
-In two played rounds the leaders ended with more than a million credits and nothing to decide from about the middle on. The megaproject (internal/engine/megaproject.go) takes that money: `megaproject` starts the next of five stages. Stage *n* costs *n* × 50,000 cr and takes 2 days (divided by the round's speed); only one runs at a time. Every finished stage brings 30 points. Half of the cost counts as company value, so a stage trades value for points: against a best company worth 1.5 million, the first three pay clearly and the fifth does not. A stage still under way at the end brings nothing, so a company has to begin early enough.
+In two played rounds the leaders ended with more than a million credits and nothing to decide from about the middle on. The megaproject (internal/engine/megaproject.go) takes that money: `megaproject` starts the next of five stages. Stage *n* costs *n* × 50,000 cr and takes 36 hours (divided by the round's speed, so it fits between two visits); only one runs at a time. Every finished stage brings 30 points. Half of the cost counts as company value, so the points alone trade value for points, and for the leader, whose value points are capped, money was still worth nothing. So every finished stage also brings partners: for the rest of the round they buy 10 % of an average company's share of the world's demand for every item, at the bid. They do not press on the price, so the project takes nothing from rivals. A stage still under way at the end brings nothing, so a company has to begin early enough.
 
 ### 9.4 Pausing and outlooks
 
 - `pause` and `resume` stop and restart a producer. While paused it uses no goods, power or engineers; maintenance goes on. Without it players fired engineers to stop a lab that turned wafers into cheaper chips.
-- Every price shows where it will be in 24 hours (less in faster rounds, at least 8) if companies go on selling what they sold in the last such period, and a range for 50 % of the world's demand more or less. The first version kept the averaged supply fixed; in round 6 that said 214 for HBM stacks and 357 came, because nobody was selling anymore. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
+- Every price shows where it will be in 24 hours (less in faster rounds, at least 8) halfway between two cases: companies go on selling what they sold in the last such period, or they sell what they make and hold in stock. The range spans both cases and 50 % of the world's demand beyond them. The first version kept the averaged supply fixed; in round 6 that said 214 for HBM stacks and 357 came, because nobody was selling anymore. The second one went by the latest sales alone; in round 7 everyone held HBM chips back because of the outlook, it promised 78 to 82, and then all sold and 49 came. An expected move of 25 % or more is reported in the news (`price_outlook`), once a day per item and direction. World events are announced 8 hours before they start.
 - A lab or line can be set to what only the level under way or in the queue allows. It switches when that level is done; cancelling the construction drops the choice.
+- Constructions and research without the money for them wait and start when a sale has paid.
 - Halls warn before midnight when the world will not take all of the day's compute.
 
 ## 10. Score

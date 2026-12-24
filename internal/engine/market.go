@@ -174,6 +174,7 @@ func expire(w *World, events *[]Event) {
 // rounding loss.
 func refillBuckets(w *World) {
 	refillCampaigns(w)
+	refillPartners(w)
 	for _, item := range Items {
 		rates := map[string]int64{"buy": Demand(w, item), "sell": OutsideSupply(w, item)}
 		for _, side := range Sides {
@@ -272,6 +273,7 @@ func fillFromWorld(w *World, item string, events *[]Event) {
 		})
 		if side == "sell" {
 			orders = sellToCampaigns(w, item, price, orders, events)
+			orders = sellToPartners(w, item, price, orders, events)
 		}
 		shares := worldShares(w, orders, WorldAvailable(w, item, worldSide))
 		for _, o := range orders {

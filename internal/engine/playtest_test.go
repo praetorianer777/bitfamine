@@ -49,7 +49,7 @@ func TestTheOutlookFollowsTheLatestSales(t *testing.T) {
 
 func TestGrowingDoesNotDevalueARunningContract(t *testing.T) {
 	w := newTestWorld(t)
-	k := Contract{Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 100, Days: 1, Price: 25 * Credit},
+	k := Contract{Delivered: 100, Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 100, Days: 1, Price: 25 * Credit},
 		SellerThreshold: ReputationThreshold(w, w.Company(1)), BuyerThreshold: ReputationThreshold(w, w.Company(2))}
 	w.Company(1).Capital = 10_000_000 * Credit
 	if !earnsReputation(w, &k, w.Company(1)) {
@@ -110,5 +110,133 @@ func TestASettingWaitsForItsLevel(t *testing.T) {
 	w, _ = AdvanceTo(w, w.Company(2).Building(lab).ReadyAt)
 	if b := w.Company(2).Building(lab); b.Setting != "hbm" || b.NextSetting != "" || w.Time < b.DownUntil {
 		t.Errorf("after the upgrade: %q, next %q, down until %d", b.Setting, b.NextSetting, b.DownUntil)
+	}
+}
+
+func TestAnOrderWithoutMoneyWaitsForIt(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 0
+	w, events := apply(t, w, 0, act(1, "build", Params{"kind": "warehouse"}))
+	if p := events[0].Payload; p["queued"] != true || p["waiting"] != "not_enough_capital" {
+		t.Fatalf("build %v", p)
+	}
+	w, events = apply(t, w, 0, act(1, "research", Params{"track": "brand"}))
+	if events[0].Payload["waiting"] != true || w.Company(1).WantedResearch != "brand" {
+		t.Fatalf("research %v", events[0].Payload)
+	}
+	w.Company(1).Capital = LevelCost("warehouse", 1, "fab_startup") + ResearchCost(1)
+	w, _ = run(w, 1, nil)
+	c := w.Company(1)
+	if c.Constructions() != 1 || c.Project == nil || c.Project.Track != "brand" || c.WantedResearch != "" || c.Capital != 0 {
+		t.Errorf("%d constructions, project %+v, waiting %q, capital %d", c.Constructions(), c.Project, c.WantedResearch, c.Capital)
+	}
+}
+
+func TestWaitingResearchCanBeDropped(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 0
+	w, _ = apply(t, w, 0, act(1, "research", Params{"track": "brand"}))
+	w, _ = apply(t, w, 0, act(1, "cancel_research", nil))
+	w.Company(1).Capital = 100_000 * Credit
+	w, _ = run(w, 1, nil)
+	if w.Company(1).Project != nil {
+		t.Error("dropped research started")
+	}
+	if got := refusal(t, w, w.Time, act(1, "cancel_research", nil)); got != "no_research_waiting" {
+		t.Errorf("refusal %q", got)
+	}
+}
+
+func TestABuyerWithoutRoomEarnsNoReputation(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		w := newTestWorld(t)
+		seller, buyer := w.Company(1), w.Company(2)
+		seller.Add(Wafer, 1_000)
+		buyer.Capital = 1_000_000 * Credit
+		if full {
+			buyer.Add(Chip("commodity"), buyer.FreeStorage()-10)
+		}
+		w.Contracts = []Contract{{ID: 900, Status: ContractActive, FirstTick: tpd,
+			Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 1_000, Days: 1, Price: 25 * Credit, BreachAfter: 1}}}
+		w, _ = run(w, tpd, nil)
+		k := w.Contracts[0]
+		if k.Status != ContractFulfilled || k.SellerEarned == full || k.BuyerEarned == full {
+			t.Errorf("full %v: %+v", full, k)
+		}
+	}
+}
+
+func TestCampaignsCostWhatTheOutlookPromises(t *testing.T) {
+	w := newTestWorld(t)
+	stack := Module("hbm_stack")
+	w.Market.Prices[stack] = BasePrices[stack] / 2
+	want := CampaignPerDay(w, stack) * CampaignLength(w) * PriceOutlook(w, stack).Bid * CampaignCostPercent / 100
+	if PriceOutlook(w, stack).Bid <= WorldBid(w, stack) || CampaignCost(w, stack) != want {
+		t.Errorf("cost %d, want %d", CampaignCost(w, stack), want)
+	}
+}
+
+func TestGoodsHeldBackLowerTheOutlook(t *testing.T) {
+	w := newTestWorld(t)
+	before := PriceOutlook(w, hbm)
+	w.Company(1).Add(hbm, 5*Demand(w, hbm))
+	after := PriceOutlook(w, hbm)
+	if after.Bid >= before.Bid || after.Low > after.Bid || after.High < after.Bid {
+		t.Errorf("before %+v, after %+v", before, after)
+	}
+}
+
+func TestPartnersBuyOnTopWithoutPressingThePrice(t *testing.T) {
+	sold := func(stage int64) (units, price int64) {
+		w := newMarketWorld(t)
+		c := w.Company(1)
+		c.Add(hbm, 100_000)
+		c.Megaproject.Stage = stage
+		w, _ = run(w, tpd, map[int64][]Action{1: {order(1, "sell", MinPrice, 100_000, hbm)}})
+		return w.Company(1).Stats.Sold[hbm], w.Market.Prices[hbm]
+	}
+	plain, before := sold(0)
+	more, after := sold(3)
+	w := newMarketWorld(t)
+	w.Company(1).Megaproject.Stage = 3
+	want := PartnersPerDay(w, w.Company(1), hbm)
+	if got := more - plain; want == 0 || got < want*95/100 || got > want*105/100 {
+		t.Errorf("partners bought %d, want about %d", got, want)
+	}
+	if before != after {
+		t.Errorf("price %d with partners, %d without", after, before)
+	}
+}
+
+func TestPartnersTakeUnsoldCompute(t *testing.T) {
+	sold := func(stage int64) int64 {
+		w := newTestWorld(t)
+		demand := Demand(w, Compute)
+		w.Company(1).Compute, w.Company(2).Compute = demand, demand
+		w.Company(1).Megaproject.Stage = stage
+		var events []Event
+		settleCompute(w, &events)
+		return w.Company(1).Stats.Sold[Compute]
+	}
+	if plain, more := sold(0), sold(5); more <= plain {
+		t.Errorf("sold %d without and %d with partners", plain, more)
+	}
+}
+
+func TestBuyBackCountsWhatTheScoreGains(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Capital = 1_000_000 * Credit
+	c.Shares = map[int64]int64{2: 40}
+	cost := BuyBackCost(w, c, 5)
+	mine := func() int64 { return ShareValue(w, c) * c.OwnShares() / TotalShares }
+	before, counts := mine(), BuyBackCounts(w, c, 5, cost)
+	c.Capital -= cost
+	c.Shares[2] = 35
+	if got := mine() - before + cost; max(got-counts, counts-got) > Credit {
+		t.Errorf("the shares count %d, shown %d", got, counts)
+	}
+	if counts >= cost || counts < cost*90/100 {
+		t.Errorf("cost %d, counts %d", cost, counts)
 	}
 }

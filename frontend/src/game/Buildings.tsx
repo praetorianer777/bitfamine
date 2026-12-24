@@ -229,7 +229,8 @@ function BuildingCard({
   const planned = view.build_queue.filter((q) => q.building_id === b.id).length;
   const nextLevel = b.level + 1 + planned;
   const upgradeCost = b.upgrade_cost;
-  const queues = wouldQueue(view, b);
+  const queues =
+    wouldQueue(view, b) || (upgradeCost !== null && upgradeCost > view.company.capital);
 
   return (
     <li
@@ -312,7 +313,7 @@ function BuildingCard({
           <Button
             size="sm"
             variant="ghost"
-            disabled={queues ? queueFull(view) : upgradeCost > view.company.capital}
+            disabled={queues && queueFull(view)}
             onClick={() => act("upgrade", { building_id: b.id })}
             title={t(queues ? "dashboard.queueHint" : "dashboard.upgradeHint")}
           >
@@ -390,7 +391,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
   const facts = [formatDuration(option.build_seconds)];
   if (option.power_kw) facts.push(`${number(option.power_kw)} kW`);
   if (option.engineers) facts.push(t("dashboard.engineersShort", { count: option.engineers }));
-  const queues = wouldQueue(view);
+  const queues = wouldQueue(view) || option.cost > view.company.capital;
   const computeMarket = t("dashboard.computeMarket", {
     demand: number(view.production.compute_demand),
     supply: number(view.production.compute_supply),
@@ -453,7 +454,7 @@ function OptionCard({ option, view, act }: { option: BuildOption; view: RoundVie
       <Button
         className="mt-auto"
         variant="secondary"
-        disabled={queues ? queueFull(view) : option.cost > view.company.capital}
+        disabled={queues && queueFull(view)}
         title={queues ? t("dashboard.queueHint") : undefined}
         onClick={() =>
           act(

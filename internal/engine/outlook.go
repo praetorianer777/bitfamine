@@ -11,8 +11,9 @@ const (
 	OutlookWarnPercent = 25
 	// OutlookMinHours is the shortest time an outlook looks ahead.
 	OutlookMinHours = 8
-	// OutlookSpreadPercent of the world's demand is how far the companies'
-	// sales may leave their latest course within an outlook's range.
+	// OutlookSpreadPercent of the world's demand is how far sales may leave
+	// both their latest course and what companies could sell within an
+	// outlook's range.
 	OutlookSpreadPercent = 50
 )
 
@@ -30,7 +31,10 @@ type Outlook struct {
 // PriceOutlook estimates the bid in OutlookHours. Nobody knows what companies
 // will sell by then, so it comes as a range. The market's averaged supply
 // lags behind the latest sales, and a price held down by goods that nobody
-// sells anymore recovers; both are known now and part of the estimate.
+// sells anymore recovers. But goods held back come to the market sooner or
+// later: an estimate that ignores them promises a rise, everybody waits for
+// it, and it ends in a crash. The estimate lies halfway between the latest
+// sales and what companies could sell.
 func PriceOutlook(w *World, item string) Outlook {
 	s := w.Market.Segments[item]
 	lately := s.Recent
@@ -39,8 +43,60 @@ func PriceOutlook(w *World, item string) Outlook {
 		lately = s.Players
 	}
 	margin := demandMilli(w, item) * OutlookSpreadPercent / 100
+	could := max(0, min(sellable(w, item), demandMilli(w, item)))
 	bid := func(sales int64) int64 { return bidAfter(w, item, sales) }
-	return Outlook{Bid: bid(lately), Low: bid(lately + margin), High: bid(lately - margin)}
+	return Outlook{Bid: bid((lately + could) / 2), Low: bid(max(lately, could) + margin), High: bid(min(lately, could) - margin)}
+}
+
+// sellable is what the companies could sell of the item over the OutlookHours,
+// in milli-units per day: what they make beyond what they use themselves, and
+// their stock.
+func sellable(w *World, item string) int64 {
+	var sum int64
+	for i := range w.Companies {
+		c := &w.Companies[i]
+		if c.IsNPC {
+			continue
+		}
+		var made, stock int64
+		for j := range c.Buildings {
+			if b := &c.Buildings[j]; b.Operational() && !b.Paused {
+				made += c.flow(b, item) * w.SpeedFactor()
+			}
+		}
+		if item != Compute {
+			stock = c.Amount(item) - w.Reserved(c, item)
+			for _, o := range w.Market.Orders {
+				if o.CompanyID == c.ID && o.Item == item && o.Side == "sell" {
+					stock += o.Amount
+				}
+			}
+			stock = stock * 24 / OutlookHours(w)
+		}
+		sum += max(0, made+stock) * 1000
+	}
+	return sum
+}
+
+// flow is what the building makes of the item a day at full output, negative
+// if it uses it.
+func (c *Company) flow(b *Building, item string) int64 {
+	units := c.OutputPerDay(b)
+	switch {
+	case b.Kind == "fab" && item == Wafer:
+		return units
+	case b.Kind == "test_lab" && item == Wafer:
+		return -units
+	case b.Kind == "test_lab" && item == Chip(b.Setting):
+		return units * ChipsPerWafer[b.Setting]
+	case b.Kind == "assembly_line" && item == Module(b.Setting):
+		return units
+	case b.Kind == "assembly_line" && item == Recipes[b.Setting].Chip:
+		return -units * Recipes[b.Setting].Chips
+	case b.Kind == "data_hall" && item == Compute:
+		return c.ComputePerDay(b)
+	}
+	return 0
 }
 
 // bidAfter is the bid in OutlookHours if companies sell `sales` milli-units a
@@ -102,10 +158,10 @@ func ComputeOutlook(w *World, companyID int64) (offered, sold int64) {
 			}
 		}
 		units = max(0, units-w.Reserved(c, Compute))
-		campaign := int64(0)
+		campaign := min(units, PartnersPerDay(w, c, Compute))
 		for _, k := range w.Market.Campaigns {
 			if k.CompanyID == c.ID && k.Item == Compute && k.Active(midnight) {
-				campaign = min(units, CampaignPerDay(w, Compute))
+				campaign = min(units, campaign+CampaignPerDay(w, Compute))
 			}
 		}
 		all += units - campaign

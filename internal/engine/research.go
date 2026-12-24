@@ -1,5 +1,7 @@
 package engine
 
+import "errors"
+
 // Research (docs/ECONOMY.md §9.1): programs that cost more with every level
 // and give a lasting edge. They are what a rich company spends money on once
 // more of the same buildings no longer pays, and what spies are after.
@@ -88,19 +90,55 @@ func research(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.Project != nil {
 		return nil, reject("research_running")
 	}
-	level := c.Research[track] + 1
-	if level > MaxResearchLevel {
+	if c.Research[track] >= MaxResearchLevel {
 		return nil, reject("research_complete")
 	}
+	payload, err := beginResearch(w, c, track)
+	var rejection *Rejection
+	if errors.As(err, &rejection) && rejection.Reason == "not_enough_capital" {
+		c.WantedResearch = track
+		level := c.Research[track] + 1
+		return map[string]any{"track": track, "level": level, "cost": ResearchCost(level), "waiting": true}, nil
+	}
+	return payload, err
+}
+
+// beginResearch pays for the next level of the program and starts it now.
+func beginResearch(w *World, c *Company, track string) (map[string]any, error) {
+	level := c.Research[track] + 1
 	cost := ResearchCost(level)
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	c.Stats.Invested += cost
 	c.Stats.Researched += cost
+	c.WantedResearch = ""
 	c.Project = &ResearchProject{Track: track, Level: level, StartedAt: w.Time,
 		ReadyAt: w.Time + ResearchSeconds(level, w.SpeedFactor())}
 	return map[string]any{"track": track, "level": level, "cost": cost, "ready_at": c.Project.ReadyAt}, nil
+}
+
+// startResearch starts the program that waits for money once there is enough.
+func startResearch(w *World, c *Company, events *[]Event) {
+	if c.WantedResearch == "" || c.Project != nil {
+		return
+	}
+	if c.Research[c.WantedResearch] >= MaxResearchLevel {
+		c.WantedResearch = ""
+		return
+	}
+	if payload, err := beginResearch(w, c, c.WantedResearch); err == nil {
+		emit(events, w, "research_started", c.ID, payload)
+	}
+}
+
+func cancelResearch(_ *World, c *Company, _ Params) (map[string]any, error) {
+	if c.WantedResearch == "" {
+		return nil, reject("no_research_waiting")
+	}
+	track := c.WantedResearch
+	c.WantedResearch = ""
+	return map[string]any{"track": track}, nil
 }
 
 // nextResearch finds the earliest project due by `at`; ties go to the company
