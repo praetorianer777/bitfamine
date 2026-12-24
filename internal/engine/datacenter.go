@@ -83,7 +83,7 @@ func settleCompute(w *World, events *[]Event) {
 		if RunningCampaign(w, Compute, c.ID) != nil {
 			own[i] = CampaignPerDay(w, Compute)
 		}
-		partners[i] = PartnersPerDay(w, c, Compute)
+		partners[i] = PartnersPerDay(w, Compute, c.Megaproject.Stage)
 		own[i] = min(max(0, c.Compute), own[i]+partners[i])
 		offered += max(0, c.Compute) - own[i]
 	}

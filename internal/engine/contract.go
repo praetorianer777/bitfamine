@@ -479,7 +479,7 @@ func takeFromOrders(w *World, c *Company, item string, units int64) {
 		c.Add(item, n)
 		units -= n
 	}
-	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.Amount <= 0 })
+	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.done() })
 }
 
 // deliverContracts carries out every due delivery; it runs at midnight before

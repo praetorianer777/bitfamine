@@ -115,9 +115,14 @@ type ShareLot struct {
 
 // FreeShares is how many of the holder's shares the company can buy back now.
 // Those bought within the last day are locked. Each purchase locks only its
-// own shares, or an attacker could shield a holding by adding to it daily.
+// own shares, or an attacker could shield a holding by adding to it daily. On
+// the round's last day nothing is locked, or a purchase just before it could
+// not be answered.
 func FreeShares(w *World, c *Company, holder int64) int64 {
 	free := c.Shares[holder]
+	if SharesClosed(w) {
+		return free
+	}
 	for _, l := range c.Lots {
 		if l.Holder == holder && w.Tick-l.Tick < w.TicksPerDay {
 			free -= l.Shares
@@ -167,9 +172,16 @@ func withinLimit(p Params, cost int64) error {
 	return nil
 }
 
+// SharesClosed tells whether the round's last day has begun, on which nobody
+// buys shares of others: the target would have no time to buy them back.
+func SharesClosed(w *World) bool { return w.EndTick > 0 && w.Tick >= w.EndTick-w.TicksPerDay }
+
 func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC || c.ParentID != 0 {
 		return nil, reject("not_allowed")
+	}
+	if SharesClosed(w) {
+		return nil, reject("shares_closed")
 	}
 	id, err := intParam(p, "target_id", 1, 1<<40)
 	if err != nil {

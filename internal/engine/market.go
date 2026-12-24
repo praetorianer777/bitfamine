@@ -78,20 +78,7 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		}
 	}
 
-	if side == "buy" {
-		var incoming int64
-		for _, o := range own {
-			if o.Side == "buy" {
-				incoming += o.Amount
-			}
-		}
-		if amount+incoming > c.FreeStorage() {
-			return nil, reject("no_storage")
-		}
-		if err := pay(c, price*amount); err != nil {
-			return nil, err
-		}
-	} else {
+	if side == "sell" {
 		if c.Amount(item) < amount {
 			return nil, reject("not_enough_goods")
 		}
@@ -108,10 +95,63 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		PlacedTick: w.Tick,
 		ExpiresAt:  w.Tick + OrderLifetimeDays*w.TicksPerDay,
 	}
+	if side == "buy" {
+		order.Amount, order.Waiting = 0, amount
+		order.takeUp(c, incomingUnits(w, c), c.Capital)
+	}
 	w.Market.Orders = append(w.Market.Orders, order)
-	return map[string]any{
+	payload := map[string]any{
 		"order_id": order.ID, "item": item, "side": side, "price": price, "amount": amount,
-	}, nil
+	}
+	if order.Waiting > 0 {
+		payload["waiting"], payload["waiting_for"] = order.Waiting, order.WaitingFor
+	}
+	return payload, nil
+}
+
+// incomingUnits are the units the company's buy orders have room reserved for.
+func incomingUnits(w *World, c *Company) int64 {
+	var sum int64
+	for _, o := range w.Market.Orders {
+		if o.CompanyID == c.ID && o.Side == "buy" {
+			sum += o.Amount
+		}
+	}
+	return sum
+}
+
+// takeUp turns as many waiting units into ordered ones as budget pays for and
+// the storage holds besides the incoming units.
+func (o *Order) takeUp(c *Company, incoming, budget int64) {
+	affordable, room := max(0, budget)/o.Price, max(0, c.FreeStorage()-incoming)
+	n := min(o.Waiting, affordable, room)
+	c.Capital -= n * o.Price
+	o.Amount += n
+	o.Waiting -= n
+	switch {
+	case o.Waiting == 0:
+		o.WaitingFor = ""
+	case room <= affordable:
+		o.WaitingFor = "no_storage"
+	default:
+		o.WaitingFor = "not_enough_capital"
+	}
+}
+
+func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
+
+// resumeOrders lets waiting buy orders take up what sales and freed storage
+// allow, oldest first. The running costs of the coming midnight stay untouched:
+// an order placed hours ago must not push the company into the red.
+func resumeOrders(w *World) {
+	for i := range w.Market.Orders {
+		o := &w.Market.Orders[i]
+		if o.Waiting == 0 {
+			continue
+		}
+		c := w.Company(o.CompanyID)
+		o.takeUp(c, incomingUnits(w, c), c.Capital-DailyCosts(w, c).Total)
+	}
 }
 
 func cancelOrder(w *World, c *Company, p Params) (map[string]any, error) {
@@ -136,7 +176,7 @@ func clearMarket(w *World, events *[]Event) {
 		matchPlayers(w, item, events)
 		fillFromWorld(w, item, events)
 	}
-	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.Amount == 0 })
+	w.Market.Orders = slices.DeleteFunc(w.Market.Orders, func(o Order) bool { return o.done() })
 	settleSegments(w)
 }
 

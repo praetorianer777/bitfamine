@@ -75,6 +75,7 @@ func TestTiesShareRankButNoTitle(t *testing.T) {
 	w.Companies[0].Stats.Trades = 5
 	w.Companies[1].Stats.Trades = 5
 	w.Companies[2].Stats.Trades = 1
+	w.Companies[2].Capital -= engine.StartBonus["broker"]
 	r := Compute(w)
 	if r.Standings[0].Rank != 1 || r.Standings[1].Rank != 1 {
 		t.Fatalf("ranks %+v", r.Standings)

@@ -179,6 +179,10 @@ function OrderForm({
   const cents = parseCredits(price);
   const units = Number.parseInt(amount, 10);
   const total = cents !== null && units > 0 ? cents * units : null;
+  const incoming = view.orders.reduce((sum, o) => sum + (o.side === "buy" ? o.amount : 0), 0);
+  const room = Math.max(0, view.load.storage - view.load.stored - incoming);
+  const affordable = cents ? Math.max(0, Math.floor(view.company.capital / cents)) : 0;
+  const now = Math.min(room, affordable);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -263,6 +267,19 @@ function OrderForm({
           {t("dashboard.place")}
         </Button>
       </div>
+      {side === "buy" && total !== null && units > now && (
+        <p className="mt-3 text-xs text-warn">
+          {t(room <= affordable ? "dashboard.orderShortRoom" : "dashboard.orderShortMoney", {
+            now: number(now),
+            rest: number(units - now),
+          })}
+        </p>
+      )}
+      {side === "sell" && units > (view.company.inventory[item] ?? 0) && (
+        <p className="mt-3 text-xs text-warn">
+          {t("dashboard.orderShortGoods", { n: number(view.company.inventory[item] ?? 0) })}
+        </p>
+      )}
       {invalid && (
         <div className="mt-3">
           <Alert>{t("errors.invalid_price")}</Alert>
@@ -312,11 +329,19 @@ export function Market({ view, act }: { view: RoundView; act: Act }) {
           <ul className="divide-y divide-rule text-sm">
             {view.orders.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <Badge tone={o.side === "sell" ? "hot" : "accent"}>{d.side(o.side)}</Badge>
                   <span className="font-mono">
-                    {number(o.amount)} {d.item(o.item)} · {credits(o.price)}
+                    {number(o.amount + (o.waiting ?? 0))} {d.item(o.item)} · {credits(o.price)}
                   </span>
+                  {o.waiting && (
+                    <span className="text-xs text-warn">
+                      {t("dashboard.orderWaiting", {
+                        n: number(o.waiting),
+                        reason: d.reason(o.waiting_for ?? ""),
+                      })}
+                    </span>
+                  )}
                 </span>
                 <Button
                   size="sm"

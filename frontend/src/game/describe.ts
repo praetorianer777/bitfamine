@@ -93,6 +93,8 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.cancel_research");
       case "megaproject":
         return t("game.actions.megaproject");
+      case "cancel_megaproject":
+        return t("game.actions.cancel_megaproject");
       case "pause":
       case "resume":
         return t(`game.actions.${kind}`, { building: buildingName(p.building_id) });
@@ -225,7 +227,9 @@ export function useDescribe(buildings: Building[] = []) {
       case "overdrawn":
         return t("game.events.overdrawn", { capital: money(p.capital) });
       case "place_order_done":
-        return t("game.events.place_order_done", {
+        return t(p.waiting ? "game.events.place_order_waiting" : "game.events.place_order_done", {
+          waiting: num(p.waiting),
+          reason: reason(String(p.waiting_for ?? "")),
           order_id: num(p.order_id),
           side: side(p.side),
           amount: num(p.amount),
@@ -495,7 +499,14 @@ export function useDescribe(buildings: Building[] = []) {
       case "rumor_hurts":
         return t("game.events.rumor_hurts", { damage: num(p.damage) });
       case "megaproject_done":
-        return t("game.events.megaproject_done", { stage: num(p.stage), cost: money(p.cost) });
+      case "megaproject_started":
+        return t(p.waiting ? "game.events.megaproject_waiting" : "game.events.megaproject_done", {
+          stage: num(p.stage),
+          cost: money(p.cost),
+        });
+      case "cancel_megaproject_done":
+      case "megaproject_dropped":
+        return t(`game.events.${e.kind}`, { stage: num(p.stage) });
       case "megaproject_completed":
         return t("game.events.megaproject_completed", { stage: num(p.stage) });
       case "pause_done":

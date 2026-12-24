@@ -133,6 +133,13 @@ type megaprojectView struct {
 	// PartnerPercent of an average share of the world's demand is what the
 	// partners of each finished stage buy on top.
 	PartnerPercent int64 `json:"partner_percent"`
+	// Room hides the engine's own count, which is scaled and misleads as a
+	// number of units.
+	Room *struct{} `json:"room,omitempty"`
+	// Partners is what the partners buy now, NextPartners what they would buy
+	// with one more stage, in units a day per item.
+	Partners     map[string]int64 `json:"partners"`
+	NextPartners map[string]int64 `json:"next_partners,omitempty"`
 }
 
 func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
@@ -140,6 +147,16 @@ func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 		Seconds: engine.MegaprojectSeconds(w), Points: score.ProjectPoints / engine.MegaprojectStages, PartnerPercent: engine.PartnerPercent}
 	if v.ReadyAt == 0 && v.Stage < v.Stages {
 		v.Cost = engine.MegaprojectCost(v.Stage + 1)
+	}
+	v.Partners = map[string]int64{}
+	for _, item := range engine.SegmentItems {
+		v.Partners[item] = engine.PartnersPerDay(w, item, v.Stage)
+	}
+	if v.Stage < v.Stages {
+		v.NextPartners = map[string]int64{}
+		for _, item := range engine.SegmentItems {
+			v.NextPartners[item] = engine.PartnersPerDay(w, item, v.Stage+1)
+		}
 	}
 	return v
 }
@@ -620,23 +637,27 @@ type rules struct {
 	ControlShares     int64             `json:"control_shares"`
 	NoticeShares      int64             `json:"notice_shares"`
 	NoticeDays        int64             `json:"notice_days"`
-	CampaignPercent   int64             `json:"campaign_percent"`
-	CampaignDays      int64             `json:"campaign_days"`
-	OutlookHours      int64             `json:"outlook_hours"`
-	ConsortiumCost    int64             `json:"consortium_cost"`
-	MaxMembers        int               `json:"max_members"`
-	RumorPlantCost    int64             `json:"rumor_plant_cost"`
-	RumorKinds        []string          `json:"rumor_kinds"`
-	PoachBonus        int64             `json:"poach_bonus"`
-	SpyCost           int64             `json:"spy_cost"`
-	SpyMissions       []string          `json:"spy_missions"`
-	SecurityUpkeep    int64             `json:"security_upkeep"`
-	FilingCost        int64             `json:"filing_cost"`
-	MaxAnswer         int               `json:"max_answer"`
-	SuitKinds         []string          `json:"suit_kinds"`
-	MaxPoach          int64             `json:"max_poach"`
-	MaxRelease        int64             `json:"max_release"`
-	Contracts         contractRules     `json:"contracts"`
+	OffCorePercent    int64             `json:"off_core_percent"`
+	// SharesClosed is set on the round's last day, when nobody buys shares of
+	// others anymore.
+	SharesClosed    bool          `json:"shares_closed"`
+	CampaignPercent int64         `json:"campaign_percent"`
+	CampaignDays    int64         `json:"campaign_days"`
+	OutlookHours    int64         `json:"outlook_hours"`
+	ConsortiumCost  int64         `json:"consortium_cost"`
+	MaxMembers      int           `json:"max_members"`
+	RumorPlantCost  int64         `json:"rumor_plant_cost"`
+	RumorKinds      []string      `json:"rumor_kinds"`
+	PoachBonus      int64         `json:"poach_bonus"`
+	SpyCost         int64         `json:"spy_cost"`
+	SpyMissions     []string      `json:"spy_missions"`
+	SecurityUpkeep  int64         `json:"security_upkeep"`
+	FilingCost      int64         `json:"filing_cost"`
+	MaxAnswer       int           `json:"max_answer"`
+	SuitKinds       []string      `json:"suit_kinds"`
+	MaxPoach        int64         `json:"max_poach"`
+	MaxRelease      int64         `json:"max_release"`
+	Contracts       contractRules `json:"contracts"`
 }
 
 func buildView(w *engine.World, companyID int64) roundView {
@@ -851,6 +872,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		ControlShares:     engine.ControlShares,
 		NoticeShares:      engine.NoticeShares,
 		NoticeDays:        engine.NoticeLength(w),
+		OffCorePercent:    engine.OffCoreSurchargePercent,
+		SharesClosed:      engine.SharesClosed(w),
 		CampaignPercent:   engine.CampaignPercent,
 		CampaignDays:      engine.CampaignLength(w),
 		OutlookHours:      engine.OutlookHours(w),

@@ -388,7 +388,7 @@ type stake struct {
 // below the notice: a takeover is a fight the model has no plan for.
 func (t *Turn) stakes() []stake {
 	w, c := t.World, t.Company
-	if c.ParentID != 0 {
+	if c.ParentID != 0 || engine.SharesClosed(w) {
 		return nil
 	}
 	var out []stake

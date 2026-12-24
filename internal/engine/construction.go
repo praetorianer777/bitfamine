@@ -27,7 +27,7 @@ type QueuedConstruction struct {
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
 	"cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
-	"megaproject", "pause", "resume",
+	"megaproject", "cancel_megaproject", "pause", "resume",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
 // IsInstant reports whether a player's action of this kind takes effect when
@@ -122,10 +122,11 @@ func (c *Company) QueuedUpgrades(buildingID int64) int64 {
 }
 
 // startWaiting starts what the company wants to do as soon as it can:
-// constructions first, then research.
+// constructions first, then research, then the megaproject.
 func startWaiting(w *World, c *Company, events *[]Event) {
 	startQueued(w, c, events)
 	startResearch(w, c, events)
+	startMegaproject(w, c, events)
 }
 
 // startQueued starts queued constructions while slots are free. An entry short

@@ -101,6 +101,9 @@ export type Order = {
   side: "buy" | "sell";
   price: number;
   amount: number;
+  /** Units of a buy order that wait for money or room, and why. */
+  waiting?: number;
+  waiting_for?: string;
   placed_tick: number;
   expires_at: number;
 };
@@ -305,6 +308,11 @@ export type RoundView = {
     seconds: number;
     points: number;
     partner_percent: number;
+    /** The next stage starts once there is money for it. */
+    wanted?: boolean;
+    /** What the partners buy a day per item, now and with one more stage. */
+    partners: Record<string, number>;
+    next_partners?: Record<string, number>;
   };
   world_events: {
     id: number;
@@ -403,6 +411,8 @@ export type RoundView = {
     control_shares: number;
     notice_shares: number;
     notice_days: number;
+    off_core_percent: number;
+    shares_closed: boolean;
     campaign_percent: number;
     campaign_days: number;
     outlook_hours: number;

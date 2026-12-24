@@ -592,16 +592,25 @@ func PublicEvents(ctx context.Context, q db.Querier, roundID int64, kind string,
 }
 
 func StartRound(ctx context.Context, conn *sql.DB, roundID int64, now time.Time) error {
-	res, err := conn.ExecContext(ctx,
-		"UPDATE round SET status = 'running', started_at = ? WHERE id = ? AND status = 'open'",
-		now.Unix(), roundID)
-	if err != nil {
+	return db.Tx(ctx, conn, func(tx *sql.Tx) error {
+		r, err := GetRound(ctx, tx, roundID)
+		if err != nil {
+			return err
+		}
+		if r == nil || r.Status != "open" {
+			return refuse("round_not_open")
+		}
+		w, err := LoadState(ctx, tx, roundID, 0)
+		if err != nil {
+			return err
+		}
+		w.EndTick = r.TotalTicks
+		if err := saveState(ctx, tx, roundID, w, now, true); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE round SET status = 'running', started_at = ? WHERE id = ?", now.Unix(), roundID)
 		return err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return refuse("round_not_open")
-	}
-	return nil
+	})
 }
 
 // FinishRound ends a running or paused round now: its current tick becomes the

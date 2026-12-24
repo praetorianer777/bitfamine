@@ -199,7 +199,7 @@ func TestPartnersBuyOnTopWithoutPressingThePrice(t *testing.T) {
 	more, after := sold(3)
 	w := newMarketWorld(t)
 	w.Company(1).Megaproject.Stage = 3
-	want := PartnersPerDay(w, w.Company(1), hbm)
+	want := PartnersPerDay(w, hbm, w.Company(1).Megaproject.Stage)
 	if got := more - plain; want == 0 || got < want*95/100 || got > want*105/100 {
 		t.Errorf("partners bought %d, want about %d", got, want)
 	}
