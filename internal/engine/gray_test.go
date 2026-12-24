@@ -80,6 +80,26 @@ func TestRelabeledGoodsCauseAScandal(t *testing.T) {
 	}
 }
 
+func TestATestedLotIsKeptForTheTester(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Gray = []GrayListing{{ID: 900, Item: hbm, Units: 40, Price: 100, Quality: "genuine", ExpiresAt: 10 * tpd}}
+	for i := range w.Companies {
+		w.Companies[i].Capital = 1_000_000 * Credit
+	}
+	w, _, err := Apply(w, act(1, "test_gray", Params{"listing_id": 900}), w.Time)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, err = Apply(w, act(2, "buy_gray", Params{"listing_id": 900, "units": 40}), w.Time)
+	if err != nil || w.Gray[0].Units != 20 || w.Gray[0].Available(w, 1) != 20 || w.Gray[0].Available(w, 3) != 0 {
+		t.Fatalf("%v, %+v", err, w.Gray[0])
+	}
+	w.Tick += w.TicksPerDay
+	if got := w.Gray[0].Available(w, 3); got != 20 {
+		t.Errorf("a day later a third company can buy %d", got)
+	}
+}
+
 func TestAGrayLotIsSharedByTwo(t *testing.T) {
 	w := newMarketWorld(t)
 	w.Gray = []GrayListing{{ID: 900, Item: hbm, Units: 40, Price: 100, Quality: "genuine", ExpiresAt: 10}}

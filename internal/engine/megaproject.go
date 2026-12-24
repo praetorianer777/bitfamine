@@ -8,11 +8,16 @@ import (
 // The megaproject (docs/ECONOMY.md §9.3) is what late money is for: a company
 // pays for one stage after the other, and every finished stage brings points in
 // the final score and partners, who buy part of the company's goods from then
-// on. Half of what it cost counts as company value. The points alone would only
+// on. Part of what it cost counts as company value. The points alone would only
 // trade value for points; the partners make an early start pay.
 
 const (
-	MegaprojectStages = 5
+	// MegaprojectStages cost 1.4 million credits together, more than the richest
+	// company earned in the played rounds, so there is always one left to pay for.
+	MegaprojectStages = 7
+	// MegaprojectValuePercent of the cost counts as company value. At half, like
+	// buildings, the last stages cost more points of value than they brought.
+	MegaprojectValuePercent = 67
 	// MegaprojectBaseCost times the stage is what a stage costs.
 	MegaprojectBaseCost = 50_000 * Credit
 	// MegaprojectSecondsPerStage is how long a stage takes at speed 1.

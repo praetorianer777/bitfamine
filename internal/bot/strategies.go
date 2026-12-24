@@ -260,17 +260,17 @@ func (t *turn) grayDeals() {
 		if l.Units == 0 || t.w.Tick >= l.ExpiresAt {
 			continue
 		}
-		if !l.TestedBy(t.c.ID) {
+		if !l.TestedBy(t.c.ID) && l.Available(t.w, t.c.ID) > 0 {
 			if cost := l.TestCost(t.c); t.capital-cost > t.reserve() {
 				t.do("test_gray", engine.Params{"listing_id": l.ID})
 				t.capital -= cost
 			}
 			continue
 		}
-		if l.Quality != "genuine" || l.Price*100 > engine.WorldBid(t.w, l.Item)*GrayMarginPercent {
+		if !l.TestedBy(t.c.ID) || l.Quality != "genuine" || l.Price*100 > engine.WorldBid(t.w, l.Item)*GrayMarginPercent {
 			continue
 		}
-		units := min(l.Available(t.c.ID), t.c.FreeStorage(), max(0, t.capital-t.reserve())/l.Price)
+		units := min(l.Available(t.w, t.c.ID), t.c.FreeStorage(), max(0, t.capital-t.reserve())/l.Price)
 		if units > 0 {
 			t.do("buy_gray", engine.Params{"listing_id": l.ID, "units": units})
 			t.capital -= units * l.Price

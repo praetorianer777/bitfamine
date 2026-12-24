@@ -21,6 +21,9 @@ const (
 	// GrayMaxPercent of a lot is the most one company gets: the lots went whole
 	// to whoever looked first.
 	GrayMaxPercent = 50
+	// GrayHoldPart of a day is how long a tester's part of the lot is kept for
+	// it: others bought tested lots before the tester could.
+	GrayHoldPart = 3
 	// GrayScandalPercent is the daily chance that relabeled goods a company
 	// bought come to light, for GrayScandalDays after the purchase.
 	GrayScandalPercent    = 25
@@ -46,17 +49,30 @@ type GrayListing struct {
 	Tick      int64   `json:"tick"`
 	ExpiresAt int64   `json:"expires_at"`
 	Tested    []int64 `json:"tested,omitempty"`
+	// TestedAt is when each company tested the lot.
+	TestedAt map[int64]int64 `json:"tested_at,omitempty"`
 	// Bought is how many units each company bought of the lot.
 	Bought map[int64]int64 `json:"bought,omitempty"`
 }
 
-// Available is how many units the company may still buy of the lot.
-func (l GrayListing) Available(companyID int64) int64 {
+// Available is how many units the company may still buy of the lot now. Parts
+// kept for companies that tested it earlier do not count.
+func (l GrayListing) Available(w *World, companyID int64) int64 {
 	size := l.Units
 	for _, n := range l.Bought {
 		size += n
 	}
-	return min(l.Units, ceilDiv(size*GrayMaxPercent, 100)-l.Bought[companyID])
+	part := ceilDiv(size*GrayMaxPercent, 100)
+	left := l.Units
+	for _, id := range l.Tested {
+		if id == companyID {
+			break
+		}
+		if at, ok := l.TestedAt[id]; ok && w.Tick < at+w.TicksPerDay/GrayHoldPart {
+			left -= max(0, part-l.Bought[id])
+		}
+	}
+	return max(0, min(left, part-l.Bought[companyID]))
 }
 
 // TestCost is what testing the lot costs the company.
@@ -128,11 +144,18 @@ func testGray(w *World, c *Company, p Params) (map[string]any, error) {
 	if l.TestedBy(c.ID) {
 		return nil, reject("already_tested")
 	}
+	if l.Available(w, c.ID) == 0 {
+		return nil, reject("gray_share_taken")
+	}
 	cost := l.TestCost(c)
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	l.Tested = append(l.Tested, c.ID)
+	if l.TestedAt == nil {
+		l.TestedAt = map[int64]int64{}
+	}
+	l.TestedAt[c.ID] = w.Tick
 	return map[string]any{"listing_id": l.ID, "item": l.Item, "quality": l.Quality, "bad_bps": l.BadBPS, "cost": cost}, nil
 }
 
@@ -148,7 +171,7 @@ func buyGray(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	units = min(units, l.Available(c.ID))
+	units = min(units, l.Available(w, c.ID))
 	if units <= 0 {
 		return nil, reject("gray_share_taken")
 	}

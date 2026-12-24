@@ -93,7 +93,7 @@ func Worth(w *World, c *Company) (capital, goods, buildings int64) {
 	for item, units := range stock {
 		goods += GoodsValue(w, item, units)
 	}
-	return capital, goods, (buildings + c.Stats.Researched + c.Megaproject.Spent()) * BookValuePercent / 100
+	return capital, goods, (buildings+c.Stats.Researched)*BookValuePercent/100 + c.Megaproject.Spent()*MegaprojectValuePercent/100
 }
 
 // Value is the company's value: its worth less its debt.

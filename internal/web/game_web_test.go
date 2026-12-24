@@ -12,6 +12,7 @@ import (
 	"github.com/praetorianer777/bitfamine/internal/game"
 	"github.com/praetorianer777/bitfamine/internal/llm"
 	"github.com/praetorianer777/bitfamine/internal/rival"
+	"github.com/praetorianer777/bitfamine/internal/web"
 )
 
 func (c *client) login(name string, admin bool) {
@@ -167,6 +168,15 @@ func TestBuildTakesEffectAtOnceAndOrdersAtTheTick(t *testing.T) {
 	}
 	if queued := c.view(round)["queued"].([]any); len(queued) != 0 {
 		t.Fatalf("still queued %v", queued)
+	}
+}
+
+func TestEveryActionCanBeSubmitted(t *testing.T) {
+	for _, kind := range engine.ActionKinds() {
+		// Only corporations announce, and they do not go through the API.
+		if kind != "announce" && !web.AcceptsAction(kind) {
+			t.Errorf("the API refuses %s", kind)
+		}
 	}
 }
 

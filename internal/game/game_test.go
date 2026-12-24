@@ -668,3 +668,31 @@ func TestNegotiationsCollectThreadsWithMessages(t *testing.T) {
 		t.Fatalf("threads %+v", threads)
 	}
 }
+
+func TestFillsDoNotDrownTheFeed(t *testing.T) {
+	conn, _ := open(t)
+	id := started(t, conn)
+	insert := func(kind string) {
+		if _, err := conn.ExecContext(ctx, `INSERT INTO game_event (round_id, tick, kind, company_id, payload_json, public)
+			VALUES (?, 1, ?, 1, '{}', 0)`, id, kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("action_rejected")
+	for range 100 {
+		insert("order_filled")
+	}
+	events, err := game.EventsFor(ctx, conn, id, 1, false, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fills := 0
+	for _, e := range events {
+		if e.Kind == "order_filled" {
+			fills++
+		}
+	}
+	if fills != 10 || !slices.ContainsFunc(events, func(e game.StoredEvent) bool { return e.Kind == "action_rejected" }) {
+		t.Errorf("%d fills among %d events", fills, len(events))
+	}
+}

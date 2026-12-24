@@ -164,6 +164,13 @@ func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
 	if got := byID(r, 1).ProjectPoints; got != StagePoints(1)+StagePoints(2) || got >= StagePoints(4) {
 		t.Errorf("%d points for two stages", got)
 	}
+	var sum int64
+	for stage := range int64(engine.MegaprojectStages) {
+		sum += StagePoints(stage + 1)
+	}
+	if sum != ProjectPoints {
+		t.Errorf("all stages bring %d points, want %d", sum, ProjectPoints)
+	}
 	if ValuePoints+MarketPoints+ProjectPoints+ReputationPoints != 1_000 {
 		t.Error("the parts do not add up to 1,000 points")
 	}

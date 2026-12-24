@@ -142,7 +142,7 @@ export const en = {
     orderShortRoom:
       "The warehouse has room for {now} now. The other {rest} are ordered once room frees up.",
     orderShortGoods:
-      "You only have {n} in stock. The rest is offered once you have the goods; what contracts need stays. Your own buildings get none of it until then.",
+      "You only have {n} in stock. The rest is offered as new goods arrive. Your buildings and contracts take theirs first.",
     order: "#{id} · {side} {amount} {item} at {price}",
     cancel: "Cancel",
     placeTitle: "Place an order",
@@ -466,7 +466,7 @@ export const en = {
       megaproject_complete: "the megaproject is finished",
       megaproject_too_late: "the stage would not be finished before the round ends",
       no_hiring_waiting: "no hire is waiting",
-      gray_share_taken: "no company gets more than half of a lot",
+      gray_share_taken: "your part is gone or kept for a tester",
       shares_not_open: "trade in shares of others has not begun yet",
       no_stage_waiting: "no stage is waiting",
       shares_closed: "on the round's last day nobody buys shares of others",
@@ -1149,7 +1149,7 @@ export const en = {
   },
   gray: {
     title: "Gray market",
-    hint: "Anonymous traders, goods far below the world ask. Some lots are defective or relabeled; a test tells you first. No company gets more than half of a lot. Relabeled goods can cause a public scandal.",
+    hint: "Anonymous traders, goods far below the world ask. Some lots are defective or relabeled; a test tells you first. No company gets more than half of a lot; whoever tests it has its part kept for 8 hours. Relabeled goods can cause a public scandal.",
     none: "Nothing on offer right now. New goods arrive every night.",
     listing: "{units} × {item} at {price} each",
     unknown: "quality unknown",
@@ -1157,6 +1157,7 @@ export const en = {
     test: "Test · {cost}",
     units: "Units",
     buy: "Buy · {cost}",
+    taken: "your part is gone or kept for a tester",
     scandalHeadline: "Gray market scandal at {name}",
     scandalText: "{units} × {item} of {name} were really relabeled {real}.",
   },
@@ -1239,7 +1240,7 @@ export const en = {
   },
   megaproject: {
     title: "Megaproject",
-    hint: "For money that would sit idle: the next stage brings {points} points in the score, each further one more than the last, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and half of it counts as company value. Unfinished stages bring no points when the round ends.",
+    hint: "For money that would sit idle: the next stage brings {points} points in the score, each further one more than the last, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and two thirds of it count as company value. Unfinished stages bring no points when the round ends.",
     partners: "Partners now take {percent} % on top.",
     perDay: "Partners buy a day",
     now: "now",
@@ -1431,7 +1432,7 @@ export const en = {
     megaproject_complete: "The megaproject is finished.",
     megaproject_too_late: "The stage would not be finished before the round ends.",
     no_hiring_waiting: "No hire is waiting.",
-    gray_share_taken: "No company gets more than half of a lot.",
+    gray_share_taken: "Your part is gone or kept for a tester.",
     shares_not_open: "Trade in shares of others has not begun yet.",
     no_stage_waiting: "No stage is waiting.",
     shares_closed: "On the round's last day nobody buys shares of others.",
