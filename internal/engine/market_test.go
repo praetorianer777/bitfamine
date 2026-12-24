@@ -137,7 +137,6 @@ func TestOrderValidation(t *testing.T) {
 		action Action
 		reason string
 	}{
-		{order(2, "sell", 100, 1, hbm), "not_enough_goods"},
 		{order(2, "buy", 0, 1, hbm), "invalid_price"},
 		{order(2, "buy", 100, 1, "gold"), "invalid_item"},
 		{order(2, "hold", 100, 1, hbm), "invalid_side"},

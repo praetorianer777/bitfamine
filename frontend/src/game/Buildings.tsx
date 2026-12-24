@@ -191,6 +191,14 @@ function BuildingCard({
     status = <Badge tone="warn">{d.idle("paused")}</Badge>;
   } else if (b.idle_reason) {
     status = <Badge tone="bad">{d.idle(b.idle_reason)}</Badge>;
+  } else if (b.short_of) {
+    status = (
+      <Badge tone="warn">
+        {t("dashboard.runningPart", {
+          percent: number(Math.floor((b.share ?? 0) / 10)),
+        })}
+      </Badge>
+    );
   } else if (b.producer) {
     status = <Badge tone="good">{t("dashboard.running")}</Badge>;
   }
@@ -251,6 +259,7 @@ function BuildingCard({
       </div>
       {!b.ready && <Timer b={b} view={view} fetchedAt={fetchedAt} />}
       {output && <p className="text-sm text-muted">{output}</p>}
+      {b.short_of && !b.paused && <p className="text-xs text-warn">{d.idle(b.short_of)}</p>}
       {b.next_setting && (
         <p className="text-xs text-accent">
           {t("dashboard.nextSetting", { setting: settingName(b.next_setting) })}

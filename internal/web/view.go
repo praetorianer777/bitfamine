@@ -144,7 +144,7 @@ type megaprojectView struct {
 
 func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 	v := megaprojectView{Megaproject: c.Megaproject, Stages: engine.MegaprojectStages,
-		Seconds: engine.MegaprojectSeconds(w), Points: score.ProjectPoints / engine.MegaprojectStages, PartnerPercent: engine.PartnerPercent}
+		Seconds: engine.MegaprojectSeconds(w), Points: score.StagePoints(min(c.Megaproject.Stage+1, engine.MegaprojectStages)), PartnerPercent: engine.PartnerPercent}
 	if v.ReadyAt == 0 && v.Stage < v.Stages {
 		v.Cost = engine.MegaprojectCost(v.Stage + 1)
 	}
@@ -364,7 +364,7 @@ func campaignViews(w *engine.World, companyID int64) []campaignView {
 			Units: engine.CampaignPerDay(w, item), Rivals: []int64{}}
 		for _, k := range w.Market.Campaigns {
 			switch {
-			case k.Item != item || !k.Active(w.Tick):
+			case k.Item != item || !k.Active(w.Tick) || k.CompanyID == companyID && k.Spent(w.Tick):
 			case k.CompanyID == companyID:
 				v.EndTick = k.EndTick
 			default:
@@ -452,6 +452,9 @@ type grayView struct {
 	ExpiresAt int64  `json:"expires_at"`
 	Quality   string `json:"quality,omitempty"`
 	BadBPS    int64  `json:"bad_bps,omitempty"`
+	// Available is how many units the viewer may still buy.
+	Available int64 `json:"available"`
+	TestCost  int64 `json:"test_cost"`
 }
 
 func grayViews(w *engine.World, companyID int64) []grayView {
@@ -460,7 +463,8 @@ func grayViews(w *engine.World, companyID int64) []grayView {
 		if l.Units == 0 || w.Tick >= l.ExpiresAt {
 			continue
 		}
-		v := grayView{ID: l.ID, Item: l.Item, Units: l.Units, Price: l.Price, ExpiresAt: l.ExpiresAt}
+		v := grayView{ID: l.ID, Item: l.Item, Units: l.Units, Price: l.Price, ExpiresAt: l.ExpiresAt,
+			Available: l.Available(companyID), TestCost: l.TestCost(w.Company(companyID))}
 		if l.TestedBy(companyID) {
 			v.Quality, v.BadBPS = l.Quality, l.BadBPS
 		}
@@ -521,8 +525,10 @@ type loadView struct {
 	Power           int64 `json:"power"`
 	EngineersNeeded int64 `json:"engineers_needed"`
 	Office          int64 `json:"office"`
-	Stored          int64 `json:"stored"`
-	Storage         int64 `json:"storage"`
+	// Hiring are engineers who wait for a finished office or for money.
+	Hiring  int64 `json:"hiring"`
+	Stored  int64 `json:"stored"`
+	Storage int64 `json:"storage"`
 }
 
 type buildingView struct {
@@ -632,7 +638,6 @@ type rules struct {
 	LoanStep          int64             `json:"loan_step"`
 	PressReleaseCost  int64             `json:"press_release_cost"`
 	RumorCheckCost    int64             `json:"rumor_check_cost"`
-	GrayTestCost      int64             `json:"gray_test_cost"`
 	MaxSharesPerDay   int64             `json:"max_shares_per_day"`
 	ControlShares     int64             `json:"control_shares"`
 	NoticeShares      int64             `json:"notice_shares"`
@@ -640,7 +645,9 @@ type rules struct {
 	OffCorePercent    int64             `json:"off_core_percent"`
 	// SharesClosed is set on the round's last day, when nobody buys shares of
 	// others anymore.
-	SharesClosed    bool          `json:"shares_closed"`
+	SharesClosed bool `json:"shares_closed"`
+	// SharesOpenTick is the tick from which companies buy shares of others.
+	SharesOpenTick  int64         `json:"shares_open_tick"`
 	CampaignPercent int64         `json:"campaign_percent"`
 	CampaignDays    int64         `json:"campaign_days"`
 	OutlookHours    int64         `json:"outlook_hours"`
@@ -695,6 +702,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	view.Load = loadView{
 		Power:   c.Capacity("grid"),
 		Office:  c.Capacity("office"),
+		Hiring:  c.WantedEngineers,
 		Stored:  c.StoredUnits(),
 		Storage: c.Capacity("warehouse"),
 	}
@@ -731,8 +739,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 			row.ChipsPerDay = row.OutputPerDay * engine.ChipsPerWafer[grade]
 			view.Production.TestedCapacity += row.OutputPerDay
 			if running {
-				view.Production.Tested += row.OutputPerDay
-				view.Production.Chips[grade] += row.ChipsPerDay
+				view.Production.Tested += b.Running(row.OutputPerDay)
+				view.Production.Chips[grade] += b.Running(row.ChipsPerDay)
 			}
 		case "fab":
 			if b.Node == 0 {
@@ -740,17 +748,17 @@ func buildView(w *engine.World, companyID int64) roundView {
 			}
 			view.Production.WaferCapacity += row.OutputPerDay
 			if running {
-				view.Production.Wafers += row.OutputPerDay
+				view.Production.Wafers += b.Running(row.OutputPerDay)
 			}
 		case "data_hall":
 			row.Slots, row.ComputePerDay = b.Slots(), c.ComputePerDay(&b)*speed
 			if running {
-				view.Production.Compute += row.ComputePerDay
+				view.Production.Compute += b.Running(row.ComputePerDay)
 			}
 		case "assembly_line":
 			view.Production.AssemblyCapacity += row.OutputPerDay
 			if running {
-				view.Production.Modules[cmp.Or(b.Setting, "dimm")] += row.OutputPerDay
+				view.Production.Modules[cmp.Or(b.Setting, "dimm")] += b.Running(row.OutputPerDay)
 			}
 			for _, p := range engine.Products {
 				if engine.SettingLevel(b.Kind, p) <= c.PlannedLevel(&b) {
@@ -867,13 +875,13 @@ func buildView(w *engine.World, companyID int64) roundView {
 		LoanStep:          engine.LoanStep,
 		PressReleaseCost:  engine.PressReleaseCost,
 		RumorCheckCost:    engine.RumorCheckCost,
-		GrayTestCost:      engine.GrayTestCost,
 		MaxSharesPerDay:   engine.SharesPerDay(w),
 		ControlShares:     engine.ControlShares,
 		NoticeShares:      engine.NoticeShares,
 		NoticeDays:        engine.NoticeLength(w),
 		OffCorePercent:    engine.OffCoreSurchargePercent,
 		SharesClosed:      engine.SharesClosed(w),
+		SharesOpenTick:    engine.SharesOpenTick(w),
 		CampaignPercent:   engine.CampaignPercent,
 		CampaignDays:      engine.CampaignLength(w),
 		OutlookHours:      engine.OutlookHours(w),

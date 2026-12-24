@@ -176,12 +176,23 @@ func withinLimit(p Params, cost int64) error {
 // buys shares of others: the target would have no time to buy them back.
 func SharesClosed(w *World) bool { return w.EndTick > 0 && w.Tick >= w.EndTick-w.TicksPerDay }
 
+// SharesOpenPart of the round passes before anyone buys shares of others: on the
+// first days companies grow tenfold, and a stake bought then cost next to
+// nothing.
+const SharesOpenPart = 5
+
+// SharesOpenTick is the tick from which companies buy shares of others.
+func SharesOpenTick(w *World) int64 { return w.EndTick / SharesOpenPart }
+
 func buyShares(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC || c.ParentID != 0 {
 		return nil, reject("not_allowed")
 	}
 	if SharesClosed(w) {
 		return nil, reject("shares_closed")
+	}
+	if w.Tick < SharesOpenTick(w) {
+		return nil, reject("shares_not_open")
 	}
 	id, err := intParam(p, "target_id", 1, 1<<40)
 	if err != nil {

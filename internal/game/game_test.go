@@ -183,8 +183,7 @@ func TestTickAppliesActionsAndStoresEvents(t *testing.T) {
 	conn, _ := open(t)
 	id := started(t, conn)
 	game.SubmitAction(ctx, conn, id, 1, "build", engine.Params{"kind": "fab"}, t0)
-	game.SubmitAction(ctx, conn, id, 2, "place_order", engine.Params{
-		"item": engine.Wafer, "side": "sell", "price": 2_000, "amount": 5}, t0)
+	game.SubmitAction(ctx, conn, id, 2, "buy_shares", engine.Params{"target_id": 1, "shares": 1}, t0)
 	tickNo, ran, err := game.RunTick(ctx, conn, id, at(1), -1)
 	if err != nil || !ran || tickNo != 1 {
 		t.Fatalf("tick %d ran %v err %v", tickNo, ran, err)

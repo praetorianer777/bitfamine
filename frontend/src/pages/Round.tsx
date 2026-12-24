@@ -348,6 +348,14 @@ function Staff({ view, act }: { view: RoundView; act: Act }) {
           {t("dashboard.fire")}
         </Button>
       </div>
+      {view.load.hiring > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-warn">
+          {t("dashboard.hiringWaits", { n: view.load.hiring })}
+          <Button size="sm" variant="ghost" onClick={() => act("cancel_hiring", {})}>
+            {t("dashboard.dropHiring")}
+          </Button>
+        </p>
+      )}
       <p className="mt-3 text-xs text-muted">
         {t("dashboard.staffHint", {
           cost: credits(view.rules.hire_cost),

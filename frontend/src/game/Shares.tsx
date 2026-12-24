@@ -21,6 +21,7 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
   const holders = Object.entries(mine.holders).sort((a, b) => b[1] - a[1]);
   const free = mine.costs.length;
   const backShares = Math.min(back, Math.max(1, free));
+  const opensLater = view.round.current_tick < rules.shares_open_tick;
   const dayOf = (tick: number) => number(Math.floor(tick / view.round.ticks_per_day) + 1);
   return (
     <Card
@@ -97,6 +98,11 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
         )}
       </div>
       {rules.shares_closed && <p className="mt-3 text-xs text-warn">{t("shares.closed")}</p>}
+      {opensLater && (
+        <p className="mt-3 text-xs text-warn">
+          {t("shares.opens", { day: dayOf(rules.shares_open_tick) })}
+        </p>
+      )}
       {!mine.parent && rivals.length > 0 && (
         <ul className="mt-3 divide-y divide-rule border-t border-rule text-sm">
           {rivals.map((r) => {
@@ -132,7 +138,10 @@ export function Shares({ view, act }: { view: RoundView; act: Act }) {
                 )}
                 <span className="flex flex-wrap gap-1">
                   {[1, 5, 10]
-                    .filter((n) => n <= left && notice === undefined && !rules.shares_closed)
+                    .filter(
+                      (n) =>
+                        n <= left && notice === undefined && !rules.shares_closed && !opensLater,
+                    )
                     .map((n) => (
                       <Button
                         key={n}

@@ -29,6 +29,9 @@ export type Building = {
   /** What a lab or line switches to once its construction is done. */
   next_setting?: string;
   idle_reason?: string;
+  /** What the building lacks while it runs only in part, and the permille it then makes. */
+  short_of?: string;
+  share?: number;
   paused?: boolean;
   ready: boolean;
   seconds_left: number;
@@ -101,7 +104,7 @@ export type Order = {
   side: "buy" | "sell";
   price: number;
   amount: number;
-  /** Units of a buy order that wait for money or room, and why. */
+  /** Units that wait for money, room or goods, and why. */
   waiting?: number;
   waiting_for?: string;
   placed_tick: number;
@@ -204,6 +207,8 @@ export type RoundView = {
     power: number;
     engineers_needed: number;
     office: number;
+    /** Engineers who wait for a finished office or for money. */
+    hiring: number;
     stored: number;
     storage: number;
   };
@@ -262,6 +267,9 @@ export type RoundView = {
     expires_at: number;
     quality?: string;
     bad_bps?: number;
+    /** Units you may still buy: no company gets more than half a lot. */
+    available: number;
+    test_cost: number;
   }[];
   interview?: {
     id: number;
@@ -406,13 +414,13 @@ export type RoundView = {
     loan_step: number;
     press_release_cost: number;
     rumor_check_cost: number;
-    gray_test_cost: number;
     max_shares_per_day: number;
     control_shares: number;
     notice_shares: number;
     notice_days: number;
     off_core_percent: number;
     shares_closed: boolean;
+    shares_open_tick: number;
     campaign_percent: number;
     campaign_days: number;
     outlook_hours: number;

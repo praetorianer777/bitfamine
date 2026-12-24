@@ -78,26 +78,20 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		}
 	}
 
-	if side == "sell" {
-		if c.Amount(item) < amount {
-			return nil, reject("not_enough_goods")
-		}
-		c.Add(item, -amount)
-	}
-
 	order := Order{
 		ID:         w.NewID(),
 		CompanyID:  c.ID,
 		Item:       item,
 		Side:       side,
 		Price:      price,
-		Amount:     amount,
+		Waiting:    amount,
 		PlacedTick: w.Tick,
 		ExpiresAt:  w.Tick + OrderLifetimeDays*w.TicksPerDay,
 	}
 	if side == "buy" {
-		order.Amount, order.Waiting = 0, amount
 		order.takeUp(c, incomingUnits(w, c), c.Capital)
+	} else {
+		order.takeStock(c, c.Amount(item))
 	}
 	w.Market.Orders = append(w.Market.Orders, order)
 	payload := map[string]any{
@@ -138,11 +132,25 @@ func (o *Order) takeUp(c *Company, incoming, budget int64) {
 	}
 }
 
+// takeStock turns as many waiting units into offered ones as the available
+// stock has.
+func (o *Order) takeStock(c *Company, available int64) {
+	n := min(o.Waiting, max(0, available))
+	c.Add(o.Item, -n)
+	o.Amount += n
+	o.Waiting -= n
+	o.WaitingFor = ""
+	if o.Waiting > 0 {
+		o.WaitingFor = "not_enough_goods"
+	}
+}
+
 func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
 
-// resumeOrders lets waiting buy orders take up what sales and freed storage
-// allow, oldest first. The running costs of the coming midnight stay untouched:
-// an order placed hours ago must not push the company into the red.
+// resumeOrders lets waiting orders take up what sales, freed storage and new
+// goods allow, oldest first. The running costs of the coming midnight and the
+// goods its contracts need stay untouched: an order placed hours ago must not
+// push the company into the red or break a contract.
 func resumeOrders(w *World) {
 	for i := range w.Market.Orders {
 		o := &w.Market.Orders[i]
@@ -150,6 +158,10 @@ func resumeOrders(w *World) {
 			continue
 		}
 		c := w.Company(o.CompanyID)
+		if o.Side == "sell" {
+			o.takeStock(c, c.Amount(o.Item)-w.Reserved(c, o.Item))
+			continue
+		}
 		o.takeUp(c, incomingUnits(w, c), c.Capital-DailyCosts(w, c).Total)
 	}
 }

@@ -49,7 +49,7 @@ func runHall(w *World, c *Company, b *Building) string {
 		return "no_modules"
 	}
 	seconds := max(0, min(w.TickSeconds(), w.Time-b.ReadyAt))
-	b.Progress += perDay * w.SpeedFactor() * seconds
+	b.Progress += b.Running(perDay) * w.SpeedFactor() * seconds
 	made := b.Progress / DaySeconds
 	b.Progress %= DaySeconds
 	c.Compute += made

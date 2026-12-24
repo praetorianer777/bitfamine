@@ -26,7 +26,7 @@ type QueuedConstruction struct {
 }
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
-	"cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
+	"cancel_hiring", "cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
 	"megaproject", "cancel_megaproject", "pause", "resume",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
@@ -121,9 +121,10 @@ func (c *Company) QueuedUpgrades(buildingID int64) int64 {
 	return n
 }
 
-// startWaiting starts what the company wants to do as soon as it can:
-// constructions first, then research, then the megaproject.
+// startWaiting starts what the company wants to do as soon as it can: hiring,
+// as buildings run badly without staff, then constructions, then research, then the megaproject.
 func startWaiting(w *World, c *Company, events *[]Event) {
+	startHiring(w, c, events)
 	startQueued(w, c, events)
 	startResearch(w, c, events)
 	startMegaproject(w, c, events)

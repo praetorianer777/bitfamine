@@ -92,6 +92,13 @@ var titles = []title{
 	{"biggest_employer", func(s engine.Stats) int64 { return s.Salaries }},
 }
 
+// StagePoints is what finishing the stage of the megaproject brings. The points
+// grow with the stage like its cost: with equal points the last stages cost
+// everyone but the leader more points of value than they brought.
+func StagePoints(stage int64) int64 {
+	return ProjectPoints * 2 * stage / (engine.MegaprojectStages * (engine.MegaprojectStages + 1))
+}
+
 // Titles lists the side titles in the order they are awarded.
 func Titles() []string {
 	names := make([]string, len(titles))
@@ -199,7 +206,9 @@ func Compute(w *engine.World) Result {
 			s.MarketPoints = MarketPoints * sales(c) / marketTotal
 		}
 		s.ReputationPoints = ReputationPoints * min(max(0, s.Reputation), MaxReputation) / MaxReputation
-		s.ProjectPoints = ProjectPoints * c.Megaproject.Stage / engine.MegaprojectStages
+		for stage := range c.Megaproject.Stage {
+			s.ProjectPoints += StagePoints(stage + 1)
+		}
 		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints
 	}
 

@@ -15,7 +15,12 @@ import (
 const (
 	GrayListingsPerDay = 2
 	GrayListingDays    = 2
-	GrayTestCost       = 150 * Credit
+	// Testing costs GrayTestBPS of the lot's price, at least GrayTestCost.
+	GrayTestCost = 150 * Credit
+	GrayTestBPS  = 500
+	// GrayMaxPercent of a lot is the most one company gets: the lots went whole
+	// to whoever looked first.
+	GrayMaxPercent = 50
 	// GrayScandalPercent is the daily chance that relabeled goods a company
 	// bought come to light, for GrayScandalDays after the purchase.
 	GrayScandalPercent    = 25
@@ -41,6 +46,26 @@ type GrayListing struct {
 	Tick      int64   `json:"tick"`
 	ExpiresAt int64   `json:"expires_at"`
 	Tested    []int64 `json:"tested,omitempty"`
+	// Bought is how many units each company bought of the lot.
+	Bought map[int64]int64 `json:"bought,omitempty"`
+}
+
+// Available is how many units the company may still buy of the lot.
+func (l GrayListing) Available(companyID int64) int64 {
+	size := l.Units
+	for _, n := range l.Bought {
+		size += n
+	}
+	return min(l.Units, ceilDiv(size*GrayMaxPercent, 100)-l.Bought[companyID])
+}
+
+// TestCost is what testing the lot costs the company.
+func (l GrayListing) TestCost(c *Company) int64 {
+	cost := max(GrayTestCost, l.Units*l.Price*GrayTestBPS/10_000)
+	if c.Archetype == "broker" {
+		cost /= 2
+	}
+	return cost
 }
 
 // GrayLot is what a company bought on the gray market and has not yet
@@ -103,10 +128,7 @@ func testGray(w *World, c *Company, p Params) (map[string]any, error) {
 	if l.TestedBy(c.ID) {
 		return nil, reject("already_tested")
 	}
-	cost := int64(GrayTestCost)
-	if c.Archetype == "broker" {
-		cost /= 2
-	}
+	cost := l.TestCost(c)
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
@@ -126,7 +148,10 @@ func buyGray(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	units = min(units, l.Units)
+	units = min(units, l.Available(c.ID))
+	if units <= 0 {
+		return nil, reject("gray_share_taken")
+	}
 	if units > c.FreeStorage() {
 		return nil, reject("storage_full")
 	}
@@ -134,6 +159,10 @@ func buyGray(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, err
 	}
 	l.Units -= units
+	if l.Bought == nil {
+		l.Bought = map[int64]int64{}
+	}
+	l.Bought[c.ID] += units
 	c.Add(l.Item, units)
 	if l.Quality != "genuine" {
 		c.GrayLots = append(c.GrayLots, GrayLot{ListingID: l.ID, Item: l.Item, Units: units,

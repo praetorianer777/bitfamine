@@ -117,3 +117,62 @@ func TestNobodyBuysSharesOnTheLastDay(t *testing.T) {
 		t.Errorf("%d shares still held", held)
 	}
 }
+
+func TestASellOrderWaitsForGoods(t *testing.T) {
+	w := newMarketWorld(t)
+	w.Company(2).Add(hbm, 10)
+	w, _ = Step(w, []Action{order(2, "sell", 99_999, 30, hbm)})
+	if o := w.Market.Orders[0]; o.Amount != 10 || o.Waiting != 20 || o.WaitingFor != "not_enough_goods" || w.Company(2).Amount(hbm) != 0 {
+		t.Fatalf("order %+v", o)
+	}
+	w.Company(2).Add(hbm, 5)
+	w, _ = Step(w, nil)
+	if o := w.Market.Orders[0]; o.Amount != 15 || o.Waiting != 15 {
+		t.Fatalf("order %+v", o)
+	}
+	w, _ = Step(w, []Action{act(2, "cancel_order", Params{"order_id": w.Market.Orders[0].ID})})
+	if len(w.Market.Orders) != 0 || w.Company(2).Amount(hbm) != 15 {
+		t.Errorf("orders %v, stock %d", w.Market.Orders, w.Company(2).Amount(hbm))
+	}
+}
+
+func TestHiringWaitsForTheOffice(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Capital = 100_000 * Credit
+	room := c.Capacity("office") - c.Engineers
+	if _, _, err := Apply(w, act(1, "hire", Params{"count": room + 1}), 0); err == nil || err.Error() != "no_office_space" {
+		t.Fatalf("without an office planned: %v", err)
+	}
+	w, _ = apply(t, w, 0, act(1, "build", Params{"kind": "office"}))
+	w, _ = apply(t, w, 0, act(1, "hire", Params{"count": room + 3}))
+	if c = w.Company(1); c.Engineers != StartEngineers+room || c.WantedEngineers != 3 {
+		t.Fatalf("%d engineers, %d wanted", c.Engineers, c.WantedEngineers)
+	}
+	dropped, _ := apply(t, w, 0, act(1, "cancel_hiring", nil))
+	if dropped.Company(1).WantedEngineers != 0 {
+		t.Error("the hiring still waits")
+	}
+	fired, _ := apply(t, w, 0, act(1, "fire", Params{"count": int64(1)}))
+	if fired.Company(1).WantedEngineers != 0 {
+		t.Error("the fired are hired again at once")
+	}
+	w, events := AdvanceTo(w, DaySeconds)
+	if c = w.Company(1); c.Engineers != StartEngineers+room+3 || c.WantedEngineers != 0 || !slices.Contains(kinds(events, 1), "engineers_hired") {
+		t.Errorf("%d engineers, %d wanted", c.Engineers, c.WantedEngineers)
+	}
+}
+
+func TestSharesOpenAfterTheFirstDays(t *testing.T) {
+	w := newTestWorld(t)
+	w.EndTick = SharesOpenPart * tpd
+	w.Company(1).Capital = 1_000_000 * Credit
+	buy := act(1, "buy_shares", Params{"target_id": int64(2), "shares": int64(1)})
+	if _, events := Step(w, []Action{buy}); !slices.Equal(reasons(events), []string{"shares_not_open"}) {
+		t.Errorf("reasons %v", reasons(events))
+	}
+	w, _ = run(w, int(tpd), nil)
+	if _, events := Step(w, []Action{buy}); len(reasons(events)) != 0 {
+		t.Errorf("a day later: %v", reasons(events))
+	}
+}
