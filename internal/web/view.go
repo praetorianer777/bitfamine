@@ -41,6 +41,7 @@ type roundView struct {
 	// Tenders are the big orders of the last days, newest first; rivals' bids
 	// stay secret.
 	Tenders []tenderView `json:"tenders"`
+	Focus   focusView    `json:"focus"`
 	// Consortiums are all consortiums with their members; the treasury and
 	// deposits only of the viewer's own.
 	Consortiums []consortiumView `json:"consortiums"`
@@ -164,12 +165,12 @@ func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 	}
 	v.Partners = map[string]int64{}
 	for _, item := range engine.SegmentItems {
-		v.Partners[item] = engine.PartnersPerDay(w, item, v.Stage)
+		v.Partners[item] = engine.PartnersPerDay(w, c, item, v.Stage)
 	}
 	if v.Stage < v.Stages {
 		v.NextPartners = map[string]int64{}
 		for _, item := range engine.SegmentItems {
-			v.NextPartners[item] = engine.PartnersPerDay(w, item, v.Stage+1)
+			v.NextPartners[item] = engine.PartnersPerDay(w, c, item, v.Stage+1)
 		}
 	}
 	return v
@@ -497,6 +498,25 @@ func grayViews(w *engine.World, companyID int64) []grayView {
 	return out
 }
 
+// focusView is the company's focus and what each choice brings.
+type focusView struct {
+	Chosen    string                      `json:"chosen,omitempty"`
+	Open      bool                        `json:"open"`
+	OpensTick int64                       `json:"opens_tick"`
+	Options   []string                    `json:"options"`
+	Numbers   map[string]map[string]int64 `json:"numbers"`
+}
+
+func focusOf(w *engine.World, c *engine.Company) focusView {
+	return focusView{Chosen: c.Focus, Open: c.Focus == "" && engine.FocusOpen(w), OpensTick: engine.FocusTick(w), Options: engine.Focuses,
+		Numbers: map[string]map[string]int64{
+			engine.FocusMass: {"output": engine.MassOutputPercent, "customers": engine.MassCustomersPercent, "hbm": engine.MassHBMPercent},
+			engine.FocusTech: {"price": engine.TechPricePercent, "cost": engine.TechCostPercent},
+			engine.FocusTrade: {"customers": engine.TradeCustomersPercent, "tenders": engine.TradeTenders, "slots": engine.TradeSlots,
+				"bonus": engine.TradeBonusPercent, "output": engine.TradeOutputPercent},
+		}}
+}
+
 type tenderView struct {
 	engine.Tender
 	// Bids hides the sealed bids.
@@ -658,6 +678,7 @@ type companyRef struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
 	Archetype string `json:"archetype"`
+	Focus     string `json:"focus,omitempty"`
 	Bot       bool   `json:"bot"`
 	NPC       bool   `json:"npc"`
 	LLM       bool   `json:"llm"`
@@ -742,6 +763,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
 		Tenders:     tenderViews(w, companyID),
+		Focus:       focusOf(w, c),
 		Shares:      shareViews(w, companyID),
 		Consortiums: consortiumViews(w, companyID),
 		Offers:      []offerView{},
@@ -786,7 +808,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 			AllowedProducts: []string{},
 		}
 		if b.Level < engine.MaxBuildingLevel {
-			cost := engine.LevelCost(b.Kind, b.Level+1, c.Archetype)
+			cost := c.LevelCost(b.Kind, b.Level+1)
 			row.UpgradeCost = &cost
 		}
 		row.OutputPerDay = c.OutputPerDay(&b) * speed
@@ -851,13 +873,13 @@ func buildView(w *engine.World, companyID int64) roundView {
 			level = 1 + planned[q.After]
 		}
 		view.BuildQueue = append(view.BuildQueue, queuedView{QueuedConstruction: q, Level: level,
-			Cost:         engine.LevelCost(q.Kind, level, c.Archetype),
+			Cost:         c.LevelCost(q.Kind, level),
 			BuildSeconds: c.BuildSeconds(q.Kind, level, speed)})
 	}
 
 	for _, kind := range engine.BuildingKinds {
 		spec := engine.Buildings[kind]
-		spec.Cost = engine.LevelCost(kind, 1, c.Archetype)
+		spec.Cost = c.LevelCost(kind, 1)
 		spec.OutputPerDay *= speed
 		view.Options = append(view.Options, buildOption{Kind: kind, BuildingSpec: spec,
 			BuildSeconds: c.BuildSeconds(kind, 1, speed), OffCore: engine.OffCore(kind, c.Archetype)})
@@ -899,7 +921,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 	}
 	for _, other := range w.Companies {
 		view.Companies = append(view.Companies,
-			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype,
+			companyRef{ID: other.ID, Name: other.Name, Archetype: other.Archetype, Focus: other.Focus,
 				Bot: other.Strategy != "" && other.Strategy != game.LLMStrategy, NPC: other.IsNPC,
 				LLM: other.Strategy == game.LLMStrategy})
 	}

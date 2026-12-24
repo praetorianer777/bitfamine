@@ -134,13 +134,17 @@ func (w *World) ActiveContracts(companyID int64) int64 {
 
 // ContractSlots is how many contracts the company may have running at once.
 func (c *Company) ContractSlots() int64 {
+	slots := int64(ContractSlots)
 	switch {
 	case c.IsNPC:
 		return NPCContractSlots
 	case c.Archetype == "broker":
-		return BrokerContractSlots
+		slots = BrokerContractSlots
 	}
-	return ContractSlots
+	if c.Focus == FocusTrade {
+		slots += TradeSlots
+	}
+	return slots
 }
 
 // FreeContractSlots says how many more contracts the company may sign.
@@ -522,6 +526,11 @@ func deliverContracts(w *World, events *[]Event) {
 		k.Prepaid -= credit
 		buyer.Capital -= value - credit
 		seller.Capital += value - credit
+		var bonus int64
+		if buyer.IsNPC && seller.Focus == FocusTrade {
+			bonus = value * TradeBonusPercent / 100
+			seller.Capital += bonus
+		}
 		missing := t.UnitsPerDay - available
 		penalty := missing * t.PenaltyPerUnit
 		seller.Capital -= penalty
@@ -540,7 +549,7 @@ func deliverContracts(w *World, events *[]Event) {
 		count(&seller.Stats.SoldValue, t.Item, value)
 		count(&buyer.Stats.BoughtValue, t.Item, value)
 		payload := map[string]any{"contract_id": k.ID, "item": t.Item, "units": units, "due": t.UnitsPerDay,
-			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days, "refused": available - units}
+			"paid": value - credit, "penalty": penalty, "delivery": k.Deliveries, "of": t.Days, "refused": available - units, "bonus": bonus}
 		emit(events, w, "contract_delivery", seller.ID, payload)
 		emit(events, w, "contract_delivery", buyer.ID, payload)
 		switch {

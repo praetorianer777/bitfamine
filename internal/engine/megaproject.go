@@ -201,13 +201,14 @@ func finishMegaprojects(w *World, events *[]Event) {
 	}
 }
 
-// PartnersPerDay is how many units of the item the partners of a megaproject
-// with that many finished stages buy a day.
-func PartnersPerDay(w *World, item string, stages int64) int64 {
-	if stages == 0 {
+// PartnersPerDay is how many units of the item the company's own customers buy a
+// day once its megaproject has that many finished stages.
+func PartnersPerDay(w *World, c *Company, item string, stages int64) int64 {
+	percent := c.customersPercent(item, stages)
+	if percent == 0 {
 		return 0
 	}
-	return Demand(w, item) * PartnerPercent * stages / 100 / playerCompanies(w)
+	return Demand(w, item) * percent / 100 / playerCompanies(w)
 }
 
 // refillPartners lets the partners want another tick's worth. Like the world
@@ -215,21 +216,21 @@ func PartnersPerDay(w *World, item string, stages int64) int64 {
 func refillPartners(w *World) {
 	for i := range w.Companies {
 		c := &w.Companies[i]
-		if c.Megaproject.Stage == 0 {
+		if c.Megaproject.Stage == 0 && c.Focus == "" {
 			continue
 		}
 		if c.Megaproject.Room == nil {
 			c.Megaproject.Room = map[string]int64{}
 		}
 		for _, item := range Items {
-			daily := PartnersPerDay(w, item, c.Megaproject.Stage)
+			daily := PartnersPerDay(w, c, item, c.Megaproject.Stage)
 			c.Megaproject.Room[item] = min(daily*w.TicksPerDay/WorldBucketCapDaysDivisor, c.Megaproject.Room[item]+daily)
 		}
 	}
 }
 
 // sellToPartners fills sell orders from the partners of their company's
-// megaproject and returns the orders with units left. The sales do not press
+// megaproject or focus and returns the orders with units left. The sales do not press
 // on the price: partners are demand the market never saw.
 func sellToPartners(w *World, item string, price int64, orders []*Order, events *[]Event) []*Order {
 	return slices.DeleteFunc(orders, func(o *Order) bool {

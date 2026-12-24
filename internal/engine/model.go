@@ -158,6 +158,11 @@ type Company struct {
 	Betrayer bool `json:"betrayer,omitempty"`
 	// GrayLots are gray market purchases whose quality has not shown yet.
 	GrayLots []GrayLot `json:"gray_lots,omitempty"`
+	// Focus is what the company specialises in, "" before it chose.
+	Focus string `json:"focus,omitempty"`
+	// PremiumSold counts per item the units made that no longer bring a
+	// technology leader its premium.
+	PremiumSold map[string]int64 `json:"premium_sold,omitempty"`
 	// TenderBPS adds up, over the tenders the company delivered in full, the
 	// part of the points each brings (Tender.PointsBPS).
 	TenderBPS int64 `json:"tender_bps,omitempty"`
@@ -448,6 +453,7 @@ func (w *World) Clone() *World {
 		c.Distrust = maps.Clone(c.Distrust)
 		c.Research = maps.Clone(c.Research)
 		c.Megaproject.Room = maps.Clone(c.Megaproject.Room)
+		c.PremiumSold = cloneMap(c.PremiumSold)
 		if c.Project != nil {
 			project := *c.Project
 			c.Project = &project

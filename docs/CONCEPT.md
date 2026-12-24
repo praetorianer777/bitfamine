@@ -63,6 +63,7 @@ The economy behind the market (segments, demand, running costs, contracts, loans
 - NPC corporations act as big buyers and sellers and move the market.
 - A **gray market** with cheaper, unverified goods, no company getting more than half of a lot, and a tester's part kept for 8 hours. Relabeled or defective chips can turn up there (hidden quality value, revealed on testing or after a scandal). Built: every night two anonymous listings of chips or modules appear at 55–80 % of the world ask, for two days (internal/engine/gray.go). Half are genuine, three in ten defective (20–60 % of the units fail on first use, at the next midnight), two in ten relabeled (a lower grade sold as a higher one). `test_gray` reveals a listing's quality for 150 cr (brokers pay half). Relabeled goods bring a public scandal with a 25 % chance each day for five days: −5 reputation, the units still in stock turn into the lower grade, and the Courier reports it.
 - **Tenders** for big orders from the middle of the round on: sealed bids, the cheapest wins and has to deliver in time or loses its deposit and reputation (ECONOMY.md §9.5).
+- **Focus:** from the middle of the round on every company specialises once, as mass producer, technology leader or trading house; each choice rules out the others (ECONOMY.md §9.6).
 - **Contracts**: long-term supply or purchase agreements between players or with NPCs, with penalties for breach.
 
 ### 4.5 Conflict without armies

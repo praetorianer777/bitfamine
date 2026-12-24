@@ -23,6 +23,7 @@ var actions = map[string]handler{
 	"limit_output":        limitOutput,
 	"bid_tender":          bidTender,
 	"withdraw_bid":        withdrawBid,
+	"choose_focus":        chooseFocus,
 	"configure":           configure,
 	"place_order":         placeOrder,
 	"cancel_order":        cancelOrder,

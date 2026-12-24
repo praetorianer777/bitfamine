@@ -29,6 +29,7 @@ import { Court } from "../game/Court";
 import { useClock } from "../game/clock";
 import { formatDuration, useDescribe } from "../game/describe";
 import { FirstSteps } from "../game/FirstSteps";
+import { Focus } from "../game/Focus";
 import { Gray } from "../game/Gray";
 import { Interview, useInterviewQuestions } from "../game/Interview";
 import { Market } from "../game/Market";
@@ -814,6 +815,16 @@ function News({ view }: { view: RoundView }) {
                   <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
                 </div>
               </li>
+            ) : e.kind === "focus_chosen" ? (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold">
+                  {t("focus.news", {
+                    name: String(e.payload.name ?? ""),
+                    focus: label(`focus.names.${e.payload.focus}`, String(e.payload.focus)),
+                  })}
+                </span>
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
+              </li>
             ) : e.kind.startsWith("tender_") ? (
               <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">
@@ -915,7 +926,7 @@ function Log({ view, limit }: { view: RoundView; limit?: number }) {
 }
 
 function Rivals({ view }: { view: RoundView }) {
-  const { t } = useI18n();
+  const { t, label } = useI18n();
   const d = useDescribe();
   const rivals = view.companies.filter((c) => c.id !== view.company.id);
   return (
@@ -931,7 +942,10 @@ function Rivals({ view }: { view: RoundView }) {
                 {c.npc && <Badge tone="accent">{t("dashboard.npc")}</Badge>}
                 {c.llm && <Badge tone="accent">{t("dashboard.llm")}</Badge>}
               </span>
-              <span className="text-muted">{d.archetype(c.archetype)}</span>
+              <span className="text-muted">
+                {d.archetype(c.archetype)}
+                {c.focus && ` · ${label(`focus.names.${c.focus}`, c.focus)}`}
+              </span>
             </li>
           ))}
         </ul>
@@ -1049,6 +1063,7 @@ export function Round() {
         </div>
       )}
       {tab === "overview" && <FirstSteps view={data} go={setTab} />}
+      {tab === "overview" && data.focus.open && <Focus view={data} act={act} />}
       {tab === "overview" && <Flow view={data} />}
       {tab === "overview" && (
         <Columns
@@ -1087,6 +1102,7 @@ export function Round() {
         <Columns
           main={
             <>
+              <Focus view={data} act={act} />
               <Staff view={data} act={act} />
               <PressRelease view={data} act={act} />
               <Log view={data} />

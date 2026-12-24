@@ -55,6 +55,7 @@ var actionFields = map[string][]string{
 	"buy_gray":            {"listing_id", "units"},
 	"bid_tender":          {"tender_id", "price"},
 	"withdraw_bid":        {"tender_id"},
+	"choose_focus":        {"focus"},
 	"buy_shares":          {"target_id", "shares", "max_cost"},
 	"buy_back":            {"shares", "max_cost"},
 	"found_consortium":    {"name"},
@@ -89,7 +90,7 @@ var textFields = map[string]int{
 // announcedKinds are the public announcements of actions that also leave an
 // event of their own in the company's log.
 var announcedKinds = []string{"campaign_started", "megaproject_stage", "takeover", "takeover_notice", "independence", "consortium_founded",
-	"consortium_joined", "consortium_left", "consortium_betrayed", "manipulation_noticed", "tender_awarded"}
+	"consortium_joined", "consortium_left", "consortium_betrayed", "manipulation_noticed", "tender_awarded", "focus_chosen"}
 
 const maxAdvanceTicks = 2_000
 
@@ -216,7 +217,7 @@ func (s *Server) roundView(w http.ResponseWriter, r *http.Request, account *auth
 		s.fail(w, r, err)
 		return
 	}
-	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined", "gray_scandal", "campaign_started", "megaproject_stage", "price_outlook", "tender_open", "tender_awarded", "tender_empty", "tender_delivered", "tender_failed", "takeover", "takeover_notice", "independence", "consortium_founded", "consortium_joined",
+	for _, kind := range []string{"world_event", "press_release", "release_rated", "antitrust_fine", "verdict", "manipulation_noticed", "interview_published", "interview_declined", "gray_scandal", "campaign_started", "megaproject_stage", "price_outlook", "focus_chosen", "tender_open", "tender_awarded", "tender_empty", "tender_delivered", "tender_failed", "takeover", "takeover_notice", "independence", "consortium_founded", "consortium_joined",
 		"consortium_left", "consortium_betrayed"} {
 		more, err := game.PublicEvents(ctx, s.DB, round.ID, kind, 6)
 		if err != nil {

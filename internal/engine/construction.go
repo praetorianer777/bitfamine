@@ -33,7 +33,7 @@ type QueuedConstruction struct {
 
 var instantActions = []string{"build", "upgrade", "hire", "fire", "configure",
 	"cancel_hiring", "cancel_install", "cancel_construction", "cancel_queued", "raise_security", "research", "cancel_research", "campaign",
-	"megaproject", "cancel_megaproject", "pause", "resume", "limit_output", "buy_back", "bid_tender", "withdraw_bid", "spy",
+	"megaproject", "cancel_megaproject", "pause", "resume", "limit_output", "buy_back", "bid_tender", "withdraw_bid", "spy", "choose_focus",
 	"take_loan", "repay_loan", "cancel_order", "test_gray", "buy_gray"}
 
 // IsInstant reports whether a player's action of this kind takes effect when
@@ -197,7 +197,7 @@ func begin(w *World, c *Company, q QueuedConstruction) (map[string]any, error) {
 		}
 		level = b.Level + 1
 	}
-	cost := LevelCost(q.Kind, level, c.Archetype)
+	cost := c.LevelCost(q.Kind, level)
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}

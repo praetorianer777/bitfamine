@@ -180,7 +180,7 @@ func settleCompute(w *World, events *[]Event) {
 		if RunningCampaign(w, Compute, c.ID) != nil {
 			own[i] = CampaignPerDay(w, Compute) / ComputeSalesPerDay
 		}
-		partners[i] = PartnersPerDay(w, Compute, c.Megaproject.Stage) / ComputeSalesPerDay
+		partners[i] = PartnersPerDay(w, c, Compute, c.Megaproject.Stage) / ComputeSalesPerDay
 		own[i] = min(sellable, own[i]+partners[i])
 		offers[i] = sellable - own[i]
 	}
