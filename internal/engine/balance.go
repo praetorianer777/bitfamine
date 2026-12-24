@@ -149,6 +149,11 @@ var StartBonus = map[string]int64{
 	"data_center":      2_000 * Credit,
 }
 
+// StartModules are installed in the first hall. Until it can pay for the first
+// stacks a data center earns nothing, and in round 13 it lost touch with the
+// others in those first days.
+var StartModules = map[string]map[string]int64{"data_center": {Module("hbm_stack"): 15}}
+
 // StartCapitalFor is the cash an archetype starts with: the kit value less
 // the book value of its start buildings, plus its bonus.
 func StartCapitalFor(archetype string) int64 {

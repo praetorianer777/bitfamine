@@ -656,6 +656,9 @@ export const de: Messages = {
       spy_research:
         "Dein Spion hat Forschung von {target} mitgebracht: {track} ist jetzt auf Stufe {level}.",
       brand_bonus: "Markenbonus: {bonus}.",
+      megaproject_paid: "{paid} in Stufe {stage} des Großprojekts eingezahlt.",
+      megaproject_pledged:
+        "{paid} in Stufe {stage} des Großprojekts eingezahlt; weitere {pledged} folgen, sobald sie verdient sind.",
       megaproject_done: "Stufe {stage} des Großprojekts begonnen ({cost}).",
       megaproject_completed: "Stufe {stage} des Großprojekts ist fertig.",
       megaproject_waiting: "Stufe {stage} des Großprojekts beginnt, sobald {cost} da sind.",
@@ -1284,7 +1287,7 @@ export const de: Messages = {
   },
   megaproject: {
     title: "Großprojekt",
-    hint: "Für Geld, das sonst liegen bleibt: Die nächste Stufe bringt {points} Punkte in der Wertung, jede weitere mehr als die vorige, bis zu {stages} Stufen. Außerdem kaufen dir neue Partner für den Rest der Runde von jeder Ware zusätzlich {percent} % eines durchschnittlichen Anteils an der Weltnachfrage ab, zum Weltpreis und ohne ihn zu drücken. Jede kostet mehr als die vorige, zwei Drittel davon zählen als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
+    hint: "Für Geld, das sonst liegen bleibt: Die nächste Stufe bringt {points} Punkte in der Wertung, jede weitere mehr als die vorige, bis zu {stages} Stufen. Außerdem kaufen dir neue Partner für den Rest der Runde von jeder Ware zusätzlich {percent} % eines durchschnittlichen Anteils an der Weltnachfrage ab, zum Weltpreis und ohne ihn zu drücken. Jede kostet mehr als die vorige, drei Viertel davon zählen als Firmenwert. Angefangene Stufen bringen am Rundenende keine Punkte.",
     partners: "Zurzeit nehmen dir Partner {percent} % zusätzlich ab.",
     perDay: "Partner kaufen am Tag",
     now: "jetzt",
@@ -1296,7 +1299,8 @@ export const de: Messages = {
     running: "Stufe {stage} ist im Bau.",
     tooLate: "Wird bis zum Rundenende nicht mehr fertig.",
     finale:
-      "Letzter Tag: In die nächste Stufe kannst du jeden Betrag stecken. Sie bringt Punkte anteilig, auch unfertig: {points} für die restlichen {cost}. Zwei Drittel zählen als Firmenwert, Partner bringt nur eine fertige Stufe.",
+      "Letzter Tag: In die nächste Stufe kannst du jeden Betrag stecken. Sie bringt Punkte anteilig, auch unfertig: {points} für die restlichen {cost}. Drei Viertel zählen als Firmenwert. Was dir noch fehlt, zahlst du ein, sobald es verdient ist. Partner bringt nur eine fertige Stufe.",
+    pledged: "Noch {cost} gehen in die Stufe, sobald sie verdient sind.",
     finaleAmount: "Betrag in cr",
     finalePay: "{cost} einzahlen",
     complete: "Alle Stufen sind fertig.",

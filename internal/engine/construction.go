@@ -129,8 +129,12 @@ func (c *Company) QueuedUpgrades(buildingID int64) int64 {
 
 // startWaiting starts what the company wants to do as soon as it can: hiring,
 // as buildings run badly without staff, then constructions, then research, then the megaproject.
+// The costs the day has run up so far stay in the till.
 func startWaiting(w *World, c *Company, events *[]Event) {
 	startHiring(w, c, events)
+	aside := min(max(0, c.Capital), accruedCosts(w, c))
+	c.Capital -= aside
+	defer func() { c.Capital += aside }()
 	startQueued(w, c, events)
 	startResearch(w, c, events)
 	startMegaproject(w, c, events)

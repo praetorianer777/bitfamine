@@ -544,6 +544,9 @@ func FoundCompany(w *World, name, archetype string, isNPC bool) (*Company, error
 	for _, b := range StartKits[archetype] {
 		company.Buildings = append(company.Buildings,
 			Building{ID: w.NewID(), Kind: b.Kind, Level: b.Level, Setting: b.Setting, ReadyAt: 0})
+		if b.Kind == "data_hall" {
+			company.Buildings[len(company.Buildings)-1].Installed = maps.Clone(StartModules[archetype])
+		}
 	}
 	w.Companies = append(w.Companies, company)
 	return &w.Companies[len(w.Companies)-1], nil

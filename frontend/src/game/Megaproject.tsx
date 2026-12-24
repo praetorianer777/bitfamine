@@ -32,12 +32,22 @@ function Finale({ view, act }: { view: RoundView; act: Act }) {
         <Button
           size="sm"
           variant="secondary"
-          disabled={amount < 100 || amount > view.company.capital}
+          disabled={amount < 100}
           onClick={() => act("megaproject", { amount })}
         >
           {t("megaproject.finalePay", { cost: credits(amount) })}
         </Button>
       </div>
+      {view.megaproject.pledged ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-warn">
+            {t("megaproject.pledged", { cost: credits(view.megaproject.pledged) })}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => act("cancel_megaproject", {})}>
+            {t("megaproject.drop")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

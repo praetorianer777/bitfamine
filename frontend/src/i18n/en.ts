@@ -645,6 +645,9 @@ export const en = {
       plant_rumor_hit: "It is true and costs your target {damage} reputation.",
       spy_research: "Your spy brought research from {target}: {track} is now at level {level}.",
       brand_bonus: "Brand bonus: {bonus}.",
+      megaproject_paid: "Paid {paid} into stage {stage} of the megaproject.",
+      megaproject_pledged:
+        "Paid {paid} into stage {stage} of the megaproject; another {pledged} follows as soon as it is earned.",
       megaproject_done: "Stage {stage} of the megaproject begun ({cost}).",
       megaproject_completed: "Stage {stage} of the megaproject is finished.",
       megaproject_waiting: "Stage {stage} of the megaproject begins once you have {cost}.",
@@ -1260,7 +1263,7 @@ export const en = {
   },
   megaproject: {
     title: "Megaproject",
-    hint: "For money that would sit idle: the next stage brings {points} points in the score, each further one more than the last, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and two thirds of it count as company value. Unfinished stages bring no points when the round ends.",
+    hint: "For money that would sit idle: the next stage brings {points} points in the score, each further one more than the last, up to {stages} stages. New partners also buy from you for the rest of the round: {percent} % of an average share of the world demand for every item, at the world price and without pushing it down. Each costs more than the last, and three quarters of it count as company value. Unfinished stages bring no points when the round ends.",
     partners: "Partners now take {percent} % on top.",
     perDay: "Partners buy a day",
     now: "now",
@@ -1272,7 +1275,8 @@ export const en = {
     running: "Stage {stage} is being built.",
     tooLate: "Would not be finished before the round ends.",
     finale:
-      "Last day: you can put any amount into the next stage. It brings its points in part, even unfinished: {points} for the remaining {cost}. Two thirds count as company value; only a finished stage brings partners.",
+      "Last day: you can put any amount into the next stage. It brings its points in part, even unfinished: {points} for the remaining {cost}. Three quarters count as company value. What you lack is paid in as soon as you earn it. Only a finished stage brings partners.",
+    pledged: "Another {cost} goes into the stage as soon as it is earned.",
     finaleAmount: "Amount in cr",
     finalePay: "Pay in {cost}",
     complete: "All stages are finished.",
