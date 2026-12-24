@@ -325,6 +325,8 @@ export type RoundView = {
     /** Set on the last day: any amount may go into the next stage. */
     finale?: boolean;
     part_cost?: number;
+    /** What still goes into the next stage on the last day once it is earned. */
+    pledged?: number;
     part_points?: number;
     paid?: number;
     /** The next stage starts once there is money for it. */

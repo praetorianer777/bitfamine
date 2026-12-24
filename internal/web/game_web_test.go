@@ -712,7 +712,7 @@ func TestDataCentersStartWithAHall(t *testing.T) {
 			hall = b
 		}
 	}
-	if hall == nil || hall["slots"] != 50.0 || hall["compute_per_day"] != 0.0 {
+	if hall == nil || hall["slots"] != 50.0 || hall["compute_per_day"] != 180.0 {
 		t.Fatalf("hall %v", hall)
 	}
 	items := view["rules"].(map[string]any)["contract_items"].([]any)

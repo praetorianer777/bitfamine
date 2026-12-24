@@ -302,7 +302,7 @@ func TestDataCenterInstallsModulesAndSellsCompute(t *testing.T) {
 	if strings.Contains(schema, `"data_hall"`) || strings.Contains(schema, `"fab"`) {
 		t.Error("offers a second hall with free slots, or a fab")
 	}
-	if !strings.Contains(turn.Facts(), fmt.Sprintf("hall #%d holds 0 of 50 modules", hall)) {
+	if !strings.Contains(turn.Facts(), fmt.Sprintf("hall #%d holds 15 of 50 modules", hall)) {
 		t.Errorf("the situation does not describe the hall:\n%s", turn.Facts())
 	}
 	actions, err := turn.Parse(fmt.Sprintf(`{"plan":"Install the stacks.","actions":[
@@ -316,7 +316,7 @@ func TestDataCenterInstallsModulesAndSellsCompute(t *testing.T) {
 			t.Errorf("rejected %v", e.Payload)
 		}
 	}
-	if b := next.Company(c.ID).Building(hall); b.Installed[engine.Module("hbm_stack")] != 5 {
+	if b := next.Company(c.ID).Building(hall); b.Installed[engine.Module("hbm_stack")] != 20 {
 		t.Errorf("installed %v", b.Installed)
 	}
 }

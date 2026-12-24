@@ -31,6 +31,15 @@ func DailyCosts(w *World, c *Company) Costs {
 	return costs(w, c, w.TicksPerDay-w.Tick%w.TicksPerDay)
 }
 
+// accruedCosts is the part of the coming midnight's costs that the day so far
+// has run up. What waits for money leaves it alone. With the whole day's costs
+// kept back from the first hour on, two players of round 13 could not buy
+// wafers for most of the first day; with nothing kept back, the build queue
+// spent the payroll.
+func accruedCosts(w *World, c *Company) int64 {
+	return DailyCosts(w, c).Total * (w.Tick%w.TicksPerDay + 1) / w.TicksPerDay
+}
+
 // costs assumes the current power draw for ticksLeft more ticks of the day.
 func costs(w *World, c *Company, ticksLeft int64) Costs {
 	k := Costs{Salaries: c.Engineers * SalaryPerDay}

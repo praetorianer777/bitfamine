@@ -24,8 +24,8 @@ func TestTheMegaprojectGoesStageByStage(t *testing.T) {
 	if spent := w.Company(1).Megaproject.Spent(); spent != MegaprojectStages*(MegaprojectStages+1)/2*MegaprojectBaseCost {
 		t.Errorf("spent %d", spent)
 	}
-	if got := Value(w, w.Company(1)); got > value-9*MegaprojectBaseCost {
-		t.Errorf("value %d after %d: more than two thirds of the cost count", got, value)
+	if got := Value(w, w.Company(1)); got > value-7*MegaprojectBaseCost {
+		t.Errorf("value %d after %d: more than three quarters of the cost count", got, value)
 	}
 	if _, err := megaproject(w, w.Company(1), nil); err == nil {
 		t.Error("a sixth stage")

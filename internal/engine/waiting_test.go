@@ -17,7 +17,9 @@ func TestABuyOrderWaitsForMoney(t *testing.T) {
 	if o.Amount != 10 || o.Waiting != 15 || o.WaitingFor != "not_enough_capital" || w.Company(2).Capital != 0 {
 		t.Fatalf("order %+v, capital %d", o, w.Company(2).Capital)
 	}
-	costs := DailyCosts(w, w.Company(2)).Total
+	next := w.Clone()
+	next.Tick++
+	costs := accruedCosts(next, next.Company(2))
 	w.Company(2).Capital = costs + 5_500
 	w, _ = Step(w, nil)
 	if o = w.Market.Orders[0]; o.Amount != 15 || o.Waiting != 10 || w.Company(2).Capital != costs+500 {
@@ -79,9 +81,10 @@ func TestAStageWaitsForMoneyAndIsDroppedWhenTooLate(t *testing.T) {
 		t.Fatalf("megaproject %+v", m)
 	}
 	rich := w.Clone()
-	rich.Company(1).Capital = MegaprojectCost(1)
+	costs := DailyCosts(rich, rich.Company(1)).Total
+	rich.Company(1).Capital = MegaprojectCost(1) + costs
 	rich, _ = Step(rich, nil)
-	if m := rich.Company(1).Megaproject; m.Wanted || m.ReadyAt == 0 || rich.Company(1).Capital != 0 {
+	if m := rich.Company(1).Megaproject; m.Wanted || m.ReadyAt == 0 || rich.Company(1).Capital != costs {
 		t.Errorf("with money: %+v, capital %d", m, rich.Company(1).Capital)
 	}
 	dropped, _, err := Apply(w, act(1, "cancel_megaproject", nil), 0)

@@ -1,6 +1,9 @@
 package engine
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // Outlooks tell players what the market is about to do. Quotes move toward
 // their fair price over hours, so the pull is known before the price has
@@ -24,7 +27,7 @@ func OutlookHours(w *World) int64 { return max(OutlookMinHours, 24/w.SpeedFactor
 // Outlook is where the world's bid for an item will be in OutlookHours.
 type Outlook struct {
 	// Bid is what comes if companies go on selling what they sold lately, Low
-	// if they sell more, High if they sell less.
+	// if they sell more, High if they sell less and renew their campaigns.
 	Bid, Low, High int64
 }
 
@@ -44,8 +47,11 @@ func PriceOutlook(w *World, item string) Outlook {
 	}
 	margin := demandMilli(w, item) * OutlookSpreadPercent / 100
 	could := max(0, min(sellable(w, item), demandMilli(w, item)))
-	bid := func(sales int64) int64 { return bidAfter(w, item, sales) }
-	return Outlook{Bid: bid((lately + could) / 2), Low: bid(max(lately, could) + margin), High: bid(min(lately, could) - margin)}
+	return Outlook{
+		Bid:  bidAfter(w, item, (lately+could)/2, false),
+		Low:  bidAfter(w, item, max(lately, could)+margin, false),
+		High: bidAfter(w, item, min(lately, could)-margin, true),
+	}
 }
 
 // sellable is what the companies could sell of the item over the OutlookHours,
@@ -100,9 +106,17 @@ func (c *Company) flow(b *Building, item string) int64 {
 }
 
 // bidAfter is the bid in OutlookHours if companies sell `sales` milli-units a
-// day until then.
-func bidAfter(w *World, item string, sales int64) int64 {
+// day until then. Campaigns end when they are due, or go on if they are renewed.
+func bidAfter(w *World, item string, sales int64, renewed bool) int64 {
 	later := *w
+	if renewed {
+		later.Market.Campaigns = slices.Clone(w.Market.Campaigns)
+		for i := range later.Market.Campaigns {
+			if k := &later.Market.Campaigns[i]; k.Active(w.Tick) {
+				k.EndTick += OutlookHours(w) * w.TicksPerDay / 24
+			}
+		}
+	}
 	later.Market.Segments = maps.Clone(w.Market.Segments)
 	price, window := w.Market.Prices[item], supplyWindow(w, item)
 	for range OutlookHours(w) * w.TicksPerDay / 24 {

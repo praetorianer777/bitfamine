@@ -524,6 +524,13 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.rumor_hurts", { damage: num(p.damage) });
       case "megaproject_done":
       case "megaproject_started":
+        if (p.paid !== undefined) {
+          return t(p.pledged ? "game.events.megaproject_pledged" : "game.events.megaproject_paid", {
+            stage: num(p.stage),
+            paid: money(p.paid),
+            pledged: money(p.pledged ?? 0),
+          });
+        }
         return t(p.waiting ? "game.events.megaproject_waiting" : "game.events.megaproject_done", {
           stage: num(p.stage),
           cost: money(p.cost),

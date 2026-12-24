@@ -634,6 +634,9 @@ func TestStartKitsAreWorthTheSame(t *testing.T) {
 			}
 		}
 		worth := c.Capital + cost*BookValuePercent/100
+		if archetype == "data_center" && c.Buildings[3].Installed[Module("hbm_stack")] == 0 {
+			t.Error("the data center starts with an empty hall")
+		}
 		if worth != StartKitValue+StartBonus[c.Archetype] || c.Capital <= 0 {
 			t.Errorf("%s: worth %d with capital %d", archetype, worth, c.Capital)
 		}

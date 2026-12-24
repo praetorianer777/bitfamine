@@ -66,7 +66,7 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("too_many_orders")
 	}
 	for _, other := range own {
-		if other.Item != item || other.Side == side {
+		if other.Item != item || other.Side == side || other.Amount == 0 {
 			continue
 		}
 		crosses := price <= other.Price
@@ -168,10 +168,22 @@ func (c *Company) inputStock(w *World, item string) int64 {
 	return ceilDiv(perDay*InputStockTicks, w.TicksPerDay) + 2*once
 }
 
+// crossesOwn tells whether the order would trade with another one of its own
+// company. One that waits altogether does not stop the other from being placed,
+// so it has to go on waiting for as long as the other is open.
+func (o *Order) crossesOwn(w *World) bool {
+	return slices.ContainsFunc(w.Market.Orders, func(other Order) bool {
+		if other.CompanyID != o.CompanyID || other.Item != o.Item || other.Side == o.Side || other.Amount == 0 {
+			return false
+		}
+		return o.Side == "buy" && o.Price >= other.Price || o.Side == "sell" && o.Price <= other.Price
+	})
+}
+
 func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
 
 // resumeOrders lets waiting orders take up what sales, freed storage and new
-// goods allow, oldest first. The running costs of the coming midnight and the
+// goods allow, oldest first. The running costs the day has run up so far and the
 // goods its contracts and its own labs and lines need stay untouched: an order
 // placed hours ago must not push the company into the red, break a contract or
 // starve a line.
@@ -181,12 +193,15 @@ func resumeOrders(w *World) {
 		if o.Waiting == 0 {
 			continue
 		}
+		if o.crossesOwn(w) {
+			continue
+		}
 		c := w.Company(o.CompanyID)
 		if o.Side == "sell" {
 			o.takeStock(c, c.Amount(o.Item)-w.Reserved(c, o.Item)-c.inputStock(w, o.Item))
 			continue
 		}
-		o.takeUp(c, incomingUnits(w, c), c.Capital-DailyCosts(w, c).Total)
+		o.takeUp(c, incomingUnits(w, c), c.Capital-accruedCosts(w, c))
 	}
 }
 

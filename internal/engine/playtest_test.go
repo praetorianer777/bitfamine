@@ -126,10 +126,10 @@ func TestAnOrderWithoutMoneyWaitsForIt(t *testing.T) {
 	if events[0].Payload["waiting"] != true || w.Company(1).WantedResearch != "brand" {
 		t.Fatalf("research %v", events[0].Payload)
 	}
-	w.Company(1).Capital = LevelCost("warehouse", 1, "fab_startup") + ResearchCost(1)
+	w.Company(1).Capital = LevelCost("warehouse", 1, "fab_startup") + ResearchCost(1) + DailyCosts(w, w.Company(1)).Total
 	w, _ = run(w, 1, nil)
 	c := w.Company(1)
-	if c.Constructions() != 1 || c.Project == nil || c.Project.Track != "brand" || c.WantedResearch != "" || c.Capital != 0 {
+	if c.Constructions() != 1 || c.Project == nil || c.Project.Track != "brand" || c.WantedResearch != "" || c.Capital != DailyCosts(w, c).Total {
 		t.Errorf("%d constructions, project %+v, waiting %q, capital %d", c.Constructions(), c.Project, c.WantedResearch, c.Capital)
 	}
 }
@@ -240,5 +240,88 @@ func TestBuyBackCountsWhatTheScoreGains(t *testing.T) {
 	}
 	if counts >= cost || counts < cost*90/100 {
 		t.Errorf("cost %d, counts %d", cost, counts)
+	}
+}
+
+func TestAWaitingSellOrderDoesNotBlockBuying(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Capital = 100_000 * Credit
+	c.Inventory[Wafer] = 0
+	bid := WorldBid(w, Wafer)
+	if _, err := placeOrder(w, c, Params{"item": Wafer, "side": "sell", "price": bid, "amount": int64(50)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := placeOrder(w, c, Params{"item": Wafer, "side": "buy", "price": bid, "amount": int64(50)}); err != nil {
+		t.Fatalf("buying was refused: %v", err)
+	}
+	c.Inventory[Wafer] = 20
+	resumeOrders(w)
+	if o := w.Market.Orders[len(w.Market.Orders)-2]; o.Amount != 0 {
+		t.Errorf("%d units are offered to the company's own order", o.Amount)
+	}
+}
+
+func TestTheBuildQueueLeavesTheRunningCosts(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	w.Tick = tpd - 1
+	cost := LevelCost("warehouse", 1, c.Archetype)
+	c.Capital = cost + DailyCosts(w, c).Total - 1
+	c.Queue = []QueuedConstruction{{ID: w.NewID(), Kind: "warehouse"}}
+	var events []Event
+	startWaiting(w, c, &events)
+	if len(c.Queue) != 1 {
+		t.Fatal("the queue spent the running costs")
+	}
+	c.Capital++
+	startWaiting(w, c, &events)
+	if len(c.Queue) != 0 || c.Capital != DailyCosts(w, c).Total {
+		t.Errorf("%d queued, %d left", len(c.Queue), c.Capital)
+	}
+}
+
+func TestABuyBackPaysNoMoreThanHalfAgain(t *testing.T) {
+	w := newTestWorld(t)
+	c, holder := w.Company(1), w.Company(2)
+	c.Capital = 1_000_000 * Credit
+	c.Shares = map[int64]int64{2: 10}
+	free := BuyBackCost(w, c, 4)
+	holder.StakeCost = map[int64]int64{1: 1_000 * Credit}
+	if got := BuyBackCost(w, c, 4); got != 600*Credit || got >= free {
+		t.Errorf("4 shares bought for 100 cr each cost %d, without a limit %d", got, free)
+	}
+}
+
+func TestAPledgeGoesIntoTheStageAsSalesBringItIn(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	w.EndTick = w.Tick + 10
+	c.Capital = 100 * Credit
+	if _, err := megaproject(w, c, Params{"amount": 300 * Credit}); err != nil {
+		t.Fatal(err)
+	}
+	if m := c.Megaproject; m.Paid != 100*Credit || m.Pledged != 200*Credit || c.Capital != 0 {
+		t.Fatalf("paid %d, pledged %d", m.Paid, m.Pledged)
+	}
+	c.Capital = 5_000 * Credit
+	var events []Event
+	startWaiting(w, c, &events)
+	if m := c.Megaproject; m.Paid != 300*Credit || m.Pledged != 0 {
+		t.Errorf("paid %d, pledged %d", m.Paid, m.Pledged)
+	}
+}
+
+func TestTheOutlookAllowsForRenewedCampaigns(t *testing.T) {
+	w := newTestWorld(t)
+	w.Speed = 5
+	s := w.Market.Segments[Compute]
+	s.Players = demandMilli(w, Compute)
+	w.Market.Segments[Compute] = s
+	w.Market.Campaigns = []Campaign{{CompanyID: 1, Item: Compute, EndTick: w.Tick + 2}}
+	lasting := PriceOutlook(w, Compute)
+	w.Market.Campaigns[0].EndTick = w.Tick + 1000
+	if ends, goesOn := lasting.High, PriceOutlook(w, Compute); ends != goesOn.High || lasting.Bid >= goesOn.Bid {
+		t.Errorf("high %d and %d, likely %d and %d", ends, goesOn.High, lasting.Bid, goesOn.Bid)
 	}
 }
