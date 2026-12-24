@@ -38,7 +38,9 @@ import { Research } from "../game/Research";
 import { Rumors } from "../game/Rumors";
 import { Shares } from "../game/Shares";
 import { Standing } from "../game/Standing";
+import { Tenders } from "../game/Tenders";
 import type { GameEvent, Params, RoundView } from "../game/types";
+import { useWhen } from "../game/when";
 import { useAction, useApi } from "../hooks";
 import { useI18n } from "../i18n";
 import { statusTone } from "./Home";
@@ -514,16 +516,6 @@ function Queue({ view, withdraw }: { view: RoundView; withdraw: (id: number) => 
 
 const badEvents = new Set(["action_rejected", "overdrawn", "building_idle"]);
 
-function useWhen(view: RoundView) {
-  const { t } = useI18n();
-  const tpd = view.round.ticks_per_day;
-  return (tick: number) => {
-    const minutes = (tick % tpd) * view.round.tick_minutes;
-    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-    return t("dashboard.logTime", { day: Math.floor(tick / tpd) + 1, time });
-  };
-}
-
 function PressRelease({ view, act }: { view: RoundView; act: Act }) {
   const { t, credits } = useI18n();
   const d = useDescribe(view.buildings);
@@ -722,7 +714,7 @@ function WorldEventNews({ e, when }: { e: GameEvent; when: (tick: number) => str
 }
 
 function News({ view }: { view: RoundView }) {
-  const { t, label, credits } = useI18n();
+  const { t, label, credits, number } = useI18n();
   const d = useDescribe(view.buildings);
   const when = useWhen(view);
   if (view.news.length === 0 && !view.companies.some((c) => c.npc)) return null;
@@ -821,6 +813,20 @@ function News({ view }: { view: RoundView }) {
                   </span>
                   <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
                 </div>
+              </li>
+            ) : e.kind.startsWith("tender_") ? (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold">
+                  {label(`tender.news.${e.kind}`, e.kind, {
+                    name: String(e.payload.name ?? ""),
+                    item: d.item(String(e.payload.item ?? "")),
+                    units: number(Number(e.payload.units ?? 0)),
+                    delivered: number(Number(e.payload.delivered ?? 0)),
+                    bids: number(Number(e.payload.bids ?? 0)),
+                    price: credits(Number(e.payload.price ?? e.payload.max_price ?? 0)),
+                  })}
+                </span>
+                <span className="font-mono text-xs text-muted">{when(e.tick)}</span>
               </li>
             ) : e.kind === "gray_scandal" ? (
               <li key={e.id} className="space-y-1">
@@ -1074,6 +1080,7 @@ export function Round() {
       {tab === "market" && <Campaigns view={data} act={act} />}
       {tab === "market" && <Rumors view={data} act={act} />}
       {tab === "market" && <Gray view={data} act={act} />}
+      {tab === "contracts" && <Tenders view={data} act={act} />}
       {tab === "contracts" && <Contracts view={data} act={act} />}
       {tab === "courier" && <Courier roundId={data.round.id} />}
       {tab === "company" && (

@@ -21,6 +21,8 @@ var actions = map[string]handler{
 	"cancel_hiring":       cancelHiring,
 	"cancel_install":      cancelInstall,
 	"limit_output":        limitOutput,
+	"bid_tender":          bidTender,
+	"withdraw_bid":        withdrawBid,
 	"configure":           configure,
 	"place_order":         placeOrder,
 	"cancel_order":        cancelOrder,
@@ -163,6 +165,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 		whisper(w, &events)
 		settleGray(w, &events)
 		listGray(w)
+		announceTenders(w, &events)
 		if w.Interviewing {
 			requestInterviews(w, &events)
 		}
@@ -172,6 +175,7 @@ func tryStep(state *World, queued []Action, broken map[int]bool) (w *World, even
 	for i := range w.Companies {
 		installWaiting(w, &w.Companies[i], &events)
 	}
+	runTenders(w, &events)
 	resumeOrders(w)
 	for i := range w.Companies {
 		startWaiting(w, &w.Companies[i], &events)

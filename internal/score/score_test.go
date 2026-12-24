@@ -157,6 +157,20 @@ func TestSellingBackWhatWasBoughtIsNoMarketShare(t *testing.T) {
 	}
 }
 
+func TestDeliveredTendersBringPoints(t *testing.T) {
+	w := world(t, "fab_startup", "broker")
+	w.Companies[0].Tenders = 1
+	w.EndTick = 4 * w.TicksPerDay
+	if got := byID(Compute(w), 1).TenderPoints; got != 25 || got != PointsPerTender(w) {
+		t.Errorf("the only tender of a short round brings %d points", got)
+	}
+	w.EndTick = 35 * w.TicksPerDay
+	w.Companies[0].Tenders = engine.PlannedTenders(w)
+	if got := byID(Compute(w), 1); got.TenderPoints != TenderPoints || got.Score < TenderPoints {
+		t.Errorf("all tenders bring %d points", got.TenderPoints)
+	}
+}
+
 func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
 	w := world(t, "fab_startup", "broker")
 	w.Companies[0].Megaproject = engine.Megaproject{Stage: 2, ReadyAt: 1}
@@ -175,7 +189,7 @@ func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
 	if sum != ProjectPoints {
 		t.Errorf("all stages bring %d points, want %d", sum, ProjectPoints)
 	}
-	if ValuePoints+MarketPoints+ProjectPoints+ReputationPoints != 1_000 {
+	if ValuePoints+MarketPoints+ProjectPoints+ReputationPoints+TenderPoints != 1_000 {
 		t.Error("the parts do not add up to 1,000 points")
 	}
 }

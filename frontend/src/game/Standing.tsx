@@ -11,6 +11,7 @@ export function Standing({ view }: { view: RoundView }) {
     { key: "value", points: s.value },
     { key: "market", points: s.market },
     { key: "project", points: s.project },
+    { key: "tender", points: s.tender },
     { key: "reputation", points: s.reputation },
   ] as const;
   return (

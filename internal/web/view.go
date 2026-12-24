@@ -38,6 +38,9 @@ type roundView struct {
 	// Gray are the gray market's listings; the quality only for companies
 	// that tested them.
 	Gray []grayView `json:"gray"`
+	// Tenders are the big orders of the last days, newest first; rivals' bids
+	// stay secret.
+	Tenders []tenderView `json:"tenders"`
 	// Consortiums are all consortiums with their members; the treasury and
 	// deposits only of the viewer's own.
 	Consortiums []consortiumView `json:"consortiums"`
@@ -103,6 +106,7 @@ type standingView struct {
 	Market       int64 `json:"market"`
 	Reputation   int64 `json:"reputation"`
 	Project      int64 `json:"project"`
+	Tender       int64 `json:"tender"`
 	CompanyValue int64 `json:"company_value"`
 	// Max are the points each part can bring.
 	Max map[string]int64 `json:"max"`
@@ -113,9 +117,9 @@ func standingOf(w *engine.World, companyID int64) standingView {
 	for _, s := range all {
 		if s.CompanyID == companyID {
 			return standingView{Rank: s.Rank, Of: len(all), Score: s.Score, Value: s.ValuePoints,
-				Market: s.MarketPoints, Reputation: s.ReputationPoints, Project: s.ProjectPoints, CompanyValue: s.Value,
+				Market: s.MarketPoints, Reputation: s.ReputationPoints, Project: s.ProjectPoints, Tender: s.TenderPoints, CompanyValue: s.Value,
 				Max: map[string]int64{"value": score.ValuePoints, "market": score.MarketPoints,
-					"reputation": score.ReputationPoints, "project": score.ProjectPoints}}
+					"reputation": score.ReputationPoints, "project": score.ProjectPoints, "tender": score.TenderPoints}}
 		}
 	}
 	return standingView{}
@@ -488,6 +492,40 @@ func grayViews(w *engine.World, companyID int64) []grayView {
 	return out
 }
 
+type tenderView struct {
+	engine.Tender
+	// Bids hides the sealed bids.
+	Bids any  `json:"bids,omitempty"`
+	Open bool `json:"open"`
+	// Bidders is how many companies have bid, MyPrice what the viewer asks.
+	Bidders    int    `json:"bidders"`
+	MyPrice    int64  `json:"my_price,omitempty"`
+	Mine       bool   `json:"mine"`
+	WinnerName string `json:"winner_name,omitempty"`
+	Points     int64  `json:"points"`
+	// Bid is what the world pays now, CanDeliver what the viewer would have
+	// for the order in time if it changed nothing.
+	Bid        int64 `json:"bid"`
+	CanDeliver int64 `json:"can_deliver"`
+}
+
+func tenderViews(w *engine.World, companyID int64) []tenderView {
+	out := []tenderView{}
+	for _, t := range slices.Backward(w.Tenders) {
+		if w.Tick > t.DueTick+w.TicksPerDay {
+			continue
+		}
+		v := tenderView{Tender: t, Open: t.Open(w), Bidders: len(t.Bids), MyPrice: t.Bids[companyID].Price,
+			Mine: t.Winner == companyID, Points: score.PointsPerTender(w),
+			Bid: engine.WorldBid(w, t.Item), CanDeliver: t.CanDeliver(w, w.Company(companyID))}
+		if winner := w.Company(t.Winner); winner != nil {
+			v.WinnerName = winner.Name
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
 func rumorViews(w *engine.World, companyID int64) []rumorView {
 	out := []rumorView{}
 	for _, r := range w.Market.Rumors {
@@ -662,24 +700,25 @@ type rules struct {
 	// others anymore.
 	SharesClosed bool `json:"shares_closed"`
 	// SharesOpenTick is the tick from which companies buy shares of others.
-	SharesOpenTick  int64         `json:"shares_open_tick"`
-	CampaignPercent int64         `json:"campaign_percent"`
-	CampaignDays    int64         `json:"campaign_days"`
-	OutlookHours    int64         `json:"outlook_hours"`
-	ConsortiumCost  int64         `json:"consortium_cost"`
-	MaxMembers      int           `json:"max_members"`
-	RumorPlantCost  int64         `json:"rumor_plant_cost"`
-	RumorKinds      []string      `json:"rumor_kinds"`
-	PoachBonus      int64         `json:"poach_bonus"`
-	SpyCost         int64         `json:"spy_cost"`
-	SpyMissions     []string      `json:"spy_missions"`
-	SecurityUpkeep  int64         `json:"security_upkeep"`
-	FilingCost      int64         `json:"filing_cost"`
-	MaxAnswer       int           `json:"max_answer"`
-	SuitKinds       []string      `json:"suit_kinds"`
-	MaxPoach        int64         `json:"max_poach"`
-	MaxRelease      int64         `json:"max_release"`
-	Contracts       contractRules `json:"contracts"`
+	SharesOpenTick         int64         `json:"shares_open_tick"`
+	CampaignPercent        int64         `json:"campaign_percent"`
+	TenderFailedReputation int64         `json:"tender_failed_reputation"`
+	CampaignDays           int64         `json:"campaign_days"`
+	OutlookHours           int64         `json:"outlook_hours"`
+	ConsortiumCost         int64         `json:"consortium_cost"`
+	MaxMembers             int           `json:"max_members"`
+	RumorPlantCost         int64         `json:"rumor_plant_cost"`
+	RumorKinds             []string      `json:"rumor_kinds"`
+	PoachBonus             int64         `json:"poach_bonus"`
+	SpyCost                int64         `json:"spy_cost"`
+	SpyMissions            []string      `json:"spy_missions"`
+	SecurityUpkeep         int64         `json:"security_upkeep"`
+	FilingCost             int64         `json:"filing_cost"`
+	MaxAnswer              int           `json:"max_answer"`
+	SuitKinds              []string      `json:"suit_kinds"`
+	MaxPoach               int64         `json:"max_poach"`
+	MaxRelease             int64         `json:"max_release"`
+	Contracts              contractRules `json:"contracts"`
 }
 
 func buildView(w *engine.World, companyID int64) roundView {
@@ -696,6 +735,7 @@ func buildView(w *engine.World, companyID int64) roundView {
 		WorldEvents: append(append([]engine.WorldEvent{}, engine.ActiveEvents(w)...), engine.ComingEvents(w)...),
 		Rumors:      rumorViews(w, companyID),
 		Gray:        grayViews(w, companyID),
+		Tenders:     tenderViews(w, companyID),
 		Shares:      shareViews(w, companyID),
 		Consortiums: consortiumViews(w, companyID),
 		Offers:      []offerView{},
@@ -872,52 +912,53 @@ func buildView(w *engine.World, companyID int64) roundView {
 			ChipMilli: engine.ChipMilliPerModule(p, c.Archetype)}
 	}
 	view.Rules = rules{
-		HireCost:          engine.HireCost,
-		MaxQueue:          engine.MaxQueuedConstructions,
-		RefundPercent:     engine.CancelRefundPercent,
-		Speed:             speed,
-		SalaryPerDay:      engine.SalaryPerDay * w.SpeedFactor(),
-		MaxConstructions:  c.MaxSites(),
-		MaxBuildingLevel:  engine.MaxBuildingLevel,
-		OrderLifetimeDays: engine.OrderLifetimeDays,
-		TradeFeeBPS:       fee,
-		MinTestLabLevel:   engine.MinTestLabLevel,
-		ChipsPerWafer:     chips,
-		Grades:            engine.Grades,
-		Products:          engine.Products,
-		Recipes:           recipes,
-		ComputePerModule:  engine.ComputePerModule,
-		HallModules:       engine.HallModules,
-		WearBPS:           engine.WearBPSPerDay * w.SpeedFactor(),
-		Items:             engine.Items,
-		ContractItems:     engine.ContractItems,
-		LoanDays:          engine.LoanDays,
-		LoanStep:          engine.LoanStep,
-		PressReleaseCost:  engine.PressReleaseCost,
-		RumorCheckCost:    engine.RumorCheckCost,
-		MaxSharesPerDay:   engine.SharesPerDay(w),
-		ControlShares:     engine.ControlShares,
-		NoticeShares:      engine.NoticeShares,
-		NoticeDays:        engine.NoticeLength(w),
-		OffCorePercent:    engine.OffCoreSurchargePercent,
-		SharesClosed:      engine.SharesClosed(w),
-		SharesOpenTick:    engine.SharesOpenTick(w),
-		CampaignPercent:   engine.CampaignPercent,
-		CampaignDays:      engine.CampaignLength(w),
-		OutlookHours:      engine.OutlookHours(w),
-		ConsortiumCost:    engine.ConsortiumCost,
-		MaxMembers:        engine.MaxConsortiumMembers,
-		RumorPlantCost:    engine.HostileCost(w, c, engine.RumorPlantCost),
-		RumorKinds:        engine.RumorKinds,
-		PoachBonus:        engine.PoachBonus(w, c),
-		SpyCost:           engine.HostileCost(w, c, engine.SpyCost),
-		SpyMissions:       engine.SpyMissions,
-		SecurityUpkeep:    engine.SecurityUpkeepPerDay * w.SpeedFactor(),
-		FilingCost:        engine.HostileCost(w, c, engine.FilingCost),
-		MaxAnswer:         engine.MaxInterviewAnswer,
-		SuitKinds:         engine.SuitKindList,
-		MaxPoach:          engine.MaxPoach,
-		MaxRelease:        engine.MaxRelease,
+		HireCost:               engine.HireCost,
+		MaxQueue:               engine.MaxQueuedConstructions,
+		RefundPercent:          engine.CancelRefundPercent,
+		Speed:                  speed,
+		SalaryPerDay:           engine.SalaryPerDay * w.SpeedFactor(),
+		MaxConstructions:       c.MaxSites(),
+		MaxBuildingLevel:       engine.MaxBuildingLevel,
+		OrderLifetimeDays:      engine.OrderLifetimeDays,
+		TradeFeeBPS:            fee,
+		MinTestLabLevel:        engine.MinTestLabLevel,
+		ChipsPerWafer:          chips,
+		Grades:                 engine.Grades,
+		Products:               engine.Products,
+		Recipes:                recipes,
+		ComputePerModule:       engine.ComputePerModule,
+		HallModules:            engine.HallModules,
+		WearBPS:                engine.WearBPSPerDay * w.SpeedFactor(),
+		Items:                  engine.Items,
+		ContractItems:          engine.ContractItems,
+		LoanDays:               engine.LoanDays,
+		LoanStep:               engine.LoanStep,
+		PressReleaseCost:       engine.PressReleaseCost,
+		RumorCheckCost:         engine.RumorCheckCost,
+		MaxSharesPerDay:        engine.SharesPerDay(w),
+		ControlShares:          engine.ControlShares,
+		NoticeShares:           engine.NoticeShares,
+		NoticeDays:             engine.NoticeLength(w),
+		OffCorePercent:         engine.OffCoreSurchargePercent,
+		SharesClosed:           engine.SharesClosed(w),
+		SharesOpenTick:         engine.SharesOpenTick(w),
+		CampaignPercent:        engine.CampaignPercent,
+		TenderFailedReputation: engine.TenderFailedReputation,
+		CampaignDays:           engine.CampaignLength(w),
+		OutlookHours:           engine.OutlookHours(w),
+		ConsortiumCost:         engine.ConsortiumCost,
+		MaxMembers:             engine.MaxConsortiumMembers,
+		RumorPlantCost:         engine.HostileCost(w, c, engine.RumorPlantCost),
+		RumorKinds:             engine.RumorKinds,
+		PoachBonus:             engine.PoachBonus(w, c),
+		SpyCost:                engine.HostileCost(w, c, engine.SpyCost),
+		SpyMissions:            engine.SpyMissions,
+		SecurityUpkeep:         engine.SecurityUpkeepPerDay * w.SpeedFactor(),
+		FilingCost:             engine.HostileCost(w, c, engine.FilingCost),
+		MaxAnswer:              engine.MaxInterviewAnswer,
+		SuitKinds:              engine.SuitKindList,
+		MaxPoach:               engine.MaxPoach,
+		MaxRelease:             engine.MaxRelease,
 		Contracts: contractRules{
 			Slots: c.ContractSlots(), MaxOpenOffers: engine.MaxOpenOffers, MaxOfferRounds: engine.MaxOfferRounds,
 			MaxUnitsPerDay: engine.MaxContractUnitsPerDay, MaxDays: engine.MaxContractDays,

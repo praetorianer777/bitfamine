@@ -256,9 +256,19 @@ In two played rounds the leaders ended with more than a million credits and noth
 - Constructions and research without the money for them wait and start when a sale has paid.
 - Halls warn when the world will not take all of the compute made until midnight.
 
+### 9.5 Tenders
+
+After five played rounds all players wanted a second decision for the late game besides the megaproject, and most companies built the same things. From the middle of the round on, corporations put out big orders every midnight (internal/engine/tender.go): one a day at speed 1, two in faster rounds, as long as the goods can still be delivered before the end. An order asks for 40 % of the world's daily demand for one chip or module, never the same item within two days.
+
+- **Bidding:** `bid_tender {tender_id, price}` is a sealed bid of at most 130 % of the world's bid at the announcement. Everyone sees how many companies have bid, but not who or how much; a spy on the mission `plans` brings the target's open bids. A bid holds back a deposit of 20 % of the order. It can be changed, or withdrawn with `withdraw_bid`, until bidding ends after 12 hours. The cheapest bid wins, the earliest among equals.
+- **Delivery:** every tick, what the winner has beyond its contracts and its own production's needs goes to the order at its price, without pressing on the world's price. When it wins, and again on the due date, goods are taken back from its sell orders. The order is due 48 hours after the announcement.
+- **Result:** a complete order returns the deposit and brings 2 reputation and its part of the 100 tender points. Otherwise the deposit and 5 reputation are lost; what was delivered stays paid.
+
+Bots bid a tenth below the world's bid when stock and production suffice. LLM players see the tenders and may bid.
+
 ## 10. Score
 
-Of 1,000 points, up to 500 are for company value, 150 for the market share, 250 for the megaproject and 100 for reputation (#63). Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
+Of 1,000 points, up to 500 are for company value, 75 for the market share, 250 for the megaproject, 75 for reputation and 100 for tenders (#63). Whoever delivers all tenders of the round gets all 100, but no more than 25 for one; the points came from market share and reputation, of which every company had about the same. Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.
 
 ## 11. Order of work
 

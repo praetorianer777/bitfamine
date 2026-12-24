@@ -158,6 +158,8 @@ type Company struct {
 	Betrayer bool `json:"betrayer,omitempty"`
 	// GrayLots are gray market purchases whose quality has not shown yet.
 	GrayLots []GrayLot `json:"gray_lots,omitempty"`
+	// Tenders counts the tenders the company won and delivered in full.
+	Tenders int64 `json:"tenders,omitempty"`
 	// Distrust is how much an NPC corporation distrusts each company that
 	// tried to manipulate it.
 	Distrust map[int64]int64 `json:"distrust,omitempty"`
@@ -389,6 +391,8 @@ type World struct {
 	Consortiums []Consortium `json:"consortiums,omitempty"`
 	// Gray are the gray market's listings.
 	Gray []GrayListing `json:"gray,omitempty"`
+	// Tenders are all big orders put out so far.
+	Tenders []Tender `json:"tenders,omitempty"`
 	// Interviewing lets the Courier's journalist ask players for interviews.
 	Interviewing bool `json:"interviewing,omitempty"`
 	// Interviews are the Courier's interviews with players.
@@ -471,6 +475,10 @@ func (w *World) Clone() *World {
 		Segments:     maps.Clone(w.Market.Segments),
 		BrokerPot:    w.Market.BrokerPot,
 		Warned:       cloneMap(w.Market.Warned),
+	}
+	clone.Tenders = slices.Clone(w.Tenders)
+	for i, t := range clone.Tenders {
+		clone.Tenders[i].Bids = maps.Clone(t.Bids)
 	}
 	clone.Evidence = slices.Clone(w.Evidence)
 	clone.Lawsuits = slices.Clone(w.Lawsuits)

@@ -133,6 +133,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.buy_shares", { shares: num(p.shares) });
       case "buy_back":
         return t("game.actions.buy_back", { shares: num(p.shares) });
+      case "bid_tender":
+        return t("game.actions.bid_tender", { price: money(p.price) });
+      case "withdraw_bid":
+        return t("game.actions.withdraw_bid");
       case "buy_gray":
         return t("game.actions.buy_gray", { units: num(p.units) });
       case "plant_rumor":
@@ -355,6 +359,9 @@ export function useDescribe(buildings: Building[] = []) {
               building: sites || "–",
             }),
           );
+          for (const b of (r.bids as { item: string; price: number }[] | null) ?? []) {
+            parts.push(t("game.events.spy_bid", { item: item(b.item), price: money(b.price) }));
+          }
         }
         if (p.success && r.track) {
           parts.push(
@@ -495,6 +502,20 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.dividend_received", {
           subsidiary: String(p.subsidiary ?? ""),
           amount: money(p.amount),
+        });
+      case "bid_tender_done":
+      case "withdraw_bid_done":
+      case "tender_won":
+      case "tender_lost":
+      case "tender_delivered":
+      case "tender_failed":
+        return t(`game.events.${e.kind}`, {
+          item: item(p.item),
+          units: num(p.units),
+          delivered: num(p.delivered ?? 0),
+          price: money(p.price ?? 0),
+          deposit: money(p.deposit ?? 0),
+          name: String(p.name ?? ""),
         });
       case "gray_defects":
         return t("game.events.gray_defects", {

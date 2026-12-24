@@ -58,6 +58,7 @@ func Decide(w *engine.World) []engine.Action {
 		t.defend()
 		t.invest()
 		t.advertise()
+		t.tender()
 		t.megaproject()
 		strategy.play(t)
 		actions = append(actions, t.actions...)
@@ -131,6 +132,7 @@ func Play(w *engine.World, c *engine.Company, name string) []engine.Action {
 	t.defend()
 	t.invest()
 	t.advertise()
+	t.tender()
 	t.megaproject()
 	s.play(t)
 	return t.actions

@@ -139,7 +139,13 @@ func report(w *World, target *Company, mission string) map[string]any {
 		for _, q := range target.Queue {
 			building = append(building, q.Kind)
 		}
-		return map[string]any{"capital": target.Capital, "building": building}
+		var bids []map[string]any
+		for _, t := range w.Tenders {
+			if bid, ok := t.Bids[target.ID]; ok && t.Open(w) {
+				bids = append(bids, map[string]any{"item": t.Item, "price": bid.Price})
+			}
+		}
+		return map[string]any{"capital": target.Capital, "building": building, "bids": bids}
 	}
 	var contracts []map[string]any
 	for _, k := range w.Contracts {
