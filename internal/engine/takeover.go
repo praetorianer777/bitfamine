@@ -2,7 +2,6 @@ package engine
 
 import (
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -27,7 +26,8 @@ const (
 	TakeoverPremium = 25
 	// BuyBackPremium percent over their worth is what buying shares back costs.
 	BuyBackPremium = 10
-	// BuyBackMaxPercent of what a holder paid is the most it gets back.
+	// BuyBackMaxPercent of what a holder paid is what it gets back at least
+	// before it shares further gains with the company.
 	BuyBackMaxPercent = 150
 	// NoticeShares is the holding that is announced and starts the wait.
 	NoticeShares     = 25
@@ -81,19 +81,23 @@ func ShareCost(w *World, c *Company, n int64) int64 {
 // ShareCost with a smaller premium. The holder cannot refuse, so it gets more
 // than the shares are worth; the lock on young shares (FreeShares) keeps
 // rivals from living off it. Priced share by share, a block costs
-// the same as its slices. It never gets more than BuyBackMaxPercent of what it
-// paid: growing companies are worth a multiple a day later, and whoever bought
-// into the small ones first lived off their buy-backs in round 13.
+// the same as its slices. Once they are worth more than BuyBackMaxPercent of what
+// the holder paid, company and holder share the gain: in round 13, at full
+// price, whoever bought into the small companies first lived off their
+// buy-backs, and in round 15, at a fixed limit, waiting until the last day took
+// the whole gain from the holders.
 func BuyBackCost(w *World, c *Company, n int64) int64 {
 	value, own, cost := ShareValue(w, c), c.OwnShares(), int64(0)
-	most := int64(math.MaxInt64)
+	var paid int64
 	if holder := w.Company(BuyBackHolder(w, c)); holder != nil && holder.ID != c.ParentID {
-		if paid := holder.StakeCost[c.ID]; paid > 0 {
-			most = max(MinSharePrice, paid*BuyBackMaxPercent/100/c.Shares[holder.ID])
-		}
+		paid = holder.StakeCost[c.ID] / c.Shares[holder.ID]
 	}
 	for range n {
-		price := min(most, max(MinSharePrice, value/(own+1))*(100+BuyBackPremium)/100)
+		worth := max(MinSharePrice, value/(own+1))
+		price := worth * (100 + BuyBackPremium) / 100
+		if paid > 0 {
+			price = min(price, max(MinSharePrice, paid*BuyBackMaxPercent/100, (paid+worth)/2))
+		}
 		cost, value, own = cost+price, max(0, value-price), own+1
 	}
 	return cost
@@ -140,6 +144,20 @@ func FreeShares(w *World, c *Company, holder int64) int64 {
 		}
 	}
 	return max(0, free)
+}
+
+// UnlockTick is when the next of the holder's locked shares can be bought back,
+// 0 if none is locked.
+func UnlockTick(w *World, c *Company, holder int64) int64 {
+	if FreeShares(w, c, holder) == c.Shares[holder] {
+		return 0
+	}
+	for _, l := range c.Lots {
+		if l.Holder == holder && w.Tick-l.Tick < w.TicksPerDay {
+			return l.Tick + w.TicksPerDay
+		}
+	}
+	return 0
 }
 
 // BuyBackHolder is the company from which c would buy shares back now: the one

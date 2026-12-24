@@ -503,10 +503,15 @@ export function useDescribe(buildings: Building[] = []) {
           subsidiary: String(p.subsidiary ?? ""),
           amount: money(p.amount),
         });
+      case "tender_lost":
+        return t(p.busy ? "game.events.tender_busy" : "game.events.tender_lost", {
+          item: item(p.item),
+          price: money(p.price),
+          name: String(p.name ?? ""),
+        });
       case "bid_tender_done":
       case "withdraw_bid_done":
       case "tender_won":
-      case "tender_lost":
       case "tender_delivered":
       case "tender_failed":
         return t(`game.events.${e.kind}`, {

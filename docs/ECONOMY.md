@@ -260,11 +260,11 @@ In two played rounds the leaders ended with more than a million credits and noth
 
 After five played rounds all players wanted a second decision for the late game besides the megaproject, and most companies built the same things. From the middle of the round on, corporations put out big orders every midnight (internal/engine/tender.go): one a day at speed 1, two in faster rounds, as long as the goods can still be delivered before the end. An order asks for 40 % of the world's daily demand for one chip or module, never the same item within two days.
 
-- **Bidding:** `bid_tender {tender_id, price}` is a sealed bid of at most 130 % of the world's bid at the announcement. Everyone sees how many companies have bid, but not who or how much; a spy on the mission `plans` brings the target's open bids. A bid holds back a deposit of 20 % of the order. It can be changed, or withdrawn with `withdraw_bid`, until bidding ends after 12 hours. The cheapest bid wins, the earliest among equals.
+- **Bidding:** `bid_tender {tender_id, price}` is a sealed bid of at most 130 % of the world's bid at the announcement. Everyone sees how many companies have bid, but not who or how much; a spy on the mission `plans` brings the target's open bids. A bid holds back a deposit of 20 % of the order. It can be changed, or withdrawn with `withdraw_bid`, until bidding ends after 12 hours. The cheapest bid wins, the earliest among equals. Who still owes an order gets no second one and the next in line wins: in round 15 one company won the first four, and nobody had to choose what to bid on. Of two tenders awarded together, the one announced first counts.
 - **Delivery:** every tick, what the winner has beyond its contracts and its own production's needs goes to the order at its price, without pressing on the world's price. When it wins, and again on the due date, goods are taken back from its sell orders. The order is due 48 hours after the announcement.
 - **Result:** a complete order returns the deposit and brings 2 reputation and its part of the 100 tender points. Otherwise the deposit and 5 reputation are lost; what was delivered stays paid.
 
-Bots bid a tenth below the world's bid when stock and production suffice. LLM players see the tenders and may bid.
+Bots bid a tenth below the world's bid when stock and production suffice. LLM players see the tenders and may bid. Spies report at once, not at the next tick, so their report still helps in the last hours of bidding.
 
 ## 10. Score
 

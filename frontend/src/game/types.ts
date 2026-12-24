@@ -261,6 +261,8 @@ export type RoundView = {
     bought_today: number;
     paid?: number;
     notices: Record<string, number>;
+    /** When a holder's next locked shares can be bought back. */
+    unlocks: Record<string, number>;
     /** What the first 1, 2, 3… shares cost to buy, or to buy back your own. */
     costs: number[];
     /** What those shares of a rival would count in the score at once. */

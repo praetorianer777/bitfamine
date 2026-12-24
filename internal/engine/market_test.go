@@ -504,3 +504,29 @@ func TestNobodySellsToARivalBelowTheWorldBid(t *testing.T) {
 		t.Errorf("paid %d for 100 at a world bid of %d", paid, bid)
 	}
 }
+
+func TestAStandingOrderRestsWhileTheCompanyBuys(t *testing.T) {
+	w := newMarketWorld(t)
+	stock := w.Company(1).Amount(hbm)
+	w, events := Step(w, []Action{act(1, "place_order", Params{"item": hbm, "side": "sell", "price": int64(1), "standing": int64(1)}),
+		order(1, "buy", 99_999, 5, hbm)})
+	if got := reasons(events); len(got) != 0 {
+		t.Fatalf("refused %v", got)
+	}
+	if got := w.Market.Orders; len(got) != 1 || !got[0].Standing || got[0].Amount != stock+5 {
+		t.Errorf("orders %+v, want all %d units for sale again after the purchase", got, stock+5)
+	}
+}
+
+func TestAStandingOrderKeepsModulesThatWaitForAHall(t *testing.T) {
+	w := newMarketWorld(t)
+	c := w.Company(1)
+	stack := Module("hbm_stack")
+	c.Add(stack, 30)
+	c.Buildings = append(c.Buildings, Building{ID: 99, Kind: "data_hall", Level: 1, Constructing: true, ReadyAt: 1 << 40,
+		ToInstall: map[string]int64{stack: 24}})
+	w, _ = Step(w, []Action{act(1, "place_order", Params{"item": stack, "side": "sell", "price": int64(1), "standing": int64(1)})})
+	if got := w.Company(1).Amount(stack); got != 24 {
+		t.Errorf("%d stacks kept, want 24", got)
+	}
+}

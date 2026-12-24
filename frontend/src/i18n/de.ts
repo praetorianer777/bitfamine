@@ -643,6 +643,8 @@ export const de: Messages = {
       tender_won:
         "Ausschreibung gewonnen: {units} × {item} zu je {price}. Was du übrig hast, geht jetzt dorthin.",
       tender_lost: "Ausschreibung für {item} verloren: {name} bot {price}. Kaution zurück.",
+      tender_busy:
+        "Ausschreibung für {item} ging an {name} zu {price}: Du hast noch einen Auftrag offen. Kaution zurück.",
       tender_delivered: "Großauftrag erfüllt: {units} × {item}. Kaution {deposit} zurück.",
       tender_failed:
         "Großauftrag geplatzt: {delivered} von {units} × {item} geliefert, Kaution {deposit} verloren.",
@@ -1221,7 +1223,7 @@ export const de: Messages = {
   },
   tender: {
     title: "Ausschreibungen",
-    hint: "Konzerne schreiben Großaufträge aus. Gebote sind geheim, das niedrigste gewinnt. Danach geht alles, was du von der Ware übrig hast, zum gebotenen Preis dorthin, ohne den Weltpreis zu drücken. Wer bis zur Frist nicht alles liefert, verliert die Kaution und {reputation} Ruf.",
+    hint: "Konzerne schreiben Großaufträge aus. Gebote sind geheim, das niedrigste gewinnt, bei gleichem Preis das frühere. Wer noch einen Auftrag offen hat, bekommt keinen zweiten; dann rückt der Nächste nach. Danach geht alles, was du von der Ware übrig hast, zum gebotenen Preis dorthin, ohne den Weltpreis zu drücken. Wer bis zur Frist nicht alles liefert, verliert die Kaution und {reputation} Ruf.",
     none: "Gerade keine Ausschreibung. Sie beginnen zur Mitte der Runde und kommen dann jede Nacht.",
     order: "{units} × {item}",
     points: "{points} Punkte",
@@ -1372,11 +1374,11 @@ export const de: Messages = {
   },
   shares: {
     title: "Anteile und Übernahmen",
-    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile zurückkaufen, bis zu 10 % teurer, als sie dir in der Wertung einbringen, frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Am letzten Tag der Runde kauft niemand mehr Anteile anderer, und der Rückkauf ist ohne Wartezeit möglich. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
+    hint: "Jede Firma hat 100 Anteile. Wer {control} hält, übernimmt sie: Sie spielt als Tochter weiter, zahlt täglich eine Dividende und darf nicht gegen die Mutter vorgehen. Höchstens {max} Anteile pro Firma und Tag; der Kurs liegt über dem Wert und steigt mit jedem Anteil, und das Geld geht an die Zielfirma. Ab {notice} Anteilen wird der Einstieg öffentlich, und der Käufer muss {days} Tage warten. Abwehr: Anteile zurückkaufen, bis zu 10 % teurer, als sie dir in der Wertung einbringen; sind sie stark gestiegen, teilt ihr euch den Gewinn. Das geht frühestens einen Tag nach dem Kauf, oder Verbündete kaufen lassen. Am letzten Tag der Runde kauft niemand mehr Anteile anderer, und der Rückkauf ist ohne Wartezeit möglich. Jeder Anteil, den du hältst, zählt in der Wertung als 1 % des Firmenwerts. Direkt nach dem Kauf zählen Anteile weniger, als sie kosten, und zwar umso weniger, je mehr schon verkauft sind: Es lohnt sich nur, wenn die Firma wächst.",
     mine: "Du hältst {own} eigene Anteile · Kurs {price}",
     subsidiaryOf: "Tochter von {name}",
     holder: "{name} hält {shares}",
-    locked: "{shares} noch gesperrt (erst einen Tag nach dem Kauf rückkaufbar)",
+    locked: "{shares} noch gesperrt, die nächsten sind ab {when} rückkaufbar",
     opens: "Anteile anderer kannst du ab Tag {day} kaufen.",
     closed:
       "Der letzte Tag der Runde läuft: Niemand kauft mehr Anteile anderer. Eigene kannst du ohne Sperrfrist zurückkaufen.",

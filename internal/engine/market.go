@@ -74,7 +74,7 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		return nil, reject("too_many_orders")
 	}
 	for _, other := range own {
-		if other.Item != item || other.Side == side || other.Amount == 0 {
+		if other.Item != item || other.Side == side || other.Amount == 0 || other.Standing {
 			continue
 		}
 		crosses := price <= other.Price
@@ -180,37 +180,41 @@ func (o *Order) offerSpare(w *World, c *Company) {
 
 // followBid keeps standing orders at the world's bid. In four played rounds
 // goods piled up unnoticed because the bid had fallen below a limit or an order
-// had run out.
+// had run out. While the company buys the same goods, the order rests:
+// otherwise its own purchase was refused as a trade with itself.
 func followBid(w *World) {
 	for i := range w.Market.Orders {
 		if o := &w.Market.Orders[i]; o.Standing {
 			o.Price = max(o.Floor, WorldBid(w, o.Item))
 			o.ExpiresAt = w.Tick + OrderLifetimeDays*w.TicksPerDay
+			if o.crossesOwn(w) {
+				w.Company(o.CompanyID).Add(o.Item, o.Amount)
+				o.Amount = 0
+			}
 		}
 	}
 }
 
 // inputStock is how much of the item the company's labs and lines need in stock
 // to go on working. Buildings run one after the other, so what a lab makes
-// after the line had its turn has to last until the line's next one.
+// after the line had its turn has to last until the line's next one. Modules
+// that wait to be installed count as well.
 func (c *Company) inputStock(w *World, item string) int64 {
 	var perDay, once int64
 	for i := range c.Buildings {
 		b := &c.Buildings[i]
+		once += b.ToInstall[item]
 		if !b.Operational() || b.Paused {
 			continue
 		}
 		if used := -c.flow(b, item); used > 0 {
 			perDay += used * w.SpeedFactor()
 			if b.Kind == "assembly_line" {
-				once += Recipes[cmp.Or(b.Setting, "dimm")].Chips
+				once += 2 * Recipes[cmp.Or(b.Setting, "dimm")].Chips
 			}
 		}
 	}
-	if perDay == 0 {
-		return 0
-	}
-	return ceilDiv(perDay*InputStockTicks, w.TicksPerDay) + 2*once
+	return ceilDiv(perDay*InputStockTicks, w.TicksPerDay) + once
 }
 
 // crossesOwn tells whether the order would trade with another one of its own
@@ -218,7 +222,7 @@ func (c *Company) inputStock(w *World, item string) int64 {
 // so it has to go on waiting for as long as the other is open.
 func (o *Order) crossesOwn(w *World) bool {
 	return slices.ContainsFunc(w.Market.Orders, func(other Order) bool {
-		if other.CompanyID != o.CompanyID || other.Item != o.Item || other.Side == o.Side || other.Amount == 0 {
+		if other.CompanyID != o.CompanyID || other.Item != o.Item || other.Side == o.Side || other.Amount == 0 || other.Standing {
 			return false
 		}
 		return o.Side == "buy" && o.Price >= other.Price || o.Side == "sell" && o.Price <= other.Price
