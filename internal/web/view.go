@@ -130,6 +130,12 @@ type megaprojectView struct {
 	Cost    int64 `json:"cost"`
 	Seconds int64 `json:"seconds"`
 	Points  int64 `json:"points"`
+	// Finale is set on the round's last day, when any amount may go into the
+	// next stage; PartCost is what that stage still costs then, PartPoints what
+	// all of it brings.
+	Finale     bool  `json:"finale,omitempty"`
+	PartCost   int64 `json:"part_cost,omitempty"`
+	PartPoints int64 `json:"part_points,omitempty"`
 	// PartnerPercent of an average share of the world's demand is what the
 	// partners of each finished stage buy on top.
 	PartnerPercent int64 `json:"partner_percent"`
@@ -146,7 +152,11 @@ func megaprojectOf(w *engine.World, c *engine.Company) megaprojectView {
 	v := megaprojectView{Megaproject: c.Megaproject, Stages: engine.MegaprojectStages,
 		Seconds: engine.MegaprojectSeconds(w), Points: score.StagePoints(min(c.Megaproject.Stage+1, engine.MegaprojectStages)), PartnerPercent: engine.PartnerPercent}
 	if v.ReadyAt == 0 && v.Stage < v.Stages {
-		v.Cost = engine.MegaprojectCost(v.Stage + 1)
+		v.Cost = engine.MegaprojectCost(v.Stage+1) - v.Paid
+	}
+	if next := v.Next(); engine.SharesClosed(w) && next <= v.Stages {
+		v.Finale, v.PartCost = true, engine.MegaprojectCost(next)-v.Paid
+		v.PartPoints = score.StagePoints(next) * v.PartCost / engine.MegaprojectCost(next)
 	}
 	v.Partners = map[string]int64{}
 	for _, item := range engine.SegmentItems {
@@ -205,6 +215,11 @@ type production struct {
 	Compute      int64 `json:"compute"`
 	ComputeToday int64 `json:"compute_today"`
 	ComputeBid   int64 `json:"compute_bid"`
+	// ComputeOutlook is the bid expected in outlook_hours, ComputeLow and
+	// ComputeHigh its range.
+	ComputeOutlook int64 `json:"compute_outlook"`
+	ComputeLow     int64 `json:"compute_low"`
+	ComputeHigh    int64 `json:"compute_high"`
 	// ComputeDemand is what the world buys a day, ComputeSupply what the
 	// halls of all companies make at full output.
 	ComputeDemand int64 `json:"compute_demand"`
@@ -694,6 +709,8 @@ func buildView(w *engine.World, companyID int64) roundView {
 		Standing:    standingOf(w, companyID),
 		Progress:    progress{Sold: totals(c.Stats.Sold), Produced: totals(c.Stats.Produced), Invested: c.Stats.Invested},
 	}
+	compute := engine.PriceOutlook(w, engine.Compute)
+	view.Production.ComputeOutlook, view.Production.ComputeLow, view.Production.ComputeHigh = compute.Bid, compute.Low, compute.High
 	view.Production.ComputeOffered, view.Production.ComputeSold = engine.ComputeOutlook(w, companyID)
 	if view.Company.Inventory == nil {
 		view.Company.Inventory = map[string]int64{}
@@ -783,6 +800,9 @@ func buildView(w *engine.World, companyID int64) roundView {
 		if b := c.Building(q.BuildingID); b != nil {
 			planned[b.ID]++
 			level = b.Level + planned[b.ID]
+		} else if q.After != 0 {
+			planned[q.After]++
+			level = 1 + planned[q.After]
 		}
 		view.BuildQueue = append(view.BuildQueue, queuedView{QueuedConstruction: q, Level: level,
 			Cost:         engine.LevelCost(q.Kind, level, c.Archetype),

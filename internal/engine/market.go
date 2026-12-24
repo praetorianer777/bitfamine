@@ -145,12 +145,36 @@ func (o *Order) takeStock(c *Company, available int64) {
 	}
 }
 
+// inputStock is how much of the item the company's labs and lines need in stock
+// to go on working. Buildings run one after the other, so what a lab makes
+// after the line had its turn has to last until the line's next one.
+func (c *Company) inputStock(w *World, item string) int64 {
+	var perDay, once int64
+	for i := range c.Buildings {
+		b := &c.Buildings[i]
+		if !b.Operational() || b.Paused {
+			continue
+		}
+		if used := -c.flow(b, item); used > 0 {
+			perDay += used * w.SpeedFactor()
+			if b.Kind == "assembly_line" {
+				once += Recipes[cmp.Or(b.Setting, "dimm")].Chips
+			}
+		}
+	}
+	if perDay == 0 {
+		return 0
+	}
+	return ceilDiv(perDay*InputStockTicks, w.TicksPerDay) + 2*once
+}
+
 func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
 
 // resumeOrders lets waiting orders take up what sales, freed storage and new
 // goods allow, oldest first. The running costs of the coming midnight and the
-// goods its contracts need stay untouched: an order placed hours ago must not
-// push the company into the red or break a contract.
+// goods its contracts and its own labs and lines need stay untouched: an order
+// placed hours ago must not push the company into the red, break a contract or
+// starve a line.
 func resumeOrders(w *World) {
 	for i := range w.Market.Orders {
 		o := &w.Market.Orders[i]
@@ -159,7 +183,7 @@ func resumeOrders(w *World) {
 		}
 		c := w.Company(o.CompanyID)
 		if o.Side == "sell" {
-			o.takeStock(c, c.Amount(o.Item)-w.Reserved(c, o.Item))
+			o.takeStock(c, c.Amount(o.Item)-w.Reserved(c, o.Item)-c.inputStock(w, o.Item))
 			continue
 		}
 		o.takeUp(c, incomingUnits(w, c), c.Capital-DailyCosts(w, c).Total)

@@ -265,6 +265,7 @@ function BuildingCard({
           {t("dashboard.nextSetting", { setting: settingName(b.next_setting) })}
         </p>
       )}
+      {b.kind === "data_hall" && <ComputeOutlook view={view} />}
       {b.kind === "data_hall" && <UnsoldCompute view={view} />}
       <div className="mt-auto flex flex-wrap items-center gap-2">
         {(b.kind === "test_lab" || b.kind === "assembly_line") && (
@@ -354,37 +355,82 @@ export function UnsoldCompute({ view }: { view: RoundView }) {
   );
 }
 
+function ComputeOutlook({ view }: { view: RoundView }) {
+  const { t, credits, number } = useI18n();
+  const p = view.production;
+  return (
+    <p className="text-xs text-muted">
+      {t("dashboard.computeOutlook", {
+        bid: credits(p.compute_bid),
+        hours: number(view.rules.outlook_hours),
+        likely: credits(p.compute_outlook),
+        low: credits(p.compute_low),
+        high: credits(p.compute_high),
+      })}
+    </p>
+  );
+}
+
 function InstallForm({ b, view, act }: { b: Building; view: RoundView; act: Act }) {
   const { t, number } = useI18n();
   const d = useDescribe();
-  const held = view.rules.hall_modules.filter((m) => (view.company.inventory[m] ?? 0) > 0);
-  const [item, setItem] = useState(held[0] ?? "");
-  const installed = Object.values(b.installed ?? {}).reduce((a, n) => a + n, 0);
-  const room = b.slots - installed;
-  const chosen = held.includes(item) ? item : (held[0] ?? "");
-  const amount = Math.min(room, view.company.inventory[chosen] ?? 0);
-  if (held.length === 0 || room <= 0) return null;
+  const modules = view.rules.hall_modules;
+  const held = (m: string) => view.company.inventory[m] ?? 0;
+  const [item, setItem] = useState(modules.find((m) => held(m) > 0) ?? modules[0] ?? "");
+  const total = (of?: Record<string, number>) => Object.values(of ?? {}).reduce((a, n) => a + n, 0);
+  const waiting = total(b.to_install);
+  const room = b.slots - total(b.installed) - waiting;
+  const [wanted, setWanted] = useState("");
+  const amount = Math.min(room, Number.parseInt(wanted, 10) || held(item) || room);
   return (
     <>
-      <Select
-        value={chosen}
-        onChange={(e) => setItem(e.target.value)}
-        aria-label={t("dashboard.installWhat")}
-        className="w-auto py-1 text-sm"
-      >
-        {held.map((m) => (
-          <option key={m} value={m}>
-            {d.item(m)} ({number(view.company.inventory[m] ?? 0)})
-          </option>
-        ))}
-      </Select>
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => act("install", { building_id: b.id, item: chosen, amount })}
-      >
-        {t("dashboard.install", { n: number(amount) })}
-      </Button>
+      {waiting > 0 && (
+        <span className="flex flex-wrap items-center gap-2 text-xs text-warn">
+          {t("dashboard.installWaits", { n: number(waiting) })}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => act("cancel_install", { building_id: b.id })}
+          >
+            {t("dashboard.dropHiring")}
+          </Button>
+        </span>
+      )}
+      {room > 0 && (
+        <>
+          <Select
+            value={item}
+            onChange={(e) => setItem(e.target.value)}
+            aria-label={t("dashboard.installWhat")}
+            className="w-auto py-1 text-sm"
+          >
+            {modules.map((m) => (
+              <option key={m} value={m}>
+                {d.item(m)} ({number(held(m))})
+              </option>
+            ))}
+          </Select>
+          <input
+            type="number"
+            min={1}
+            max={room}
+            value={wanted}
+            placeholder={number(amount)}
+            onChange={(e) => setWanted(e.target.value)}
+            aria-label={t("dashboard.count")}
+            className="w-20 rounded-md border border-rule bg-panel px-2 py-1 text-sm"
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            title={t("dashboard.installHint")}
+            disabled={amount < 1}
+            onClick={() => act("install", { building_id: b.id, item, amount })}
+          >
+            {t("dashboard.install", { n: number(amount) })}
+          </Button>
+        </>
+      )}
     </>
   );
 }
@@ -542,14 +588,31 @@ export function Constructions({
                   </span>
                 )}
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => act("cancel_queued", { queue_id: q.id })}
-              >
-                <X className="size-3.5" />
-                {t("dashboard.unqueue")}
-              </Button>
+              <span className="flex flex-wrap gap-1">
+                {!q.building_id && !q.after && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={
+                      view.build_queue.length >= view.rules.max_queue ||
+                      view.build_queue.filter((o) => o.after === q.id).length + 1 >=
+                        view.rules.max_building_level
+                    }
+                    onClick={() => act("upgrade", { queue_id: q.id })}
+                  >
+                    <Hammer className="size-3.5" />
+                    {t("dashboard.queueLevel")}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => act("cancel_queued", { queue_id: q.id })}
+                >
+                  <X className="size-3.5" />
+                  {t("dashboard.unqueue")}
+                </Button>
+              </span>
             </li>
           ))}
         </ol>

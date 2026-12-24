@@ -176,3 +176,57 @@ func TestSharesOpenAfterTheFirstDays(t *testing.T) {
 		t.Errorf("a day later: %v", reasons(events))
 	}
 }
+
+// A line built before its lab runs before it every tick, so whatever the lab
+// makes must survive the waiting sell orders at the end of the tick.
+func TestAWaitingSellOrderLeavesTheLineItsChips(t *testing.T) {
+	w := readyCompany(newTestWorld(t), 1, "assembly_line", "test_lab", "grid", "office")
+	c := w.Company(1)
+	c.Capital, c.Engineers = 100_000*Credit, 10
+	c.Add(Wafer, 5_000)
+	w, _ = Step(w, []Action{order(1, "sell", 1, 100_000, Chip("commodity"))})
+	w, _ = run(w, int(tpd), nil)
+	c = w.Company(1)
+	line := firstOfKind(t, c, "assembly_line")
+	made, want := c.Stats.Produced[Module("dimm")], c.Stats.Produced[Chip("commodity")]/12
+	if made < want {
+		t.Errorf("the line made %d modules (%s), its chips were enough for more than %d", made, line.IdleReason, want)
+	}
+}
+
+func TestModulesWaitForStockAndSlots(t *testing.T) {
+	w, hall := hallWorld(t)
+	rdimm := Module("rdimm")
+	w.Company(1).Add(rdimm, 10)
+	w, _ = Step(w, []Action{act(1, "install", Params{"building_id": hall, "item": rdimm, "amount": 500})})
+	b := w.Company(1).Building(hall)
+	if b.Installed[rdimm] != 10 || b.ToInstall[rdimm] != b.Slots()-10 {
+		t.Fatalf("installed %v, waiting %v", b.Installed, b.ToInstall)
+	}
+	w.Company(1).Add(rdimm, 100)
+	w, events := Step(w, []Action{order(1, "sell", 99_999, 1, Module("dimm"))})
+	b = w.Company(1).Building(hall)
+	if b.Installed[rdimm] != b.Slots() || len(b.ToInstall) != 0 || !slices.Contains(kinds(events, 1), "modules_installed") {
+		t.Errorf("installed %v, waiting %v", b.Installed, b.ToInstall)
+	}
+}
+
+func TestAQueuedBuildingCanBeUpgraded(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 1_000_000 * Credit
+	for range 3 {
+		w, _ = apply(t, w, 0, act(1, "build", Params{"kind": "warehouse"}))
+	}
+	queued := w.Company(1).Queue[0].ID
+	w, _ = apply(t, w, 0, act(1, "upgrade", Params{"queue_id": queued}))
+	w, _ = apply(t, w, 0, act(1, "upgrade", Params{"queue_id": queued}))
+	dropped, _ := apply(t, w, 0, act(1, "cancel_queued", Params{"queue_id": queued}))
+	if len(dropped.Company(1).Queue) != 0 {
+		t.Errorf("upgrades of a dropped building stay: %+v", dropped.Company(1).Queue)
+	}
+	w, _ = AdvanceTo(w, 5*DaySeconds)
+	c := w.Company(1)
+	if last := c.Buildings[len(c.Buildings)-1]; len(c.Queue) != 0 || last.Level != 3 || last.Constructing {
+		t.Errorf("queue %+v, building %+v", c.Queue, last)
+	}
+}

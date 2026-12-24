@@ -180,7 +180,7 @@ func termsParams(w *World, c *Company, p Params) (Terms, error) {
 		{"price", &t.Price, func() int64 { return MinPrice }, func() int64 { return MaxOrderPrice }},
 		{"prepay_bps", &t.PrepayBPS, zero, func() int64 { return MaxPrepayBPS }},
 		{"penalty_per_unit", &t.PenaltyPerUnit, zero, func() int64 { return MaxPenaltyPriceMultiple * t.Price }},
-		{"breach_after", &t.BreachAfter, one, func() int64 { return t.Days }},
+		{"breach_after", &t.BreachAfter, one, func() int64 { return MaxContractDays }},
 		{"exit_fee", &t.ExitFee, zero, func() int64 { return t.Value() }},
 	}
 	for _, f := range fields {
@@ -188,6 +188,9 @@ func termsParams(w *World, c *Company, p Params) (Terms, error) {
 			return Terms{}, err
 		}
 	}
+	// More failed deliveries in a row than there are deliveries never happen, so
+	// the cap changes nothing; refusing the offer cost players a whole turn.
+	t.BreachAfter = min(t.BreachAfter, t.Days)
 	return t, nil
 }
 

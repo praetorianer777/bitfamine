@@ -78,7 +78,7 @@ func TestOfferTermsAreChecked(t *testing.T) {
 		{Params{"price": 0}, "invalid_price"},
 		{Params{"prepay_bps": 5_001}, "invalid_prepay_bps"},
 		{Params{"penalty_per_unit": 30_001}, "invalid_penalty_per_unit"},
-		{Params{"breach_after": 4}, "invalid_breach_after"},
+		{Params{"breach_after": 0}, "invalid_breach_after"},
 		{Params{"exit_fee": 90_001}, "invalid_exit_fee"},
 		{Params{"price": "3000"}, "invalid_price"},
 		{Params{"reply_to": 12345}, "invalid_reply_to"},
@@ -385,7 +385,8 @@ func TestModulesGoIntoAHallThatIsBeingUpgraded(t *testing.T) {
 	}
 	c.Building(900).Level = 1
 	c.Add("module:hbm_stack", 5)
-	if _, err := install(w, c, p); err == nil {
-		t.Error("installed into a hall that is not built yet")
+	c.Building(900).Installed = nil
+	if _, err := install(w, c, p); err != nil || c.Building(900).InstalledModules() != 0 || c.Building(900).ToInstall["module:hbm_stack"] != 5 {
+		t.Errorf("%v, a hall not built yet: %+v", err, c.Building(900))
 	}
 }

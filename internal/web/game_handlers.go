@@ -26,12 +26,13 @@ import (
 // sends is dropped; the engine validates the values.
 var actionFields = map[string][]string{
 	"build":               {"kind", "grade", "product"},
-	"upgrade":             {"building_id"},
+	"upgrade":             {"building_id", "queue_id"},
 	"cancel_construction": {"building_id"},
 	"cancel_queued":       {"queue_id"},
 	"hire":                {"count"},
 	"fire":                {"count"},
 	"cancel_hiring":       {},
+	"cancel_install":      {"building_id"},
 	"configure":           {"building_id", "grade", "product"},
 	"install":             {"building_id", "item", "amount"},
 	"press_release":       {"text", "item"},
@@ -40,7 +41,7 @@ var actionFields = map[string][]string{
 	"spy":                 {"target_id", "mission"},
 	"raise_security":      {},
 	"campaign":            {"item"},
-	"megaproject":         {},
+	"megaproject":         {"amount"},
 	"cancel_megaproject":  {},
 	"pause":               {"building_id"},
 	"resume":              {"building_id"},

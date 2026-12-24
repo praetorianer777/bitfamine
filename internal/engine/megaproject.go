@@ -37,6 +37,9 @@ type Megaproject struct {
 	ReadyAt   int64 `json:"ready_at,omitempty"`
 	// Wanted is set while the next stage waits for the money.
 	Wanted bool `json:"wanted,omitempty"`
+	// Paid is what went into the next stage on the round's last day without
+	// finishing it. It brings its part of the stage's points.
+	Paid int64 `json:"paid,omitempty"`
 	// Room is what the partners may still buy now per item, in units scaled by
 	// ticks_per_day like the world's buckets.
 	Room map[string]int64 `json:"room,omitempty"`
@@ -48,18 +51,54 @@ func MegaprojectCost(stage int64) int64 { return stage * MegaprojectBaseCost }
 // MegaprojectSeconds is how long a stage takes in the round.
 func MegaprojectSeconds(w *World) int64 { return MegaprojectSecondsPerStage / w.SpeedFactor() }
 
-// Spent is what the finished stages and the one under way cost.
-func (m Megaproject) Spent() int64 {
-	stages := m.Stage
+// Next is the first stage neither finished nor under way.
+func (m Megaproject) Next() int64 {
 	if m.ReadyAt > 0 {
-		stages++
+		return m.Stage + 2
 	}
-	return stages * (stages + 1) / 2 * MegaprojectBaseCost
+	return m.Stage + 1
 }
 
-func megaproject(w *World, c *Company, _ Params) (map[string]any, error) {
+// Spent is what the finished stages, the one under way and the last day's
+// payments cost.
+func (m Megaproject) Spent() int64 {
+	stages := m.Next() - 1
+	return stages*(stages+1)/2*MegaprojectBaseCost + m.Paid
+}
+
+// payTowardsStage puts any amount into the next stage. Only the last day allows
+// it, when most stages would not be finished in time and money had no use left.
+func payTowardsStage(w *World, c *Company, p Params) (map[string]any, error) {
+	m := &c.Megaproject
+	if !SharesClosed(w) {
+		return nil, reject("not_last_day")
+	}
+	stage := m.Next()
+	if stage > MegaprojectStages {
+		return nil, reject("megaproject_complete")
+	}
+	amount, err := intParam(p, "amount", Credit, 1<<50)
+	if err != nil {
+		return nil, err
+	}
+	if amount = min(amount, MegaprojectCost(stage)-m.Paid); amount == 0 {
+		return nil, reject("megaproject_complete")
+	}
+	if err := pay(c, amount); err != nil {
+		return nil, err
+	}
+	c.Stats.Invested += amount
+	m.Paid += amount
+	m.Wanted = false
+	return map[string]any{"stage": stage, "paid": amount, "cost": MegaprojectCost(stage)}, nil
+}
+
+func megaproject(w *World, c *Company, p Params) (map[string]any, error) {
 	if c.IsNPC {
 		return nil, reject("not_a_player")
+	}
+	if _, given := p["amount"]; given {
+		return payTowardsStage(w, c, p)
 	}
 	m := &c.Megaproject
 	if m.ReadyAt > 0 {
@@ -90,12 +129,12 @@ func megaprojectTooLate(w *World) bool {
 func beginStage(w *World, c *Company) (map[string]any, error) {
 	m := &c.Megaproject
 	stage := m.Stage + 1
-	cost := MegaprojectCost(stage)
+	cost := MegaprojectCost(stage) - m.Paid
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	c.Stats.Invested += cost
-	m.Wanted = false
+	m.Wanted, m.Paid = false, 0
 	m.StartedAt, m.ReadyAt = w.Time, w.Time+MegaprojectSeconds(w)
 	return map[string]any{"stage": stage, "cost": cost, "ready_at": m.ReadyAt}, nil
 }
@@ -131,7 +170,7 @@ func finishMegaprojects(w *World, events *[]Event) {
 		if c.Megaproject.ReadyAt == 0 || c.Megaproject.ReadyAt > w.Time {
 			continue
 		}
-		c.Megaproject = Megaproject{Stage: c.Megaproject.Stage + 1, Room: c.Megaproject.Room}
+		c.Megaproject = Megaproject{Stage: c.Megaproject.Stage + 1, Room: c.Megaproject.Room, Paid: c.Megaproject.Paid}
 		emit(events, w, "megaproject_completed", c.ID, map[string]any{"stage": c.Megaproject.Stage})
 		*events = append(*events, Event{Tick: w.eventTick(), Kind: "megaproject_stage", CompanyID: c.ID, Public: true,
 			Payload: map[string]any{"name": c.Name, "stage": c.Megaproject.Stage, "of": int64(MegaprojectStages)}})

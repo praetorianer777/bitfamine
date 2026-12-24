@@ -164,6 +164,10 @@ func TestFinishedMegaprojectStagesBringPoints(t *testing.T) {
 	if got := byID(r, 1).ProjectPoints; got != StagePoints(1)+StagePoints(2) || got >= StagePoints(4) {
 		t.Errorf("%d points for two stages", got)
 	}
+	w.Companies[0].Megaproject = engine.Megaproject{Stage: 2, Paid: engine.MegaprojectCost(3) / 2}
+	if got := byID(Compute(w), 1).ProjectPoints; got != StagePoints(1)+StagePoints(2)+StagePoints(3)/2 {
+		t.Errorf("half a stage more brings %d points", got)
+	}
 	var sum int64
 	for stage := range int64(engine.MegaprojectStages) {
 		sum += StagePoints(stage + 1)

@@ -98,3 +98,27 @@ func TestASmallContractDoesNotBlockReputationForABigOne(t *testing.T) {
 		t.Error("the wait must hold for the party that earned, and only for it")
 	}
 }
+
+func TestTheLastDayTakesAnyAmount(t *testing.T) {
+	w := newTestWorld(t)
+	w.EndTick = 3 * tpd
+	w.Company(1).Capital = 1_000_000 * Credit
+	pay := act(1, "megaproject", Params{"amount": 10_000 * Credit})
+	if _, _, err := Apply(w, pay, 0); err == nil || err.Error() != "not_last_day" {
+		t.Fatalf("before the last day: %v", err)
+	}
+	w, _ = run(w, 2*tpd, nil)
+	before := w.Company(1).Capital
+	w, _, err := Apply(w, pay, w.Time)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.Company(1)
+	if c.Megaproject.Paid != 10_000*Credit || c.Capital != before-10_000*Credit || c.Megaproject.Spent() != 10_000*Credit {
+		t.Fatalf("%+v, capital %d", c.Megaproject, c.Capital)
+	}
+	w, _, err = Apply(w, act(1, "megaproject", Params{"amount": 900_000 * Credit}), w.Time)
+	if err != nil || w.Company(1).Megaproject.Paid != MegaprojectCost(1) {
+		t.Errorf("%v, paid %d of %d", err, w.Company(1).Megaproject.Paid, MegaprojectCost(1))
+	}
+}

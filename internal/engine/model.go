@@ -45,6 +45,9 @@ type Building struct {
 	DownUntil int64 `json:"down_until,omitempty"`
 	// Installed are the modules in a data center hall, by item.
 	Installed map[string]int64 `json:"installed,omitempty"`
+	// ToInstall are modules, by item, that go into the hall once the company
+	// has them and there is a free slot.
+	ToInstall map[string]int64 `json:"to_install,omitempty"`
 	// Wear is the thousandths of a module per item that wore out beyond the
 	// whole modules taken out.
 	Wear map[string]int64 `json:"wear,omitempty"`
@@ -405,6 +408,7 @@ func (w *World) Clone() *World {
 		for j := range c.Buildings {
 			c.Buildings[j].Installed = cloneMap(c.Buildings[j].Installed)
 			c.Buildings[j].Wear = cloneMap(c.Buildings[j].Wear)
+			c.Buildings[j].ToInstall = cloneMap(c.Buildings[j].ToInstall)
 		}
 		c.Queue = slices.Clone(c.Queue)
 		c.Loans = slices.Clone(c.Loans)

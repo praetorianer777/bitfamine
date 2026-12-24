@@ -1,9 +1,46 @@
 import { Rocket } from "lucide-react";
+import { useState } from "react";
 import { Badge, Bar, Button, Card } from "../components/ui";
 import { useI18n } from "../i18n";
 import { useRoundClock } from "./clock";
 import { formatCountdown, formatDuration, useDescribe } from "./describe";
 import type { Params, RoundView } from "./types";
+
+function Finale({ view, act }: { view: RoundView; act: Act }) {
+  const { t, credits, number } = useI18n();
+  const cost = view.megaproject.part_cost ?? 0;
+  const [value, setValue] = useState("");
+  const amount = Math.min(cost, Math.round((Number.parseFloat(value) || 0) * 100));
+  return (
+    <div className="mt-3 space-y-2 border-t border-rule pt-3 text-sm">
+      <p className="text-xs text-muted">
+        {t("megaproject.finale", {
+          cost: credits(cost),
+          points: number(view.megaproject.part_points ?? 0),
+        })}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="number"
+          min={1}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={t("megaproject.finaleAmount")}
+          placeholder={t("megaproject.finaleAmount")}
+          className="w-36 rounded-md border border-rule bg-panel px-2 py-1 text-sm"
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={amount < 100 || amount > view.company.capital}
+          onClick={() => act("megaproject", { amount })}
+        >
+          {t("megaproject.finalePay", { cost: credits(amount) })}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 type Act = (kind: string, params: Params) => Promise<boolean>;
 
@@ -107,6 +144,7 @@ export function Megaproject({
           <p className="text-muted">{t("megaproject.complete")}</p>
         )}
       </div>
+      {m.finale && <Finale view={view} act={act} />}
     </Card>
   );
 }

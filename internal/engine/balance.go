@@ -341,6 +341,10 @@ const (
 	ReputationCancel    = 2
 )
 
+// InputStockTicks is for how many ticks waiting sell orders leave goods to the
+// company's own labs and lines.
+const InputStockTicks = 3
+
 // DemandTrendBPSPerDay is how fast each segment's demand grows.
 var DemandTrendBPSPerDay = map[string]int64{
 	Wafer:               50,
