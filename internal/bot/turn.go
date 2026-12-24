@@ -104,7 +104,7 @@ func (t *turn) build(kind, grade string) bool {
 	if t.constructing() >= t.c.MaxSites() {
 		return false
 	}
-	cost := engine.LevelCost(kind, 1, t.c.Archetype)
+	cost := t.c.LevelCost(kind, 1)
 	if t.capital-cost < t.reserve() {
 		return false
 	}
@@ -368,3 +368,13 @@ func (t *turn) tender() {
 		t.capital -= d.Deposit
 	}
 }
+
+// focus specialises the company as soon as it may, in what fits its archetype.
+func (t *turn) focus() {
+	if t.c.Focus == "" && engine.FocusOpen(t.w) {
+		t.do("choose_focus", engine.Params{"focus": archetypeFocus[t.c.Archetype]})
+	}
+}
+
+var archetypeFocus = map[string]string{"fab_startup": engine.FocusMass, "module_assembler": engine.FocusTech,
+	"broker": engine.FocusTrade, "data_center": engine.FocusTrade}

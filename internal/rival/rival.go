@@ -242,7 +242,7 @@ func (t *Turn) options() []any {
 	if t.constructing() < c.MaxSites() {
 		var kinds []string
 		for _, kind := range engine.BuildingKinds {
-			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && (kind != "fab" || c.Archetype != "data_center") && t.needed(kind) && engine.LevelCost(kind, 1, c.Archetype) <= spendable {
+			if kind != "test_lab" && kind != "assembly_line" && kind != "data_hall" && (kind != "fab" || c.Archetype != "data_center") && t.needed(kind) && c.LevelCost(kind, 1) <= spendable {
 				kinds = append(kinds, kind)
 			}
 		}
@@ -251,7 +251,7 @@ func (t *Turn) options() []any {
 		}
 		// A lab without a fab has to buy every wafer, the dead end small
 		// models walked into most.
-		if t.levels("fab") > 0 && engine.LevelCost("test_lab", 1, c.Archetype) <= spendable {
+		if t.levels("fab") > 0 && c.LevelCost("test_lab", 1) <= spendable {
 			var grades []string
 			for _, g := range engine.Grades {
 				if engine.MinTestLabLevel[g] <= 1 {
@@ -261,7 +261,7 @@ func (t *Turn) options() []any {
 			shapes = append(shapes, shape("build", map[string]any{
 				"kind": map[string]any{"const": "test_lab"}, "grade": enum(grades)}, "kind", "grade"))
 		}
-		if t.assembles() && engine.LevelCost("assembly_line", 1, c.Archetype) <= spendable {
+		if t.assembles() && c.LevelCost("assembly_line", 1) <= spendable {
 			var products []string
 			for _, p := range engine.Products {
 				if engine.Recipes[p].MinLevel <= 1 {
@@ -273,13 +273,13 @@ func (t *Turn) options() []any {
 		}
 		// A hall only pays for a data center, and only once the halls it has
 		// are full.
-		if c.Archetype == "data_center" && t.freeSlots() == 0 && engine.LevelCost("data_hall", 1, c.Archetype) <= spendable {
+		if c.Archetype == "data_center" && t.freeSlots() == 0 && c.LevelCost("data_hall", 1) <= spendable {
 			shapes = append(shapes, shape("build", map[string]any{"kind": map[string]any{"const": "data_hall"}}, "kind"))
 		}
 		var upgradable []int64
 		for _, b := range c.Buildings {
 			if b.Operational() && b.Level < engine.MaxBuildingLevel && t.needed(b.Kind) &&
-				engine.LevelCost(b.Kind, b.Level+1, c.Archetype) <= spendable {
+				c.LevelCost(b.Kind, b.Level+1) <= spendable {
 				upgradable = append(upgradable, b.ID)
 			}
 		}
@@ -301,6 +301,9 @@ func (t *Turn) options() []any {
 	if m := c.Megaproject; m.ReadyAt == 0 && m.Stage < engine.MegaprojectStages && engine.MegaprojectCost(m.Stage+1) <= spendable &&
 		w.Time+engine.MegaprojectSeconds(w) <= t.TotalTicks*w.TickSeconds() {
 		shapes = append(shapes, shape("megaproject", map[string]any{}))
+	}
+	if c.Focus == "" && engine.FocusOpen(w) {
+		shapes = append(shapes, shape("choose_focus", map[string]any{"kind": enum(engine.Focuses)}, "kind"))
 	}
 	for _, d := range w.Tenders {
 		if _, bid := d.Bids[c.ID]; d.Open(w) && (bid || d.Deposit <= spendable) {
@@ -510,6 +513,8 @@ func (t *Turn) Parse(content string) ([]engine.Action, error) {
 			add("megaproject", engine.Params{})
 		case "campaign":
 			add("campaign", engine.Params{"item": deal.ItemByKey(a.Item)})
+		case "choose_focus":
+			add("choose_focus", engine.Params{"focus": a.Kind})
 		case "bid_tender":
 			d := t.World.Tender(a.TenderID)
 			if d == nil {
@@ -610,7 +615,7 @@ func (t *Turn) Facts() string {
 		}
 		upgrade := ""
 		if bl.Level < engine.MaxBuildingLevel {
-			upgrade = fmt.Sprintf(", upgrade to level %d costs %s cr", bl.Level+1, cr(engine.LevelCost(bl.Kind, bl.Level+1, c.Archetype)))
+			upgrade = fmt.Sprintf(", upgrade to level %d costs %s cr", bl.Level+1, cr(c.LevelCost(bl.Kind, bl.Level+1)))
 		}
 		fmt.Fprintf(&b, "- #%d %s level %d%s, %s%s\n", bl.ID, bl.Kind, bl.Level, grade, state, upgrade)
 	}
@@ -754,6 +759,8 @@ func rules(archetype string, speed int64) string {
 		engine.MegaprojectStages, cr(engine.MegaprojectBaseCost), engine.MegaprojectSecondsPerStage/3600/speed, score.StagePoints(1), score.StagePoints(2), engine.PartnerPercent)
 	fmt.Fprintf(&b, "- From the middle of the round on, corporations put out big orders (tenders). Bids are secret and the cheapest wins half a day later, but nobody who still owes an order. What the winner has to spare goes to the order at its price until it is complete. A delivered order brings points: all of them at the world's price at the announcement or above, fewer in proportion below. Whoever has not delivered everything %d days after the announcement loses the deposit and %d reputation. Bid only for what you can make or buy in time.\n",
 		engine.TenderDays, engine.TenderFailedReputation)
+	fmt.Fprintf(&b, "- From the middle of the round on you may choose a focus once, for good. mass: your buildings make %d %% more and customers of your own buy wafers, commodity and server chips and consumer DIMMs beyond the world's demand, but HBM sells for %d %% less. tech: the world pays %d %% more for HBM and modules you made, but buildings cost %d %% more. trade: customers of your own buy some of every item, two tenders at once, %d more contracts, but your buildings make %d %% less.\n",
+		engine.MassOutputPercent, engine.MassHBMPercent, engine.TechPricePercent, engine.TechCostPercent, engine.TradeSlots, engine.TradeOutputPercent)
 	return b.String()
 }
 
@@ -914,6 +921,9 @@ func (t *Turn) situation() string {
 		fmt.Fprintf(&b, "- Stage %d of your megaproject is under way.\n", m.Stage+1)
 	} else if m.Stage < engine.MegaprojectStages {
 		fmt.Fprintf(&b, "- Your megaproject has %d finished stages; the next costs %s cr.\n", m.Stage, cr(engine.MegaprojectCost(m.Stage+1)))
+	}
+	if c.Focus != "" {
+		fmt.Fprintf(&b, "- Your focus is %s.\n", c.Focus)
 	}
 	for _, d := range w.Tenders {
 		switch {

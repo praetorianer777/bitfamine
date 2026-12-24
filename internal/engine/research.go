@@ -48,13 +48,13 @@ func ResearchSeconds(level, speed int64) int64 {
 // OutputPerDay is what the building makes or processes a day for the company
 // at full output.
 func (c *Company) OutputPerDay(b *Building) int64 {
-	return b.OutputPerDay() * (100 + ProcessPercentPerLevel*c.Research["process"]) / 100
+	return c.output(b.OutputPerDay())
 }
 
 // ComputePerDay is what the modules installed in the hall yield a day for the
 // company.
 func (c *Company) ComputePerDay(b *Building) int64 {
-	return b.ComputePerDay() * (100 + ProcessPercentPerLevel*c.Research["process"]) / 100
+	return c.output(b.ComputePerDay())
 }
 
 // MaxSites is how many constructions the company can run at once.

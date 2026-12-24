@@ -145,6 +145,8 @@ export type CompanyRef = {
   bot?: boolean;
   npc?: boolean;
   llm?: boolean;
+  /** What it specialises in, once it chose. */
+  focus?: string;
 };
 
 export type Terms = {
@@ -282,6 +284,13 @@ export type RoundView = {
     available: number;
     test_cost: number;
   }[];
+  focus: {
+    chosen?: string;
+    open: boolean;
+    opens_tick: number;
+    options: string[];
+    numbers: Record<string, Record<string, number>>;
+  };
   tenders: {
     id: number;
     item: string;

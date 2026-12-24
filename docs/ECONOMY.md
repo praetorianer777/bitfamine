@@ -266,6 +266,20 @@ After five played rounds all players wanted a second decision for the late game 
 
 Bots bid a tenth below the world's bid when stock and production suffice. LLM players see the tenders and may bid. Spies report at once, not at the next tick, so their report still helps in the last hours of bidding.
 
+### 9.6 Focus
+
+All companies ended up making everything: every building paid back within a day and no choice ruled out another. From the middle of the round on, `choose_focus {focus}` specialises a company once and for good (internal/engine/focus.go). The choice is public.
+
+| Focus | Gains | Costs |
+|---|---|---|
+| `mass`, mass producer | 10 % more output; customers of its own for wafers, commodity and server chips and consumer DIMMs, 30 % of an average share of the world demand | the world pays 10 % less for HBM chips and stacks |
+| `tech`, technology leader | the world pays 20 % more for HBM chips and modules it made itself | buildings and upgrades cost 25 % more |
+| `trade`, trading house | customers of its own for everything, 25 % of an average share; two tender orders at once; 3 more contract slots; corporations pay 10 % more per delivery | 10 % less output |
+
+The premium for technology leaders is limited to units they made. Together with the brand it is higher than the world's spread, so buying and selling back would otherwise make money. The surcharge on buildings counts neither in the company's value nor for refunds.
+
+In the simulation each kind of company gains most from another focus: fab companies from `mass` (about a fifth more value), the module assembler from `tech`, broker and data center from `trade`, the latter two only a little. At first `mass` had 20 % more output and 50 % for its customers, and brought a fab company 40 % more value. Bots choose by archetype; LLM players choose themselves.
+
 ## 10. Score
 
 Of 1,000 points, up to 500 are for company value, 75 for the market share, 250 for the megaproject, 75 for reputation and 100 for tenders (#63). Whoever delivers all tenders of the round gets all 100, but no more than 25 for one; the points came from market share and reputation, of which every company had about the same. Goods count at the world bid up to a day's demand per company, half for two more days' demand and a tenth beyond, so hoarding what nobody buys does not pay. The market share is measured over all **end-product** sales by value: chips sold to the industrial market, modules, HBM stacks and compute. HBM stacks and compute count double. What a company bought of an item counts against its sales of it, so buying and selling back earns no share. Wafers count only toward company value.

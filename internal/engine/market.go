@@ -532,7 +532,7 @@ func settle(w *World, item string, amount, price int64, bid, ask *Order, events 
 		seller.Stats.Fees += fee
 		var bonus int64
 		if buyer == nil {
-			bonus = seller.brandBonus(value)
+			bonus = seller.brandBonus(value) + seller.focusBonus(item, amount, value)
 			seller.Capital += bonus
 			seller.Stats.Revenue += bonus
 		}

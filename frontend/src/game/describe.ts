@@ -135,6 +135,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.actions.buy_back", { shares: num(p.shares) });
       case "bid_tender":
         return t("game.actions.bid_tender", { price: money(p.price) });
+      case "choose_focus":
+        return t("game.actions.choose_focus", {
+          focus: label(`focus.names.${p.focus}`, String(p.focus)),
+        });
       case "withdraw_bid":
         return t("game.actions.withdraw_bid");
       case "buy_gray":
@@ -502,6 +506,10 @@ export function useDescribe(buildings: Building[] = []) {
         return t("game.events.dividend_received", {
           subsidiary: String(p.subsidiary ?? ""),
           amount: money(p.amount),
+        });
+      case "choose_focus_done":
+        return t("game.events.choose_focus_done", {
+          focus: label(`focus.names.${p.focus}`, String(p.focus)),
         });
       case "tender_lost":
         return t(p.busy ? "game.events.tender_busy" : "game.events.tender_lost", {

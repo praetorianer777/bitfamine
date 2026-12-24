@@ -78,6 +78,9 @@ func (f Fact) Describe() string {
 			f.Company, f.Amount, f.Other)
 	case "independence":
 		return fmt.Sprintf("%s bought back its shares and is independent of %s again.", f.Company, f.Other)
+	case "focus":
+		return fmt.Sprintf("%s will from now on specialise as a %s.", f.Company,
+			map[string]string{engine.FocusMass: "mass producer", engine.FocusTech: "technology leader", engine.FocusTrade: "trading house"}[f.Event])
 	case "tender_awarded":
 		return fmt.Sprintf("%s won the tender for %d %s at %s cr each and has to deliver in time.", f.Company, f.Amount, deal.ItemName(f.Item), cr(f.Price))
 	case "tender_failed":
@@ -118,7 +121,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 	var facts []Fact
 	rows, err := q.QueryContext(ctx, `SELECT kind, COALESCE(company_id, 0), payload_json FROM game_event
 		WHERE round_id = ? AND tick > ? AND tick <= ?
-		AND kind IN ('world_event', 'campaign_started', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'tender_awarded', 'tender_failed', 'takeover', 'takeover_notice', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
+		AND kind IN ('world_event', 'campaign_started', 'statement', 'liquidated', 'building_completed', 'trade', 'release_rated', 'rumor', 'antitrust_fine', 'verdict', 'interview_published', 'interview_declined', 'gray_scandal', 'tender_awarded', 'tender_failed', 'focus_chosen', 'takeover', 'takeover_notice', 'independence', 'consortium_founded', 'consortium_joined', 'consortium_betrayed') ORDER BY id`,
 		roundID, from, to)
 	if err != nil {
 		return nil, err
@@ -159,6 +162,7 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			Sub      string `json:"subsidiary"`
 			Held     int64  `json:"held"`
 			Name     string `json:"name"`
+			Focus    string `json:"focus"`
 			Cons     string `json:"consortium"`
 			Founder  string `json:"founder"`
 			Units    int64  `json:"units"`
@@ -198,6 +202,8 @@ func Gather(ctx context.Context, q db.Querier, roundID int64, w *engine.World) (
 			facts = append(facts, Fact{Kind: "takeover_notice", Company: p.Buyer, Other: p.Target, Amount: p.Held, weight: 85})
 		case "independence":
 			facts = append(facts, Fact{Kind: "independence", Company: p.Name, Other: p.Parent, weight: 80})
+		case "focus_chosen":
+			facts = append(facts, Fact{Kind: "focus", Company: p.Name, Event: p.Focus, weight: 78})
 		case "tender_awarded", "tender_failed":
 			facts = append(facts, Fact{Kind: kind, Company: p.Name, Item: p.Item, Amount: p.Units, Price: p.Price, weight: 75})
 		case "gray_scandal":

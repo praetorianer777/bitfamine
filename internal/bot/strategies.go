@@ -188,7 +188,7 @@ func assembler(t *turn) {
 	product := t.bestProduct(1)
 	r := engine.Recipes[product]
 	chips := engine.Buildings["assembly_line"].OutputPerDay * r.Chips * engine.WorldAsk(t.w, r.Chip) / 4
-	if !glut && t.linesBusy() && t.capital-engine.LevelCost("assembly_line", 1, t.c.Archetype)-t.reserve() > chips &&
+	if !glut && t.linesBusy() && t.capital-t.c.LevelCost("assembly_line", 1)-t.reserve() > chips &&
 		t.moduleMargin(product)*10 > t.upkeep("assembly_line")*11 {
 		t.grow("assembly_line", product)
 	}
@@ -369,7 +369,7 @@ func datacenter(t *turn) {
 	}
 	fill := engine.Buildings["data_hall"].Capacity / 5 * engine.WorldAsk(t.w, best)
 	if free == 0 && !t.underway("data_hall") &&
-		t.capital-engine.LevelCost("data_hall", 1, t.c.Archetype)-t.reserve() > fill {
+		t.capital-t.c.LevelCost("data_hall", 1)-t.reserve() > fill {
 		t.grow("data_hall", "")
 	}
 }

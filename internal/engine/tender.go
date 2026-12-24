@@ -230,9 +230,15 @@ func runTenders(w *World, events *[]Event) {
 	}
 }
 
-// owesTender tells whether the company still has to deliver on a tender.
+// owesTender tells whether the company has all the open orders it may have.
 func (w *World) owesTender(companyID int64) bool {
-	return slices.ContainsFunc(w.Tenders, func(t Tender) bool { return t.Winner == companyID && !t.Closed })
+	open := 0
+	for _, t := range w.Tenders {
+		if t.Winner == companyID && !t.Closed {
+			open++
+		}
+	}
+	return open >= w.Company(companyID).tenderLimit()
 }
 
 // award gives the order to the cheapest bid, the earliest among equals, and
