@@ -38,8 +38,8 @@ type Megaproject struct {
 	ReadyAt   int64 `json:"ready_at,omitempty"`
 	// Wanted is set while the next stage waits for the money.
 	Wanted bool `json:"wanted,omitempty"`
-	// Paid is what went into the next stage on the round's last day without
-	// finishing it. It brings its part of the stage's points.
+	// Paid is what went into the next stages on the round's last day without
+	// finishing them. It brings its part of their points.
 	Paid int64 `json:"paid,omitempty"`
 	// Pledged is what is still to go into the next stage on the last day, as soon
 	// as sales bring it in.
@@ -63,6 +63,17 @@ func (m Megaproject) Next() int64 {
 	return m.Stage + 1
 }
 
+// Part is the first stage not fully paid and what went into it. The last day's
+// payments fill one stage after the other.
+func (m Megaproject) Part() (stage, paid int64) {
+	stage, paid = m.Next(), m.Paid
+	for stage <= MegaprojectStages && paid >= MegaprojectCost(stage) {
+		paid -= MegaprojectCost(stage)
+		stage++
+	}
+	return stage, paid
+}
+
 // Spent is what the finished stages, the one under way and the last day's
 // payments cost.
 func (m Megaproject) Spent() int64 {
@@ -77,7 +88,7 @@ func payTowardsStage(w *World, c *Company, p Params) (map[string]any, error) {
 	if !SharesClosed(w) {
 		return nil, reject("not_last_day")
 	}
-	stage := m.Next()
+	stage, paid := m.Part()
 	if stage > MegaprojectStages {
 		return nil, reject("megaproject_complete")
 	}
@@ -85,9 +96,11 @@ func payTowardsStage(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if amount = min(amount, MegaprojectCost(stage)-m.Paid); amount == 0 {
-		return nil, reject("megaproject_complete")
+	left := MegaprojectCost(stage) - paid
+	for later := stage + 1; later <= MegaprojectStages; later++ {
+		left += MegaprojectCost(later)
 	}
+	amount = min(amount, left)
 	m.Wanted, m.Pledged = false, amount
 	return map[string]any{"stage": stage, "paid": m.payPledge(c), "cost": MegaprojectCost(stage), "pledged": m.Pledged}, nil
 }
@@ -138,12 +151,13 @@ func megaprojectTooLate(w *World) bool {
 func beginStage(w *World, c *Company) (map[string]any, error) {
 	m := &c.Megaproject
 	stage := m.Stage + 1
-	cost := MegaprojectCost(stage) - m.Paid
+	paid := min(m.Paid, MegaprojectCost(stage))
+	cost := MegaprojectCost(stage) - paid
 	if err := pay(c, cost); err != nil {
 		return nil, err
 	}
 	c.Stats.Invested += cost
-	m.Wanted, m.Paid, m.Pledged = false, 0, 0
+	m.Wanted, m.Paid, m.Pledged = false, m.Paid-paid, max(0, m.Pledged-cost)
 	m.StartedAt, m.ReadyAt = w.Time, w.Time+MegaprojectSeconds(w)
 	return map[string]any{"stage": stage, "cost": cost, "ready_at": m.ReadyAt}, nil
 }

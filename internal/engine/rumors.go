@@ -210,7 +210,8 @@ func plantRumor(w *World, c *Company, p Params) (map[string]any, error) {
 	r := addRumor(w, subject, kind, item, c.ID, &events)
 	out := map[string]any{"rumor_id": r.ID, "kind": kind, "target_id": subject.ID, "cost": cost,
 		publicKey: events[0]}
-	if r.True && !subject.IsNPC && !spared {
+	// Everybody expands all the time and nobody minds.
+	if r.True && kind != "expanding" && !subject.IsNPC && !spared {
 		subject.Reputation = clampReputation(subject.Reputation - RumorDamage)
 		out["damage"] = int64(RumorDamage)
 		out[notifyKey], out[notifyKindKey] = subject.ID, "rumor_hurts"

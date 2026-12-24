@@ -122,7 +122,11 @@ func TestTheLastDayTakesAnyAmount(t *testing.T) {
 		t.Fatalf("%+v, capital %d", c.Megaproject, c.Capital)
 	}
 	w, _, err = Apply(w, act(1, "megaproject", Params{"amount": 900_000 * Credit}), w.Time)
-	if err != nil || w.Company(1).Megaproject.Paid != MegaprojectCost(1) {
-		t.Errorf("%v, paid %d of %d", err, w.Company(1).Megaproject.Paid, MegaprojectCost(1))
+	if stage, paid := w.Company(1).Megaproject.Part(); err != nil || stage != 6 || paid != 160_000*Credit {
+		t.Errorf("%v, 910,000 cr reach stage %d and pay %d of it", err, stage, paid)
+	}
+	_, err = beginStage(w, w.Company(1))
+	if m := w.Company(1).Megaproject; err != nil || m.ReadyAt == 0 || m.Paid != 860_000*Credit || m.Spent() != 910_000*Credit {
+		t.Errorf("starting the paid stage: %v, %+v", err, m)
 	}
 }

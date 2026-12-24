@@ -306,6 +306,11 @@ export const de: Messages = {
     youPay: "Du zahlst",
     alreadySelling: "Dafür ist schon ein Angebot offen.",
     sellAll: "Alles verkaufen",
+    standing: "Immer verkaufen",
+    standingOn: "Verkauft immer",
+    standingHint:
+      "Bietet laufend alles an, was Verträge und deine eigenen Anlagen nicht brauchen, immer zum Weltgebot. Noch ein Klick beendet es.",
+    standingOrder: "läuft immer weiter",
     marketExplain:
       "„Alles verkaufen“ bietet deinen ganzen Bestand zum aktuellen Ankaufspreis der Welt an. Die Welt nimmt pro Tick nur eine begrenzte Menge, der Rest wartet als Order.",
   },
@@ -584,6 +589,7 @@ export const de: Messages = {
       fire_one: "{count} Engineer entlassen",
       fire_other: "{count} Engineers entlassen",
       configure: "{building} auf {grade} umstellen",
+      standing_order: "{item} immer verkaufen",
       place_order: "{side}: {amount} {item} zu {price}",
       cancel_order: "Order #{order_id} stornieren",
       install: "{amount} {item} in {building} einbauen",
@@ -705,6 +711,7 @@ export const de: Messages = {
       running_costs:
         "Betriebskosten: {amount} (Strom {power}, Wartung {maintenance}, Lager {storage}).",
       overdrawn: "Dein Konto ist überzogen: {capital}.",
+      standing_order_done: "{item}: Der Überschuss wird jetzt immer zum Weltgebot verkauft.",
       place_order_done: "Order #{order_id} aufgegeben: {side} {amount} {item} zu {price}.",
       place_order_waiting:
         "Order #{order_id} aufgegeben: {side} {amount} {item} zu {price}. {waiting} davon warten noch: {reason}.",

@@ -213,7 +213,13 @@ func Compute(w *engine.World) Result {
 			s.ProjectPoints += StagePoints(stage + 1)
 		}
 		if m := c.Megaproject; m.Paid > 0 {
-			s.ProjectPoints += StagePoints(m.Next()) * m.Paid / engine.MegaprojectCost(m.Next())
+			part, paid := m.Part()
+			for stage := m.Next(); stage < part; stage++ {
+				s.ProjectPoints += StagePoints(stage)
+			}
+			if paid > 0 {
+				s.ProjectPoints += StagePoints(part) * paid / engine.MegaprojectCost(part)
+			}
 		}
 		s.Score = s.ValuePoints + s.MarketPoints + s.ReputationPoints + s.ProjectPoints
 	}

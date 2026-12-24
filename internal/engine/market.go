@@ -51,8 +51,16 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	amount, err := intParam(p, "amount", 1, MaxOrderAmount)
-	if err != nil {
+	_, standing := p["standing"]
+	var amount int64
+	if standing {
+		if side != "sell" {
+			return nil, reject("invalid_side")
+		}
+		if _, err := intParam(p, "standing", 1, 1); err != nil {
+			return nil, err
+		}
+	} else if amount, err = intParam(p, "amount", 1, MaxOrderAmount); err != nil {
 		return nil, err
 	}
 
@@ -78,6 +86,15 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		}
 	}
 
+	if standing {
+		for _, o := range own {
+			if o.Standing && o.Item == item {
+				o.Floor = price
+				o.Price = max(price, WorldBid(w, item))
+				return map[string]any{"order_id": o.ID, "item": item, "side": side, "price": price, "standing": true}, nil
+			}
+		}
+	}
 	order := Order{
 		ID:         w.NewID(),
 		CompanyID:  c.ID,
@@ -88,14 +105,22 @@ func placeOrder(w *World, c *Company, p Params) (map[string]any, error) {
 		PlacedTick: w.Tick,
 		ExpiresAt:  w.Tick + OrderLifetimeDays*w.TicksPerDay,
 	}
-	if side == "buy" {
+	switch {
+	case side == "buy":
 		order.takeUp(c, incomingUnits(w, c), c.Capital)
-	} else {
-		order.takeStock(c, c.Amount(item))
+	case standing:
+		order.Standing, order.Floor = true, price
+		order.Price = max(price, WorldBid(w, item))
+		order.offerSpare(w, c)
+	default:
+		order.takeStock(c, c.Amount(item)-w.Reserved(c, item))
 	}
 	w.Market.Orders = append(w.Market.Orders, order)
 	payload := map[string]any{
 		"order_id": order.ID, "item": item, "side": side, "price": price, "amount": amount,
+	}
+	if standing {
+		payload["standing"] = true
 	}
 	if order.Waiting > 0 {
 		payload["waiting"], payload["waiting_for"] = order.Waiting, order.WaitingFor
@@ -145,6 +170,26 @@ func (o *Order) takeStock(c *Company, available int64) {
 	}
 }
 
+// offerSpare adds what the company has beyond its contracts and the input of
+// its own labs and lines to its standing order.
+func (o *Order) offerSpare(w *World, c *Company) {
+	n := max(0, c.Amount(o.Item)-w.Reserved(c, o.Item)-c.inputStock(w, o.Item))
+	c.Add(o.Item, -n)
+	o.Amount += n
+}
+
+// followBid keeps standing orders at the world's bid. In four played rounds
+// goods piled up unnoticed because the bid had fallen below a limit or an order
+// had run out.
+func followBid(w *World) {
+	for i := range w.Market.Orders {
+		if o := &w.Market.Orders[i]; o.Standing {
+			o.Price = max(o.Floor, WorldBid(w, o.Item))
+			o.ExpiresAt = w.Tick + OrderLifetimeDays*w.TicksPerDay
+		}
+	}
+}
+
 // inputStock is how much of the item the company's labs and lines need in stock
 // to go on working. Buildings run one after the other, so what a lab makes
 // after the line had its turn has to last until the line's next one.
@@ -180,7 +225,7 @@ func (o *Order) crossesOwn(w *World) bool {
 	})
 }
 
-func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
+func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 && !o.Standing }
 
 // resumeOrders lets waiting orders take up what sales, freed storage and new
 // goods allow, oldest first. The running costs the day has run up so far and the
@@ -190,13 +235,14 @@ func (o *Order) done() bool { return o.Amount <= 0 && o.Waiting == 0 }
 func resumeOrders(w *World) {
 	for i := range w.Market.Orders {
 		o := &w.Market.Orders[i]
-		if o.Waiting == 0 {
-			continue
-		}
-		if o.crossesOwn(w) {
+		if o.Waiting == 0 && !o.Standing || o.crossesOwn(w) {
 			continue
 		}
 		c := w.Company(o.CompanyID)
+		if o.Standing {
+			o.offerSpare(w, c)
+			continue
+		}
 		if o.Side == "sell" {
 			o.takeStock(c, c.Amount(o.Item)-w.Reserved(c, o.Item)-c.inputStock(w, o.Item))
 			continue
@@ -221,6 +267,7 @@ func cancelOrder(w *World, c *Company, p Params) (map[string]any, error) {
 
 func clearMarket(w *World, events *[]Event) {
 	ensureSegments(w)
+	followBid(w)
 	expire(w, events)
 	refillBuckets(w)
 	for _, item := range Items {

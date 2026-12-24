@@ -325,3 +325,35 @@ func TestTheOutlookAllowsForRenewedCampaigns(t *testing.T) {
 		t.Errorf("high %d and %d, likely %d and %d", ends, goesOn.High, lasting.Bid, goesOn.Bid)
 	}
 }
+
+func TestAStandingOrderSellsWhatIsLeftAtTheBid(t *testing.T) {
+	w := newTestWorld(t)
+	c := w.Company(1)
+	c.Buildings, c.Inventory[Wafer] = nil, 50
+	w.Contracts = []Contract{{ID: 1, Status: ContractActive, FirstTick: 1,
+		Terms: Terms{Seller: 1, Buyer: 2, Item: Wafer, UnitsPerDay: 20, Days: 30, Price: Credit}}}
+	w, events := Step(w, []Action{act(1, "place_order", Params{"item": Wafer, "side": "sell", "price": int64(1), "standing": int64(1)})})
+	if got := reasons(events); len(got) != 0 {
+		t.Fatalf("refused: %v", got)
+	}
+	w.Market.Prices[Wafer] /= 2
+	w, _ = run(w, 20, nil)
+	if c := w.Company(1); c.Amount(Wafer) != 20 || c.Stats.Sold[Wafer] != 30 || len(w.Market.Orders) != 1 {
+		t.Errorf("%d in stock, %d sold, orders %+v", c.Amount(Wafer), c.Stats.Sold[Wafer], w.Market.Orders)
+	}
+	w.Company(1).Add(Wafer, 10)
+	w, _ = run(w, 20, nil)
+	if sold := w.Company(1).Stats.Sold[Wafer]; sold != 40 {
+		t.Errorf("%d sold after new goods came in", sold)
+	}
+}
+
+func TestATrueRumorOfExpandingDoesNoHarm(t *testing.T) {
+	w := newTestWorld(t)
+	w.Company(1).Capital = 100_000 * Credit
+	w.Company(2).Buildings[0].Constructing = true
+	w, _ = Step(w, []Action{act(1, "plant_rumor", Params{"kind": "expanding", "target_id": int64(2)})})
+	if got := w.Company(2).Reputation; got != StartReputation {
+		t.Errorf("reputation %d", got)
+	}
+}

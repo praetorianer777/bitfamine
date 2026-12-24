@@ -66,7 +66,7 @@ var actionFields = map[string][]string{
 	"upgrade_node":        {"building_id"},
 	"take_loan":           {"amount", "days"},
 	"repay_loan":          {"loan_id", "amount"},
-	"place_order":         {"item", "side", "price", "amount"},
+	"place_order":         {"item", "side", "price", "amount", "standing"},
 	"cancel_order":        {"order_id"},
 	"offer_contract": {"reply_to", "side", "to", "item", "units_per_day", "days", "start_in_days", "price",
 		"prepay_bps", "penalty_per_unit", "breach_after", "exit_fee", "message"},
